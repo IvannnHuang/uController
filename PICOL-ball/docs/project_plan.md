@@ -55,11 +55,14 @@ joint fit and loads before use. A one-piece fallback also needs a bed-size check
 
 ## Current: one-player game
 
-`python -m game` (pygame). Inputs: paddle (contact event at swing peak, shot
-from the classifier), keyboard, or demo bot. Player auto-moves to the ball.
+`python -m game` (pygame). Inputs: paddle (Wii-style: contact event at any swing
+peak over the threshold), keyboard, or demo bot. Player auto-moves to the ball.
+The shot is picked by the game (smash on lobs, dink on short feeds, otherwise
+drive, or topspin on a hard swing); the motion classifier is not used in play.
 
-- Ball machine: feeds over the net (normal, lob, short); called shot and target
-  zone; timing aims; power adds depth; mistimed swings mishit.
+- Match vs ball machine, first to 5: your ball lands in = your point; net, out or
+  miss = machine's point. Feeds normal/lob/short; a glowing aim zone (landing in
+  it is a WINNER); timing aims; power adds depth; mistimed swings mishit.
 - Wall rally: hit above the 0.91 m line; wall targets; rally combo.
 - Sounds: user's recorded hits; generated target chime and miss buzz.
 

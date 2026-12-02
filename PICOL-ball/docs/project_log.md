@@ -431,6 +431,24 @@ Not yet verified by the user in play.
 Next (user): replace motion-based shot recognition with a simple Wii-style swing
 threshold.
 
+## 2026-12-02 / 23 / first-to-5 match, Wii-style swings
+
+User request: step back from shot recognition to a simple Wii-remote-style swing
+threshold, and make the ball machine a game to 5 points.
+
+Changes (`game/main.py`, `game/paddle.py`): any detected swing peak is a hit;
+`PaddleInput` no longer classifies. The game picks the shot (`auto_label`): smash
+when the strike is overhead, dink on short feeds, otherwise drive, or topspin when
+swing power > 0.55. Net mode is a match: in = your point (WINNER if in the aim
+zone), net/out/miss = machine's point; at 5 an overlay shows the result and a
+swing or Space (after 1.5 s) restarts. Scoreboard at top centre. Keyboard is now
+Space to swing, Shift + Space for a hard swing. Wall mode unchanged apart from the
+automatic shot.
+
+Validation: 62 checks pass (new: automatic shot choice, points, match end at 5,
+restart guard, a miss scores for the machine). Headless screenshots of play and
+the game-over overlay checked. Not yet played with the paddle by the user.
+
 ## How to add an entry
 
 For each meaningful session or change, record date and purpose, observed evidence, changed files/behavior, validation and its limits, decisions, unresolved issues, and the next action. Include commands or artifact locations needed to reproduce the result. Never substitute a planned test for a completed test or a synthetic result for physical confirmation.

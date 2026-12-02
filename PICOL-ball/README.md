@@ -11,13 +11,15 @@ from rotation alone. Position tracking is scrapped: it always drifted.
 Double-click **run_game.bat** (or `python -m game`). The paddle is found
 automatically; close the motion lab first, since only one program can use the port.
 
-- **1 Ball machine:** balls are fed over the net. Hit the called shot to the glowing
-  target. Your timing aims (early pulls cross-court, late pushes), and swing speed
-  sets power. Lobs set up a smash; short feeds want a dink.
+- **1 Match vs the machine, first to 5:** your ball lands in = your point; net, out
+  or a miss = the machine's point. Wii-style: any swing over the threshold hits.
+  Timing aims (early pulls cross-court, late pushes); swing speed is power (a hard
+  swing becomes topspin). The game picks smash on lobs and dink on short feeds.
+  After the match, swing or press Space to play again.
 - **2 Wall rally:** keep the ball going above the net-height line; hit the targets.
 - **Ready (GP15 or R):** hold the paddle as if facing the net, still, for 1 s.
-- No paddle: `python -m game --keyboard` (Space drive, W topspin, S slice, Q lob,
-  E smash, A dink, Shift = power) or `--demo` to watch the computer play.
+- No paddle: `python -m game --keyboard` (Space swings, Shift + Space = hard swing)
+  or `--demo` to watch the computer play.
 
 The player moves to the ball automatically; you only swing. Hit sounds come from the
 user's recording (`game/assets/sounds/hit1-3.wav`).
@@ -67,7 +69,7 @@ For a hardware-free demo, use **run_gui.bat** or `python -m desktop.app`.
 - Shots: rules + trainable classifier; physical accuracy not yet measured.
 - Training (Dec 2): backswing/recovery were stored as extra examples; fixed by
   stroke grouping. The first 22 examples are ignored; retrain 8+ per shot.
-- Game: ball machine and wall modes playable; physical paddle play not yet verified.
+- Game: first-to-5 match vs the ball machine and wall mode playable; physical paddle play not yet verified.
 - Handle: CAD implemented; first physical fit pending.
 - Checkpoint: `d6cb847`; `checkpoint/imu-3d-prototype-2026-11-12`.
 
@@ -166,7 +168,7 @@ $env:PICOL_TEST_GUI='1'
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-The December 2 game update passed all 55 checks (includes a headless demo run). Documentation-only edits do not constitute a new physical test.
+The December 2 match update passed all 62 checks (includes a headless demo run). Documentation-only edits do not constitute a new physical test.
 
 ## Session logs and drift analysis
 

@@ -10,7 +10,7 @@ from dataclasses import dataclass
 
 from desktop.accel_cal import AccelCalibration
 from desktop.model import Motion, norm
-from desktop.shots import PlayerFrame, ShotBook, features
+from desktop.shots import PlayerFrame
 from desktop.tracking import SwingDetector
 from desktop.transport import SerialReader, find_pico_port
 
@@ -34,7 +34,6 @@ class PaddleInput:
         self.reader = SerialReader(self.port) if self.port else None
         self.motion = Motion()
         self.detector = SwingDetector()
-        self.book = ShotBook()
         self.player = PlayerFrame()
         self.swap = False
         self.anchored = False
@@ -98,36 +97,29 @@ class PaddleInput:
         swing = self.detector.pop_contact()
         if swing is None:
             return None
-        f = features(swing, self.player, self.swap)
-        label, source, confidence = self.book.classify(f)
-        detail = source if confidence is None else "{} {:.0%}".format(source, confidence)
-        return Contact(now-LATENCY_S, label, swing.peak_dps, "paddle", detail)
+        # Wii-style: any swing past the threshold is a hit; the game picks the shot.
+        return Contact(now-LATENCY_S, "Swing", swing.peak_dps, "paddle")
 
     def close(self):
         if self.reader:
             self.reader.close()
 
 
-KEY_SHOTS = {"space": "drive", "w": "topspin", "s": "slice", "q": "lob", "e": "smash", "a": "dink"}
-
-
 class KeyboardInput:
-    """Space drive, W topspin, S slice, Q lob, E smash, A dink. Hold Shift for power."""
+    """Space swings. Hold Shift for a hard swing."""
     name = "keyboard"
     anchored = True
     connected = True
-    status = "Keyboard: Space drive / W topspin / S slice / Q lob / E smash / A dink (Shift = power)"
+    status = "Keyboard: Space swings (Shift + Space = hard swing)"
 
     def __init__(self):
         self.pending = []
         self.swing_started = None
 
-    def key(self, name, shift, expected_side="Forehand"):
-        kind = KEY_SHOTS.get(name)
-        if kind is None:
+    def key(self, name, shift):
+        if name != "space":
             return
-        label = kind.capitalize() if kind in ("lob", "smash", "dink") else "{} {}".format(expected_side, kind)
-        self.pending.append(Contact(time.monotonic(), label, 900 if shift else 550, "keyboard"))
+        self.pending.append(Contact(time.monotonic(), "Swing", 900 if shift else 550, "keyboard"))
         self.swing_started = time.monotonic()
 
     def poll(self):

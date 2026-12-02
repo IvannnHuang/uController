@@ -148,7 +148,7 @@ class ContactResolutionTests(unittest.TestCase):
         self.assertEqual(game.phase, "incoming")       # held, not played
         game.on_contact(Contact(t-.02, "Forehand topspin", 520, "test"))
         self.assertEqual(game.phase, "flying")
-        self.assertEqual(game.shot_label, "Forehand topspin")
+        self.assertEqual(game.shot_speed, 520)
 
     def test_held_early_swing_is_played_if_nothing_better_comes(self):
         import time
@@ -158,7 +158,7 @@ class ContactResolutionTests(unittest.TestCase):
         game.strike_wall_time = time.monotonic()-.01
         game.update(1/60)
         self.assertEqual(game.phase, "flying")
-        self.assertEqual(game.shot_label, "Forehand drive")
+        self.assertEqual(game.shot_speed, 400)
 
     def test_far_too_early_and_late_swings_say_so(self):
         import time
@@ -171,6 +171,48 @@ class ContactResolutionTests(unittest.TestCase):
         self.assertEqual(game.phase, "result")
         game.on_contact(Contact(time.monotonic(), "Forehand drive", 400, "test"))
         self.assertTrue(any(f[0].startswith("LATE by") for f in game.feedback))
+
+    def test_shot_is_picked_by_the_game_not_the_swing(self):
+        game = self.make_game()
+        game.plan.overhead = False
+        game.feed_kind = "normal"
+        self.assertEqual(game.auto_label(300), "Forehand drive" if game.forehand else "Backhand drive")
+        self.assertIn("topspin", game.auto_label(1000))
+        game.feed_kind = "short"
+        self.assertEqual(game.auto_label(1000), "Dink")
+        game.plan.overhead = True
+        self.assertEqual(game.auto_label(300), "Smash")
+
+
+@unittest.skipIf(ph is None, "pygame not installed")
+class MatchTests(unittest.TestCase):
+    def test_first_to_five_ends_the_match_and_a_swing_restarts(self):
+        import time
+        from game.paddle import Contact
+        game = ContactResolutionTests.make_game(self)
+        game.point(True, "POINT!")
+        game.point(False, "OUT")
+        self.assertEqual(game.match, [1, 1])
+        self.assertEqual(game.phase, "result")
+        for _ in range(4):
+            game.point(True, "POINT!")
+        self.assertEqual(game.match, [5, 1])
+        self.assertEqual(game.phase, "over")
+        game.update(1/60)
+        game.draw()
+        game.on_contact(Contact(time.monotonic(), "Swing", 500, "test"))
+        self.assertEqual(game.phase, "over")       # too soon: no accidental restart
+        game.over_at -= 2
+        game.on_contact(Contact(time.monotonic(), "Swing", 500, "test"))
+        self.assertEqual(game.match, [0, 0])
+        self.assertNotEqual(game.phase, "over")
+
+    def test_missing_the_ball_gives_the_machine_a_point(self):
+        import time
+        game = ContactResolutionTests.make_game(self)
+        game.strike_wall_time = time.monotonic()-1
+        game.update(1/60)
+        self.assertEqual(game.match, [0, 1])
 
 
 @unittest.skipIf(ph is None, "pygame not installed")

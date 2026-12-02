@@ -4,7 +4,9 @@ Run from the PICOL-ball folder:
     python -m game              (paddle on auto-detected port; keyboard if none)
     python -m game --keyboard   (no paddle)
     python -m game --demo       (computer plays)
-Modes: 1 = ball machine over the net, 2 = wall rally.
+Modes: 1 = ball machine over the net (a match, first to 5 points), 2 = wall rally.
+Wii-style: a swing is a swing. Timing aims, swing speed is power, and the shot
+(drive, topspin, smash, dink) is chosen from the situation, not recognised.
 """
 import argparse
 import array
@@ -25,6 +27,7 @@ W, H = 1280, 720
 ASSETS = Path(__file__).resolve().parent / "assets"
 CONTACT_EARLY, CONTACT_LATE = .35, .25   # accepted contact window around the strike time
 HOLD_BEFORE = .08   # contacts earlier than this are held: a later forward swing may follow
+MATCH_POINTS = 5
 
 SKY_TOP, SKY_BOTTOM = (20, 32, 58), (64, 96, 140)
 GROUND = (38, 64, 52)
@@ -186,6 +189,11 @@ class Game:
         self.candidate = None
         self.early_said = False
         self.missed_at = None
+        self.match = [0, 0]          # you, machine
+        self.over_at = None
+        self.feed_kind = "normal"
+        self.shot_label = ""
+        self.shot_speed = 0.
 
     def _wall_target(self):
         return (self.rng.uniform(-2.6, 2.6), self.rng.uniform(1.2, 2.6), .42)
@@ -202,15 +210,14 @@ class Game:
         self.early_said = False
         if self.mode == "net":
             kind = self.rng.choices(("normal", "lob", "short"), (6, 2, 2))[0]
+            self.feed_kind = kind
             self.ball = ph.feed(kind, self.rng)
             self.sounds.hit(.3)
-            if kind == "lob":
-                self.call = ("Smash", self.rng.choice(("Deep left", "Deep right", "Middle")))
-            elif kind == "short":
+            # The shot is automatic; the glowing zone is just somewhere nice to aim.
+            if kind == "short":
                 self.call = ("Dink", self.rng.choice(("Kitchen left", "Kitchen right")))
             else:
-                shot = self.rng.choice(("drive", "topspin", "slice"))
-                self.call = (shot, self.rng.choice(("Deep left", "Deep right", "Middle")))
+                self.call = ("Smash" if kind == "lob" else "", self.rng.choice(("Deep left", "Deep right", "Middle")))
         else:
             self.ball = ph.wall_serve(self.rng)
             self.rally = 0
@@ -234,21 +241,24 @@ class Game:
         self.player_target = (x-side*.55, self.plan.pos[1]-.25)
         self.strike_wall_time = time.monotonic()+(self.plan.t-self.ball.t)
         if isinstance(self.source, DemoBot):
-            label = self.expected_label()
-            self.source.plan(self.strike_wall_time, label)
+            self.source.plan(self.strike_wall_time, "Swing")
 
-    def expected_label(self):
-        side = "Forehand" if self.forehand else "Backhand"
-        if self.call:
-            shot = self.call[0]
-            return shot if shot in ("Smash", "Dink", "Lob") else "{} {}".format(side, shot)
+    def auto_label(self, speed_dps):
+        """Wii-style: the situation picks the shot; a hard swing turns a drive into topspin."""
         if self.plan and self.plan.overhead:
             return "Smash"
-        return "{} {}".format(side, self.rng.choice(("drive", "topspin", "slice")))
+        if self.mode == "net" and self.feed_kind == "short":
+            return "Dink"
+        side = "Forehand" if self.forehand else "Backhand"
+        return "{} {}".format(side, "topspin" if ph.power(speed_dps) > .55 else "drive")
 
     def on_contact(self, contact):
         """Every detected swing peak. Early peaks are held, since the backswing comes first."""
         self.meter_flash = time.monotonic()
+        if self.phase == "over":
+            if time.monotonic()-self.over_at > 1.5:
+                self.new_match()
+            return
         if self.phase != "incoming" or self.plan is None:
             missed_at = getattr(self, "missed_at", None)
             if missed_at is not None and 0 < contact.t-missed_at < 1.2:
@@ -281,15 +291,16 @@ class Game:
         # Advance the ball to the planned strike point and hit it from there.
         while self.ball.t < self.plan.t:
             ph.step(self.ball, self.mode == "net", self.mode == "wall")
-        self.ball = ph.launch(self.plan.pos, contact.label, contact.speed_dps, dt, self.forehand,
+        label = self.auto_label(contact.speed_dps)
+        self.ball = ph.launch(self.plan.pos, label, contact.speed_dps, dt, self.forehand,
                               wall=self.mode == "wall", rng=self.rng)
         self.sounds.hit(.45+.55*ph.power(contact.speed_dps))
         timing = ph.timing_label(dt)
-        self.last_shot = "{}  /  {:.0f} deg/s  /  {} {:+.0f} ms{}".format(
-            contact.label.upper(), contact.speed_dps, timing, dt*1000,
-            "  ({})".format(contact.detail) if contact.detail else "")
-        self.say("{}  {}".format(timing, contact.label.upper()), GOOD if timing in ("PERFECT", "GOOD") else ACCENT)
-        self.shot_label = contact.label
+        self.last_shot = "{}  /  {:.0f} deg/s  /  {} {:+.0f} ms".format(
+            label.upper(), contact.speed_dps, timing, dt*1000)
+        self.say("{}  {}".format(timing, label.upper()), GOOD if timing in ("PERFECT", "GOOD") else ACCENT)
+        self.shot_label = label
+        self.shot_speed = contact.speed_dps
         self.phase = "flying"
         self.trail = []
         if self.mode == "net":
@@ -299,6 +310,10 @@ class Game:
     def update(self, dt):
         for contact in self.source.poll():
             self.on_contact(contact)
+        if self.phase == "over":
+            if self.ball:
+                self._advance(dt)
+            return
         if self.phase == "wait":
             self.phase_t -= dt
             if self.phase_t <= 0:
@@ -329,7 +344,10 @@ class Game:
                 self.missed_at = time.monotonic()
                 self.shots += 1
                 self.streak = 0
-                self.rally_over("MISSED" if self.mode == "net" else "MISSED / rally {}".format(self.rally))
+                if self.mode == "net":
+                    self.point(False, "MISSED")
+                else:
+                    self.rally_over("MISSED / rally {}".format(self.rally))
                 return
         self._advance(dt)
         self.cam.follow(self.player[0], self.player[1], dt)
@@ -363,11 +381,10 @@ class Game:
                 self.landing = landing
                 self.streak = 0
                 self.sounds.play("buzz")
-                self.rally_over({"NET": "INTO THE NET", "OUT": "OUT"}[verdict])
+                self.point(False, {"NET": "INTO THE NET", "OUT": "OUT"}[verdict])
             elif b.bounces and verdict == "IN":
                 self.landing = landing
                 self.score_net_landing(landing)
-                self.rally_over(None)
         else:
             if "wall" in events:
                 x, z, _ = b.wall_hit
@@ -397,25 +414,34 @@ class Game:
                 self.rally_over("Rally {}".format(self.rally))
 
     def score_net_landing(self, landing):
+        """Your shot landed in: your point. Landing in the glowing zone is a WINNER."""
         target = self.call[1] if self.call else None
-        shot = self.call[0].lower() if self.call else ""
         hit_target = target and ph.in_zone(landing, ph.TARGETS[target])
-        matched = shot and shot in self.shot_label.lower()
-        points = 25
-        if hit_target:
-            self.streak += 1
-            points = 100
-            self.sounds.play("ding")
-            self.say("TARGET! {}".format(target.upper()), ACCENT)
-        else:
-            self.streak = 0
-            self.say("IN", GOOD)
-        if matched:
-            points += 50
-            self.say("Called shot +50", ACCENT)
-        multiplier = 1+min(self.streak, 10)//3
-        self.score += points*multiplier
+        points = 100 if hit_target else 25
+        self.streak += 1
+        self.score += points*(1+min(self.streak, 10)//3)
         self.best = max(self.best, self.streak)
+        if hit_target:
+            self.sounds.play("ding")
+        self.point(True, "WINNER!" if hit_target else "POINT!")
+
+    def point(self, you_won, message):
+        self.match[0 if you_won else 1] += 1
+        self.say(message, GOOD if you_won else BAD)
+        if max(self.match) >= MATCH_POINTS:
+            won = self.match[0] > self.match[1]
+            self.phase = "over"
+            self.over_at = time.monotonic()
+            self.plan = None
+            if won:
+                self.sounds.play("ding")
+            return
+        self.rally_over(None)
+
+    def new_match(self):
+        mode, handed = self.mode, self.handed
+        self.set_mode(mode)
+        self.handed = handed
 
     def rally_over(self, message):
         if message:
@@ -572,25 +598,30 @@ class Game:
         self.screen.blit(surf, rect)
 
     def draw_hud(self):
-        mode = "BALL MACHINE" if self.mode == "net" else "WALL RALLY"
+        mode = "FIRST TO {}".format(MATCH_POINTS) if self.mode == "net" else "WALL RALLY"
         self.text(self.mid, mode, TEXT, (24, 16))
         self.text(self.font, "Score {:,}".format(self.score), ACCENT, (24, 56))
         if self.mode == "net":
-            accuracy = "{}/{} returned".format(self.hits, self.shots) if self.shots else ""
-            self.text(self.font, "Target streak {}   best {}   {}".format(self.streak, self.best, accuracy), TEXT, (24, 84))
+            self.text(self.font, "Streak {}   best {}".format(self.streak, self.best), TEXT, (24, 84))
+            board = "YOU  {}  -  {}  MACHINE".format(*self.match)
+            plate = pygame.Surface((440, 58), pygame.SRCALPHA)
+            plate.fill((8, 12, 20, 190))
+            self.screen.blit(plate, (W/2-220, 10))
+            self.text(self.mid, board, TEXT, (W/2, 18), "midtop")
+            if self.phase == "incoming" and self.call:
+                shot, target = self.call
+                side = "FOREHAND" if self.forehand else "BACKHAND"
+                cue = "{}  ->  aim {}".format(shot.upper() or side, target.upper())
+                self.text(self.font, cue, ACCENT, (W/2, 76), "midtop")
         else:
             self.text(self.font, "Rally {}   best {}".format(self.rally, self.best), TEXT, (24, 84))
-        if self.call and self.phase in ("incoming", "wait") and self.ball:
-            shot, target = self.call
-            side = "" if shot in ("Smash", "Dink", "Lob") else ("FOREHAND " if self.forehand else "BACKHAND ")
-            self.text(self.mid, "CALL: {}{}  ->  {}".format(side, shot.upper(), target.upper()), ACCENT, (W/2, 20), "midtop")
-        elif self.mode == "wall" and self.phase == "incoming":
+        if self.mode == "wall" and self.phase == "incoming":
             self.text(self.mid, "FOREHAND" if self.forehand else "BACKHAND", ACCENT, (W/2, 20), "midtop")
         now = time.monotonic()
         y = H*.30
         for message, color, created in self.feedback:
             age = now-created
-            if age < 1.6:
+            if age < 1.6 and self.phase != "over":
                 surf = self.big.render(message, True, color)
                 surf.set_alpha(int(255*min(1, 2*(1.6-age))))
                 self.screen.blit(surf, surf.get_rect(midtop=(W/2, y)))
@@ -619,8 +650,17 @@ class Game:
         status = self.source.status if not getattr(self.source, "connected", True) or not self.source.anchored \
             else "{} connected".format(self.source.name)
         self.text(self.small, status, (180, 200, 220), (24, H-32))
-        self.text(self.small, "1 ball machine   2 wall   R ready   H handedness ({})   Esc quit".format(self.handed),
+        self.text(self.small, "1 match vs machine   2 wall   R ready   H handedness ({})   Esc quit".format(self.handed),
                   (150, 170, 190), (W-24, H-32), "topright")
+        if self.phase == "over":
+            won = self.match[0] > self.match[1]
+            box = pygame.Surface((760, 220), pygame.SRCALPHA)
+            box.fill((10, 14, 24, 225))
+            self.screen.blit(box, (W/2-380, H/2-120))
+            self.text(self.big, "YOU WIN!" if won else "MACHINE WINS", GOOD if won else BAD, (W/2, H/2-100), "midtop")
+            self.text(self.mid, "{}  -  {}".format(*self.match), TEXT, (W/2, H/2-30), "midtop")
+            if time.monotonic()-self.over_at > 1.5:
+                self.text(self.font, "Swing (or press Space) to play again", ACCENT, (W/2, H/2+40), "midtop")
         if not self.source.anchored:
             box = pygame.Surface((760, 120), pygame.SRCALPHA)
             box.fill((10, 14, 24, 210))
@@ -672,9 +712,10 @@ def main():
                     source.ready()
                 elif name == "h":
                     game.handed = "left" if game.handed == "right" else "right"
+                elif game.phase == "over" and name in ("space", "return") and time.monotonic()-game.over_at > 1.5:
+                    game.new_match()
                 elif isinstance(source, KeyboardInput):
-                    side = "Forehand" if game.forehand else "Backhand"
-                    source.key(name, bool(event.mod & pygame.KMOD_SHIFT), side)
+                    source.key(name, bool(event.mod & pygame.KMOD_SHIFT))
         game.update(dt)
         game.draw()
         pygame.display.flip()

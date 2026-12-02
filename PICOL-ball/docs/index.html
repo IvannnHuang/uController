@@ -111,11 +111,11 @@ article{background:var(--paper);border:1px solid var(--line);border-radius:12px;
 <p>Acceptance: both prints fit the 192 × 192 × 192 mm build volume; boards and attached wires fit without pressure; USB plugs in fully; BOOTSEL remains reachable; retained MPU does not move independently; cover is removable. Only geometric/mesh checks are complete. Physical fit and strength are unverified.</p>
 <p>Future: lightweight open honeycomb head with a fork and two-bolt joint. Validate joint fit and loads before use. A one-piece fallback also needs a bed-size check.</p>
 <h3 id="doc-plan-current-one-player-game">Current: one-player game<a class="permalink" href="#doc-plan-current-one-player-game" aria-label="Link to this section">#</a></h3>
-<p><code>python -m game</code> (pygame). Inputs: paddle (contact event at swing peak, shot from the classifier), keyboard, or demo bot. Player auto-moves to the ball.</p>
+<p><code>python -m game</code> (pygame). Inputs: paddle (Wii-style: contact event at any swing peak over the threshold), keyboard, or demo bot. Player auto-moves to the ball. The shot is picked by the game (smash on lobs, dink on short feeds, otherwise drive, or topspin on a hard swing); the motion classifier is not used in play.</p>
 <ul>
-<li>Ball machine: feeds over the net (normal, lob, short); called shot and target</li>
+<li>Match vs ball machine, first to 5: your ball lands in = your point; net, out or</li>
 </ul>
-<p>zone; timing aims; power adds depth; mistimed swings mishit.</p>
+<p>miss = machine&#x27;s point. Feeds normal/lob/short; a glowing aim zone (landing in it is a WINNER); timing aims; power adds depth; mistimed swings mishit.</p>
 <ul>
 <li>Wall rally: hit above the 0.91 m line; wall targets; rally combo.</li>
 <li>Sounds: user&#x27;s recorded hits; generated target chime and miss buzz.</li>
@@ -384,6 +384,10 @@ cad/handle_preview.png e92903c9cb1d7588620233a75f1764294080d1c7b3abe2177f109581f
 <p>Fix: a contact at every speed peak (re-arm after speed dips below 50% of the peak). The game holds contacts more than 80 ms early and plays the strongest; window widened to -350/+250 ms; EARLY/LATE by N ms feedback; live swing meter; paddle reaches to the strike point and follows through. Paddle contacts are logged to <code>%LOCALAPPDATA%/PICOL-ball/games/game-*.csv</code> for tuning.</p>
 <p>Evidence: on the Dec 2 log, 27 of 28 swings now give a contact and the forward swing gets its own. 59 checks pass, including backswing-then-forward resolution. Not yet verified by the user in play.</p>
 <p>Next (user): replace motion-based shot recognition with a simple Wii-style swing threshold.</p>
+<h3 id="doc-log-2026-12-02-23-first-to-5-match-wii-style-swings">2026-12-02 / 23 / first-to-5 match, Wii-style swings<a class="permalink" href="#doc-log-2026-12-02-23-first-to-5-match-wii-style-swings" aria-label="Link to this section">#</a></h3>
+<p>User request: step back from shot recognition to a simple Wii-remote-style swing threshold, and make the ball machine a game to 5 points.</p>
+<p>Changes (<code>game/main.py</code>, <code>game/paddle.py</code>): any detected swing peak is a hit; <code>PaddleInput</code> no longer classifies. The game picks the shot (<code>auto_label</code>): smash when the strike is overhead, dink on short feeds, otherwise drive, or topspin when swing power &gt; 0.55. Net mode is a match: in = your point (WINNER if in the aim zone), net/out/miss = machine&#x27;s point; at 5 an overlay shows the result and a swing or Space (after 1.5 s) restarts. Scoreboard at top centre. Keyboard is now Space to swing, Shift + Space for a hard swing. Wall mode unchanged apart from the automatic shot.</p>
+<p>Validation: 62 checks pass (new: automatic shot choice, points, match end at 5, restart guard, a miss scores for the machine). Headless screenshots of play and the game-over overlay checked. Not yet played with the paddle by the user.</p>
 <h3 id="doc-log-how-to-add-an-entry">How to add an entry<a class="permalink" href="#doc-log-how-to-add-an-entry" aria-label="Link to this section">#</a></h3>
 <p>For each meaningful session or change, record date and purpose, observed evidence, changed files/behavior, validation and its limits, decisions, unresolved issues, and the next action. Include commands or artifact locations needed to reproduce the result. Never substitute a planned test for a completed test or a synthetic result for physical confirmation.</p>
 <p>Update the plan&#x27;s status when evidence justifies it. Rebuild the HTML with python tools/build_docs.py. Keep backups, credentials, personal captures, and large experiment data out of Git unless explicitly intended for the repository.</p></article>
@@ -393,15 +397,15 @@ cad/handle_preview.png e92903c9cb1d7588620233a75f1764294080d1c7b3abe2177f109581f
 <h3 id="doc-overview-play-the-game">Play the game<a class="permalink" href="#doc-overview-play-the-game" aria-label="Link to this section">#</a></h3>
 <p>Double-click <strong>run_game.bat</strong> (or <code>python -m game</code>). The paddle is found automatically; close the motion lab first, since only one program can use the port.</p>
 <ul>
-<li><strong>1 Ball machine:</strong> balls are fed over the net. Hit the called shot to the glowing</li>
+<li><strong>1 Match vs the machine, first to 5:</strong> your ball lands in = your point; net, out</li>
 </ul>
-<p>target. Your timing aims (early pulls cross-court, late pushes), and swing speed sets power. Lobs set up a smash; short feeds want a dink.</p>
+<p>or a miss = the machine&#x27;s point. Wii-style: any swing over the threshold hits. Timing aims (early pulls cross-court, late pushes); swing speed is power (a hard swing becomes topspin). The game picks smash on lobs and dink on short feeds. After the match, swing or press Space to play again.</p>
 <ul>
 <li><strong>2 Wall rally:</strong> keep the ball going above the net-height line; hit the targets.</li>
 <li><strong>Ready (GP15 or R):</strong> hold the paddle as if facing the net, still, for 1 s.</li>
-<li>No paddle: <code>python -m game --keyboard</code> (Space drive, W topspin, S slice, Q lob,</li>
+<li>No paddle: <code>python -m game --keyboard</code> (Space swings, Shift + Space = hard swing)</li>
 </ul>
-<p>E smash, A dink, Shift = power) or <code>--demo</code> to watch the computer play.</p>
+<p>or <code>--demo</code> to watch the computer play.</p>
 <p>The player moves to the ball automatically; you only swing. Hit sounds come from the user&#x27;s recording (<code>game/assets/sounds/hit1-3.wav</code>).</p>
 <h3 id="doc-overview-handle-cad">Handle CAD<a class="permalink" href="#doc-overview-handle-cad" aria-label="Link to this section">#</a></h3>
 <ul>
@@ -437,7 +441,7 @@ cad/handle_preview.png e92903c9cb1d7588620233a75f1764294080d1c7b3abe2177f109581f
 </ul>
 <p>stroke grouping. The first 22 examples are ignored; retrain 8+ per shot.</p>
 <ul>
-<li>Game: ball machine and wall modes playable; physical paddle play not yet verified.</li>
+<li>Game: first-to-5 match vs the ball machine and wall mode playable; physical paddle play not yet verified.</li>
 <li>Handle: CAD implemented; first physical fit pending.</li>
 <li>Checkpoint: <code>d6cb847</code>; <code>checkpoint/imu-3d-prototype-2026-11-12</code>.</li>
 </ul>
@@ -502,7 +506,7 @@ cad/handle_preview.png e92903c9cb1d7588620233a75f1764294080d1c7b3abe2177f109581f
 <p>Include the two GUI regressions:</p>
 <pre><code>$env:PICOL_TEST_GUI=&#x27;1&#x27;
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v</code></pre>
-<p>The December 2 game update passed all 55 checks (includes a headless demo run). Documentation-only edits do not constitute a new physical test.</p>
+<p>The December 2 match update passed all 62 checks (includes a headless demo run). Documentation-only edits do not constitute a new physical test.</p>
 <h3 id="doc-overview-session-logs-and-drift-analysis">Session logs and drift analysis<a class="permalink" href="#doc-overview-session-logs-and-drift-analysis" aria-label="Link to this section">#</a></h3>
 <p>Every live session is logged automatically to <code>%LOCALAPPDATA%\PICOL-ball\sessions\session-*.csv</code>. Summarize the newest one and draw its timeline (SVG next to the CSV):</p>
 <pre><code>python tools/analyze_session.py</code></pre>
