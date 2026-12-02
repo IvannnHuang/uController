@@ -4,7 +4,9 @@ Updated: December 2, 2026 (America/New_York).
 
 ## Current decision
 
-**Current scope: print and fit the handle chassis.** Build a header-friendly Pico 2 / MPU tray with USB and BOOTSEL access on the 192 mm bed. Defer the honeycomb head until the handle fits. Integration drift remains unresolved; rotation and Reset retain their previous acceptance.
+**Current scope (Dec 2): the one-player game** (ball machine over a net, wall rally) driven by shot classification, alongside the handle fit. Position tracking is scrapped (user decision).
+
+**Handle scope: print and fit the handle chassis.** Build a header-friendly Pico 2 / MPU tray with USB and BOOTSEL access on the 192 mm bed. Defer the honeycomb head until the handle fits. Integration drift remains unresolved; rotation and Reset retain their previous acceptance.
 
 ## Status
 
@@ -14,7 +16,10 @@ Updated: December 2, 2026 (America/New_York).
 | X/Y/Z rotation | User-verified in two poses |
 | 3D scene | Concept implemented; approximate dimensions |
 | Reset scene | User-verified |
-| IMU displacement | Experimental; upward response followed by Y runaway |
+| IMU displacement | Scrapped; rotation-only shot classification instead |
+| Accel calibration | Run Dec 2: Z offset -0.176 g; scales ~1.0 |
+| Shot classifier | Rules + trainable k-NN; first training unusable (see log 21) |
+| Game | Ball machine + wall modes; demo/keyboard verified; paddle play pending |
 | Camera tracking | Deferred by user choice |
 | Checkpoint | d6cb847; checkpoint/imu-3d-prototype-2026-11-12 |
 | Handle chassis | CAD implemented; computational checks only |
@@ -48,16 +53,45 @@ Only geometric/mesh checks are complete. Physical fit and strength are unverifie
 Future: lightweight open honeycomb head with a fork and two-bolt joint. Validate
 joint fit and loads before use. A one-piece fallback also needs a bed-size check.
 
-## Deferred software work: reduce and measure drift
+## Current: one-player game
 
-These changes are planned, not implemented.
+`python -m game` (pygame). Inputs: paddle (contact event at swing peak, shot
+from the classifier), keyboard, or demo bot. Player auto-moves to the ball.
 
-1. Collect stationary readings on all six sensor faces.
-2. Estimate accelerometer offsets and scale factors.
-3. Verify sensor-to-world rotation, units, and gravity subtraction.
-4. Log residual acceleration, velocity, and position together.
-5. Add zero-velocity updates only at confirmed rest points.
-6. Compare short captures using measured movements.
+- Ball machine: feeds over the net (normal, lob, short); called shot and target
+  zone; timing aims; power adds depth; mistimed swings mishit.
+- Wall rally: hit above the 0.91 m line; wall targets; rally combo.
+- Sounds: user's recorded hits; generated target chime and miss buzz.
+
+Next: play with the paddle; tune contact latency (50 ms) and timing window
+(-300/+150 ms); retrain shots with the handle (8+ each).
+
+Acceptance: 60 fps; contacts register within the window for deliberate swings;
+the player can hit called targets in both modes.
+
+## Shot classification
+
+No position. Each swing becomes a shot from rotation alone:
+
+- Ready (button or GP15): face the net, hold 1 s; sets forward and gyro bias.
+- Side: which paddle face leads (forehand/backhand; swap option).
+- Path: head travel up/down from omega x head direction.
+- Face angle at peak speed: open/closed. Speed and overhead start.
+- Shots: forehand/backhand drive, topspin, slice; lob; smash; dink.
+- Built-in rules first; per-user k-NN after training two or more shots.
+
+History: drift-bounded tracking (entries 18-19) worked numerically but
+recentring felt wrong in play; replaced in entry 20.
+
+Next physical steps:
+
+1. Ready facing the net; train 5+ swings of each shot.
+2. Switch to Play; do 10 labelled swings per shot; count correct.
+3. Adjust rules or features where trained accuracy is low.
+4. Then design the game loop around serve, Ready, and shot events.
+
+Acceptance: no false swings at rest; 9 of 10 deliberate swings detected;
+9 of 10 correctly classified per trained shot.
 
 The current one-pose baseline is not full accelerometer calibration. The observed rest magnitude is about 0.84-0.85 g; its cause remains unresolved. Low acceleration alone cannot prove rest because constant velocity produces the same signal.
 

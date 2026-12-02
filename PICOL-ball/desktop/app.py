@@ -1,6 +1,7 @@
 """Tkinter dashboard. Run from the repository root: python -m desktop.app."""
 import argparse
 import csv
+import dataclasses
 import math
 import queue
 import time
@@ -9,9 +10,12 @@ from collections import deque
 from tkinter import filedialog, messagebox, ttk
 
 from .model import Motion, norm, rotate_vector, simulate
-from .transport import SerialReader, list_ports
+from .transport import SerialReader, find_pico_port, list_ports
 from .scene import PaddleScene
-from .tracking import PositionTracker, demo_position
+from .tracking import HEAD, SwingDetector
+from .shots import SHOTS, PlayerFrame, ShotBook, StrokeGrouper, describe, features
+from .accel_cal import AccelCalibration, SixFaceCollector
+from .session_log import SessionLog
 
 BG = "#0b1220"
 PANEL = "#131f30"
@@ -33,9 +37,14 @@ class Dashboard:
         self.record_file = None
         self.writer = None
         self.record_path = ""
+        self.session = None
+        self.book = ShotBook()
+        self.accel_cal, self.accel_cal_text = self.load_accel_cal()
         self.mode = tk.StringVar(value="USB IMU" if live else "Simulation")
         self.port = tk.StringVar(value=port)
         self.still = tk.BooleanVar(value=False)
+        self.train = tk.StringVar(value="Play")
+        self.swap = tk.BooleanVar(value=False)
         self.status = tk.StringVar(value="SIMULATION")
         self.notice = tk.StringVar()
         self.info = tk.StringVar()
@@ -110,16 +119,25 @@ class Dashboard:
         self.hold.pack(side="right")
         scene_controls = tk.Frame(visual, bg=PANEL)
         scene_controls.pack(fill="x", padx=12, pady=(5, 0))
-        self.capture_button = ttk.Button(scene_controls, text="IMU test (10s)", command=self.start_capture)
+        self.capture_button = ttk.Button(scene_controls, text="Ready (re-anchor)", command=self.ready)
         self.capture_button.pack(side="left", padx=3)
-        self.stop_capture_button = ttk.Button(scene_controls, text="Stop", command=self.stop_capture)
+        self.stop_capture_button = ttk.Button(scene_controls, text="Accel calibration", command=self.toggle_accel_cal)
         self.stop_capture_button.pack(side="left", padx=3)
         ttk.Button(scene_controls, text="Reset scene", command=self.reset_scene).pack(side="left", padx=3)
         ttk.Button(scene_controls, text="Home view", command=lambda:self.paddle.home()).pack(side="left", padx=3)
+        shot_controls = tk.Frame(visual, bg=PANEL)
+        shot_controls.pack(fill="x", padx=12, pady=(5, 0))
+        self.label(shot_controls, "Mode", size=10, color=MUTED).pack(side="left", padx=(3, 6))
+        ttk.Combobox(shot_controls, textvariable=self.train, values=("Play",)+tuple("Train: "+s for s in SHOTS),
+                     state="readonly", width=24).pack(side="left", padx=3)
+        tk.Checkbutton(shot_controls, text="Swap forehand/backhand", variable=self.swap,
+                       bg=PANEL, fg=MUTED, activebackground=PANEL, activeforeground=TEXT,
+                       selectcolor=BG, font=("Segoe UI", 10)).pack(side="left", padx=8)
+        ttk.Button(shot_controls, text="Clear training", command=self.clear_training).pack(side="left", padx=3)
         self.paddle = PaddleScene(visual, bg=PANEL, highlightthickness=0, height=260)
         self.paddle.pack(fill="both", expand=True, padx=12)
         self.label(visual, variable=self.metrics["angles"], size=13, color=TEAL).pack(padx=16, pady=(0, 8))
-        self.label(visual, "Rotation is live. IMU displacement is unvalidated and drifts, even while stationary.",
+        self.label(visual, "Shots are read from rotation only: path, leading face, face angle and speed. No position tracking.",
                    size=9, color=MUTED).pack(padx=16, pady=(0, 12), anchor="w")
         stats = self.panel(main)
         stats.grid(row=0, column=1, sticky="nsew", pady=(0, 12))
@@ -162,10 +180,13 @@ class Dashboard:
 
     def reset_session(self):
         self.motion = Motion()
-        self.tracker = PositionTracker(duration=10)
-        self.demo_trail = deque(maxlen=300)
-        self._demo_position = (0., 0., 0.)
-        self._demo_origin = (0., 0., 0.)
+        self.tracker = SwingDetector()
+        self.player = PlayerFrame()
+        self.strokes = StrokeGrouper()
+        self.collector = None
+        self.swing_text = ""
+        self.swing_count = 0
+        self.head_trail = deque(maxlen=40)
         self.history = deque(maxlen=500)
         self.arrivals = deque()
         self.latest = None
@@ -184,12 +205,23 @@ class Dashboard:
         for variable in self.metrics.values():
             variable.set("--")
 
+    def load_accel_cal(self):
+        try:
+            cal = AccelCalibration.load()
+            return cal, "Accel calibration loaded (scale {:.3f} {:.3f} {:.3f}).".format(*cal.scale)
+        except FileNotFoundError:
+            return None, "No accel calibration yet: click Accel calibration."
+        except (OSError, ValueError) as exc:
+            return None, "Accel calibration file ignored: " + str(exc)
+
     def refresh_ports(self):
         self.ports["values"] = list_ports()
 
     def stop_source(self):
-        if hasattr(self, "tracker"):
-            self.tracker.interrupt("Source disconnected / capture stopped")
+        self.collector = None
+        if self.session:
+            self.session.close()
+            self.session = None
         if self.reader:
             self.reader.close()
             self.reader = None
@@ -242,7 +274,6 @@ class Dashboard:
         if self.mode.get() == "Simulation":
             self.still.set(True)
         self.reset_position()
-        self.tracker.message = "Gyro calibration / start tracking afterward"
         self.motion.calibrate()
 
     def zero_pose(self):
@@ -261,12 +292,15 @@ class Dashboard:
         self.reset_position()
 
     def reset_position(self):
-        self.tracker.reset()
-        self.demo_trail.clear()
-        self._demo_origin = self._demo_position
+        self.head_trail.clear()
+
+    def clear_training(self):
+        if messagebox.askyesno("Clear training", "Delete all {} trained example swings?".format(len(self.book.examples))):
+            self.book.clear()
+            self.device_notice = "Training cleared; using built-in rules."
 
     def reset_scene(self):
-        """Stop integration and reset pose/camera without restarting any capture."""
+        """Reset pose/camera and clear the head trail."""
         self.reset_position()
         self.paddle.home()
         fresh = self.latest is not None and self.last_arrival is not None and time.monotonic()-self.last_arrival < 2
@@ -276,27 +310,63 @@ class Dashboard:
             self.running = False
             self.status.set("SIMULATION / reset; Restart demo to play")
         self.device_notice = ""
-        self.tracker.message = "SCENE RESET / IMU test stopped; position is not measured"
+        self.swing_text = ""
 
-    def start_capture(self):
-        if (self.mode.get() != "USB IMU" or not self.running or self.latest is None
-                or time.monotonic()-self.last_arrival > .5):
+    def ready(self):
+        """Per-serve re-anchor: 1 s still refreshes gyro bias, heading, neutral and home."""
+        if self.latest is None or not self.running or time.monotonic()-self.last_arrival > 2:
+            self.device_notice = "Ready needs a fresh data stream."
             return
-        if not self.motion.calibrated or self.motion.calibrating:
-            return
-        self.tracker.begin()
+        if self.mode.get() == "Simulation":
+            self.still.set(True)
+        self.collector = None
+        self.device_notice = ""
+        self.reset_position()
+        self.swing_text = ""
+        self.motion.calibrate(ready=True)
+        self.log_event("ready")
 
-    def stop_capture(self):
-        self.tracker.stop()
+    def toggle_accel_cal(self):
+        if self.collector is not None:
+            self.collector = None
+            self.device_notice = "Accel calibration cancelled."
+            return
+        if self.mode.get() != "USB IMU" or self.latest is None or not self.running:
+            self.device_notice = "Accel calibration needs the live Pico."
+            return
+        self.device_notice = ""
+        self.collector = SixFaceCollector()
+        self.log_event("accel_cal_start")
+
+    def finish_accel_cal(self):
+        cal = self.collector.result
+        try:
+            path = cal.save()
+            self.accel_cal_text = "Accel calibration saved to " + str(path)
+        except OSError as exc:
+            self.accel_cal_text = "Accel calibration in use but not saved: " + str(exc)
+        self.accel_cal = cal
+        message = self.collector.message
+        self.log_event("accel_cal_done offset={} scale={}".format(cal.offset, cal.scale))
+        self.collector = None
+        # Gravity reference and bias were learned from uncalibrated data: refresh them.
+        self.motion.calibrated = False
+        self.motion.gravity_reference = 1.0
+        self.tracker.reset()
+        self.device_notice = message + " Now click Ready."
 
     def accept(self, sample, now):
+        raw = sample
+        live = self.mode.get() == "USB IMU"
+        if self.collector is not None:
+            self.collector.update(raw.accel, raw.gyro)
+            if self.collector.done:
+                self.finish_accel_cal()
+        if live and self.accel_cal is not None:
+            sample = dataclasses.replace(sample, accel=self.accel_cal.apply(sample.accel))
         restarted = self.latest is not None and sample.t_ms <= self.latest.t_ms
-        gap = self.latest is not None and sample.t_ms-self.latest.t_ms > 250
-        if gap:
-            self.tracker.interrupt("Tracking interrupted: sensor time gap. Start again from rest.")
         if restarted:
             self.reset_position()
-            self.tracker.message = "Device restarted. Start a new IMU test if desired."
             # Device restarted or packet time moved backwards: begin a fresh estimator.
             self.motion = Motion()
             self.history.clear()
@@ -304,19 +374,28 @@ class Dashboard:
             self.last_button = False
             self.device_notice = "Device clock restarted; orientation/calibration reset."
         if sample.button and not self.last_button:
-            self.reset_position()
-            self.motion.calibrate()
+            self.latest, self.last_arrival = sample, now
+            self.ready()
         self.last_button = sample.button
-        # During short displacement captures, gyro propagation avoids treating
-        # translational acceleration as a new gravity/tilt measurement.
-        self.motion.update(sample, correct_tilt=self.tracker.phase != "capturing")
-        if not self.motion.calibrating:
-            self.tracker.update(sample, self.motion.q, self.motion.bias)
-        if self.mode.get() == "Simulation":
-            if not self.still.get():
-                self._demo_position = demo_position(sample.t_ms/1000)
-            if not self.demo_trail or self.demo_trail[-1] != self._demo_position:
-                self.demo_trail.append(self._demo_position)
+        # Gravity tilt correction stays on (Motion gates it near 1 g) except mid-swing,
+        # where swing acceleration would be mistaken for gravity. Keeping it on while
+        # merely moving stops tilt error, and hence gravity leak, building after shakes.
+        anchoring = self.motion.calibrating and self.motion.cal_ready
+        self.motion.update(sample, correct_tilt=self.tracker.state != "swing")
+        if anchoring and not self.motion.calibrating:
+            # Ready finished: the net is where the front face points now.
+            self.player = PlayerFrame(self.motion.q)
+            self.log_event("player_frame forward={}".format(tuple(round(v, 3) for v in self.player.forward)))
+        if not self.motion.calibrating and self.collector is None:
+            swing = self.tracker.update(sample, self.motion.q, self.motion.bias, self.motion.gravity_reference)
+            if swing is not None:
+                self.strokes.add(swing, sample.t_ms/1000)
+            stroke = self.strokes.poll(sample.t_ms/1000)
+            if stroke is not None:
+                self.on_swing(stroke)
+            if self.tracker.rest_time > .5:
+                self.motion.refine_bias(sample.gyro)
+        self.head_trail.append(rotate_vector(self.motion.view_quaternion(), tuple(.18*v for v in HEAD)))
         self.latest = sample
         self.last_arrival = now
         self.arrivals.append(now)
@@ -329,14 +408,21 @@ class Dashboard:
         self.peak_g = max(self.peak_g, norm(sample.accel))
         self.peak_speed = max(self.peak_speed, norm(gyro))
         self.history.append((now, sample.accel, gyro))
+        if live:
+            try:
+                if self.session is None:
+                    self.session = SessionLog()
+                self.session.write(raw, sample, self.motion, self.tracker, self.accel_cal is not None)
+            except (OSError, ValueError) as exc:
+                self.record_error = "Session log failed: " + str(exc)
+                self.session = None
         if self.writer:
             try:
-                self.writer.writerow([self.mode.get(), sample.t_ms, *sample.accel, *sample.gyro,
+                self.writer.writerow([self.mode.get(), sample.t_ms, *raw.accel, *sample.gyro,
                                       sample.temp_c, int(sample.button), *self.motion.angles(),
-                                      *self.motion.bias, *self.position_world(),
+                                      *self.motion.bias, *self.head_trail[-1],
                                       *self.tracker.linear_world,
-                                      "synthetic" if self.mode.get()=="Simulation" else self.tracker.phase,
-                                      self.tracker.elapsed, *self.tracker.zero_bias_body,
+                                      self.tracker.state, self.tracker.rest_time, *sample.accel,
                                       *self.motion.q, *self.motion.view_frame_quaternion()])
             except (OSError, ValueError) as exc:
                 self.stop_recording()
@@ -365,12 +451,10 @@ class Dashboard:
                 elif kind == "invalid":
                     self.invalid += 1
                 elif kind == "error":
-                    self.tracker.interrupt("USB error / capture paused")
                     self.device_notice = value
                     self.running = False
                     self.status.set("USB / ERROR")
                 elif kind == "device_error":
-                    self.tracker.interrupt("Sensor error: " + str(value))
                     self.device_notice = value
                     self.status.set("USB / SENSOR ERROR")
                 else:
@@ -380,7 +464,6 @@ class Dashboard:
         if self.running and self.mode.get() == "USB IMU":
             age = now-(self.last_arrival if self.last_arrival is not None else self.started)
             if age > 2:
-                self.tracker.interrupt("No fresh data / capture paused")
                 self.status.set("USB / NO IMU DATA")
                 if not self.device_notice or self.device_notice.startswith("Port open"):
                     self.device_notice = "Run firmware/stream_imu.py on MicroPython; close Thonny before connecting."
@@ -389,14 +472,12 @@ class Dashboard:
 
     def render(self, now):
         fresh = self.last_arrival is not None and now-self.last_arrival < .5
-        active = self.tracker.phase in ("arming", "capturing")
-        can_capture = (self.mode.get()=="USB IMU" and self.running and fresh
-                       and self.motion.calibrated and not self.motion.calibrating and not active)
-        self.capture_button.configure(state="normal" if can_capture else "disabled")
-        self.stop_capture_button.configure(state="normal" if active else "disabled")
-        self.neutral_button.configure(state="disabled" if active else "normal")
-        self.capture_button.configure(text="IMU test running" if self.tracker.phase=="capturing" else
-                                      "Hold still..." if self.tracker.phase=="arming" else "IMU test (10s)")
+        live = self.mode.get()=="USB IMU" and self.running and fresh
+        self.capture_button.configure(state="normal" if self.running and fresh else "disabled",
+                                      text="Hold still..." if self.motion.calibrating and self.motion.cal_ready
+                                      else "Ready (re-anchor)")
+        self.stop_capture_button.configure(state="normal" if live else "disabled",
+                                           text="Cancel accel cal" if self.collector else "Accel calibration")
         sample = self.latest
         count = len(self.arrivals)
         rate = (count-1)/(self.arrivals[-1]-self.arrivals[0]) if count > 1 and self.arrivals[-1] > self.arrivals[0] else 0
@@ -410,40 +491,32 @@ class Dashboard:
             self.metrics["temp"].set("{:.1f} C".format(sample.temp_c))
             self.metrics["angles"].set("ROLL {:+.1f}    PITCH {:+.1f}    YAW {:+.1f} deg".format(*self.motion.angles()))
             self.metrics["peak"].set("Session peaks: {:.2f} g  /  {:.1f} deg/s".format(self.peak_g, self.peak_speed))
-        self.notice.set(self.record_error or self.device_notice or self.motion.message)
+        self.notice.set(self.record_error or (self.collector.message if self.collector else "")
+                        or self.device_notice or self.motion.message)
         age_text = "no packets" if self.last_arrival is None else "last packet {:.1f}s ago".format(max(0, now-self.last_arrival))
         source = "SYNTHETIC" if self.mode.get() == "Simulation" else self.port.get()
         self.info.set("{}  |  {:,} samples  |  {} ignored lines  |  {}  |  GP8 SDA / GP9 SCL / GP15 button".format(
             source, self.total, self.invalid, age_text))
         self.detail.set("Recording: " + self.record_path if self.writer else
-                        "Sensor axes assume a fixed mount. Temperature is chip temperature. Press GP15 to calibrate while still.")
+                        (self.accel_cal_text if self.mode.get()=="USB IMU" else "Synthetic data needs no accel calibration.")
+                        + "  Ready / GP15: face the net, hold still 1 s.")
         self.draw_paddle()
         self.draw_plot(self.accel_plot, 1, 1.2, now)
         self.draw_plot(self.gyro_plot, 2, 30, now)
 
-    def position_world(self):
-        if self.mode.get() == "Simulation":
-            return tuple(a-b for a,b in zip(self._demo_position,self._demo_origin))
-        return self.tracker.position
-
     def draw_paddle(self):
-        frame = self.motion.view_frame_quaternion()
-        position = rotate_vector(frame, self.position_world())
-        if self.mode.get() == "Simulation":
-            trail = [rotate_vector(frame,tuple(a-b for a,b in zip(p,self._demo_origin))) for p in self.demo_trail]
-            message = "SYNTHETIC POSITION / demonstration"
-            experimental = False
+        message = ("Waiting for IMU data" if not self.latest else
+                   self.swing_text or "{} / press Ready facing the net, then swing".format(self.tracker.state.upper()))
+        counts = self.book.counts()
+        mode = self.train.get()
+        if mode.startswith("Train: "):
+            status = "TRAINING {}: swing it 5+ times ({} so far)".format(mode[7:].upper(), counts.get(mode[7:], 0))
+        elif self.book.trained:
+            status = "Classifier: your {} trained swings ({} shot types)".format(len(self.book.examples), len(counts))
         else:
-            trail = [rotate_vector(frame,p) for p in self.tracker.trail]
-            message = self.tracker.message if self.latest else "Waiting for IMU data"
-            experimental = self.tracker.phase != "idle"
-        if self.mode.get()=="Simulation":
-            position_label="Synthetic position: X {:+.1f} Y {:+.1f} Z {:+.1f} cm".format(*(v*100 for v in position))
-        elif self.tracker.phase=="idle":
-            position_label="Position is not measured / live rotation only"
-        else:
-            position_label="IMU displacement estimate: X {:+.1f} Y {:+.1f} Z {:+.1f} cm".format(*(v*100 for v in position))
-        self.paddle.draw(self.motion.view_quaternion(),position,trail,message,experimental,position_label)
+            status = "Classifier: built-in rules (train 2+ shot types to personalise)"
+        self.paddle.draw(self.motion.view_quaternion(), (0., 0., 0.), list(self.head_trail), message,
+                         self.tracker.state == "swing", status)
 
     def draw_plot(self, canvas, index, minimum, now):
         canvas.delete("all")
@@ -489,9 +562,9 @@ class Dashboard:
             self.writer.writerow(["source", "t_ms", "ax_g", "ay_g", "az_g", "gx_dps", "gy_dps", "gz_dps",
                                   "temp_c", "button", "roll_deg", "pitch_deg", "yaw_deg",
                                   "bias_x_dps", "bias_y_dps", "bias_z_dps",
-                                  "px_world_m", "py_world_m", "pz_world_m",
+                                  "head_x_view_m", "head_y_view_m", "head_z_view_m",
                                   "linear_ax_ms2", "linear_ay_ms2", "linear_az_ms2",
-                                  "position_phase", "capture_seconds", "zero_ax_g", "zero_ay_g", "zero_az_g",
+                                  "swing_state", "rest_seconds", "cal_ax_g", "cal_ay_g", "cal_az_g",
                                   "sensor_qw", "sensor_qx", "sensor_qy", "sensor_qz",
                                   "view_frame_qw", "view_frame_qx", "view_frame_qy", "view_frame_qz"])
             self.record_path = filename
@@ -512,6 +585,25 @@ class Dashboard:
         self.record_path = ""
         self.record_button.configure(text="Record CSV")
 
+    def log_event(self, text):
+        if self.session:
+            self.session.event(text)
+
+    def on_swing(self, swing):
+        self.swing_count += 1
+        f = features(swing, self.player, self.swap.get())
+        mode = self.train.get()
+        if mode.startswith("Train: "):
+            label = mode[len("Train: "):]
+            self.book.add(label, f)
+            self.swing_text = "#{} TRAINED as {} ({} examples)  /  {:.0f} deg/s, path {:+.0f}, face {:+.0f}".format(
+                self.swing_count, label.upper(), self.book.counts()[label], f["speed"], f["path_up"], f["face_open"])
+        else:
+            label, source, confidence = self.book.classify(f)
+            self.swing_text = "#{} {}".format(self.swing_count, describe(label, f, source, confidence))
+        self.log_event("swing " + self.swing_text + " | " + ", ".join(
+            "{}={}".format(k, round(v, 1) if isinstance(v, float) else v) for k, v in f.items()))
+
     def close(self):
         self.root.after_cancel(self.timer)
         self.stop_source()
@@ -520,11 +612,11 @@ class Dashboard:
 
 def main():
     parser = argparse.ArgumentParser(description="PICOL ball IMU dashboard")
-    parser.add_argument("--port", default="COM3", help="USB serial port (default: COM3)")
+    parser.add_argument("--port", help="USB serial port (default: auto-detect the Pico)")
     parser.add_argument("--live", action="store_true", help="Connect to USB instead of starting simulation")
     args = parser.parse_args()
     root = tk.Tk()
-    Dashboard(root, args.port, args.live)
+    Dashboard(root, args.port or find_pico_port() or "COM3", args.live)
     root.mainloop()
 
 

@@ -1,2 +1,4 @@
-# Simulation uses only the Python standard library. USB mode needs pySerial.
+# Desktop lab simulation uses only the Python standard library. USB mode needs pySerial.
 pyserial==3.5
+# The game (python -m game).
+pygame==2.6.1

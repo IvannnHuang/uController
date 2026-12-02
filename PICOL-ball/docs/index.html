@@ -30,7 +30,7 @@ article{background:var(--paper);border:1px solid var(--line);border-radius:12px;
 <div class="foot"><p>Find a topic with <strong>Ctrl+F</strong>.<br>All project records are local snapshots, not live telemetry.</p><button type="button" onclick="window.print()">Print / save PDF</button><p>Rebuild after edits:<br><code>python tools/build_docs.py</code></p></div>
 </aside>
 <main id="content">
-<header class="hero"><div class="eyebrow">Pico 2 + MPU-6050 / engineering record</div><h1>From orientation<br>to paddle motion.</h1><p>The execution plan, the work completed, and the evidence still needed. Markdown is the source of truth; this page is its generated reading view.</p><div class="status" role="note"><strong>Current execution status</strong><p><strong>Current scope: print and fit the handle chassis.</strong> Build a header-friendly Pico 2 / MPU tray with USB and BOOTSEL access on the 192 mm bed. Defer the honeycomb head until the handle fits. Integration drift remains unresolved; rotation and Reset retain their previous acceptance.</p></div><div class="quicklinks"><a href="weekly_report_2026-11-12.html">Weekly report and diagrams</a><a href="#doc-plan">Read the execution plan</a><a href="#doc-log">Review the project log</a><a href="#doc-overview">Wiring and live GUI setup</a></div></header>
+<header class="hero"><div class="eyebrow">Pico 2 + MPU-6050 / engineering record</div><h1>From orientation<br>to paddle motion.</h1><p>The execution plan, the work completed, and the evidence still needed. Markdown is the source of truth; this page is its generated reading view.</p><div class="status" role="note"><strong>Current execution status</strong><p><strong>Current scope (Dec 2): the one-player game</strong> (ball machine over a net, wall rally) driven by shot classification, alongside the handle fit. Position tracking is scrapped (user decision).</p></div><div class="quicklinks"><a href="weekly_report_2026-11-12.html">Weekly report and diagrams</a><a href="#doc-plan">Read the execution plan</a><a href="#doc-log">Review the project log</a><a href="#doc-overview">Wiring and live GUI setup</a></div></header>
 <article id="doc-weekly-report"><div class="source"><span class="article-number">01 / Weekly report</span><a href="weekly_report_2026-11-12.md">View Markdown source</a></div><h2 id="doc-weekly-report-picol-ball-weekly-report">PICOL-ball weekly report<a class="permalink" href="#doc-weekly-report-picol-ball-weekly-report" aria-label="Link to this section">#</a></h2>
 <p>Updated: November 12, 2026. Checkpoint: <code>d6cb847</code>.</p>
 <h3 id="doc-weekly-report-progress">Progress<a class="permalink" href="#doc-weekly-report-progress" aria-label="Link to this section">#</a></h3>
@@ -79,14 +79,18 @@ article{background:var(--paper);border:1px solid var(--line);border-radius:12px;
 <article id="doc-plan"><div class="source"><span class="article-number">02 / Execution plan</span><a href="project_plan.md">View Markdown source</a></div><h2 id="doc-plan-picol-ball-plan">PICOL-ball plan<a class="permalink" href="#doc-plan-picol-ball-plan" aria-label="Link to this section">#</a></h2>
 <p>Updated: December 2, 2026 (America/New_York).</p>
 <h3 id="doc-plan-current-decision">Current decision<a class="permalink" href="#doc-plan-current-decision" aria-label="Link to this section">#</a></h3>
-<p><strong>Current scope: print and fit the handle chassis.</strong> Build a header-friendly Pico 2 / MPU tray with USB and BOOTSEL access on the 192 mm bed. Defer the honeycomb head until the handle fits. Integration drift remains unresolved; rotation and Reset retain their previous acceptance.</p>
+<p><strong>Current scope (Dec 2): the one-player game</strong> (ball machine over a net, wall rally) driven by shot classification, alongside the handle fit. Position tracking is scrapped (user decision).</p>
+<p><strong>Handle scope: print and fit the handle chassis.</strong> Build a header-friendly Pico 2 / MPU tray with USB and BOOTSEL access on the 192 mm bed. Defer the honeycomb head until the handle fits. Integration drift remains unresolved; rotation and Reset retain their previous acceptance.</p>
 <h3 id="doc-plan-status">Status<a class="permalink" href="#doc-plan-status" aria-label="Link to this section">#</a></h3>
 <div class="table-wrap"><table><thead><tr><th>Area</th><th>Status</th></tr></thead><tbody>
 <tr><td>USB sensor stream</td><td>Verified at about 50 Hz</td></tr>
 <tr><td>X/Y/Z rotation</td><td>User-verified in two poses</td></tr>
 <tr><td>3D scene</td><td>Concept implemented; approximate dimensions</td></tr>
 <tr><td>Reset scene</td><td>User-verified</td></tr>
-<tr><td>IMU displacement</td><td>Experimental; upward response followed by Y runaway</td></tr>
+<tr><td>IMU displacement</td><td>Scrapped; rotation-only shot classification instead</td></tr>
+<tr><td>Accel calibration</td><td>Run Dec 2: Z offset -0.176 g; scales ~1.0</td></tr>
+<tr><td>Shot classifier</td><td>Rules + trainable k-NN; first training unusable (see log 21)</td></tr>
+<tr><td>Game</td><td>Ball machine + wall modes; demo/keyboard verified; paddle play pending</td></tr>
 <tr><td>Camera tracking</td><td>Deferred by user choice</td></tr>
 <tr><td>Checkpoint</td><td>d6cb847; checkpoint/imu-3d-prototype-2026-11-12</td></tr>
 <tr><td>Handle chassis</td><td>CAD implemented; computational checks only</td></tr>
@@ -106,16 +110,37 @@ article{background:var(--paper);border:1px solid var(--line);border-radius:12px;
 <p>Dependencies: actual header direction, connector housings, wire bends, insulating spacers, printer tolerances, and intended head dimensions. Use existing filenames and Git history for revisions, not duplicate version folders.</p>
 <p>Acceptance: both prints fit the 192 × 192 × 192 mm build volume; boards and attached wires fit without pressure; USB plugs in fully; BOOTSEL remains reachable; retained MPU does not move independently; cover is removable. Only geometric/mesh checks are complete. Physical fit and strength are unverified.</p>
 <p>Future: lightweight open honeycomb head with a fork and two-bolt joint. Validate joint fit and loads before use. A one-piece fallback also needs a bed-size check.</p>
-<h3 id="doc-plan-deferred-software-work-reduce-and-measure-drift">Deferred software work: reduce and measure drift<a class="permalink" href="#doc-plan-deferred-software-work-reduce-and-measure-drift" aria-label="Link to this section">#</a></h3>
-<p>These changes are planned, not implemented.</p>
+<h3 id="doc-plan-current-one-player-game">Current: one-player game<a class="permalink" href="#doc-plan-current-one-player-game" aria-label="Link to this section">#</a></h3>
+<p><code>python -m game</code> (pygame). Inputs: paddle (contact event at swing peak, shot from the classifier), keyboard, or demo bot. Player auto-moves to the ball.</p>
+<ul>
+<li>Ball machine: feeds over the net (normal, lob, short); called shot and target</li>
+</ul>
+<p>zone; timing aims; power adds depth; mistimed swings mishit.</p>
+<ul>
+<li>Wall rally: hit above the 0.91 m line; wall targets; rally combo.</li>
+<li>Sounds: user&#x27;s recorded hits; generated target chime and miss buzz.</li>
+</ul>
+<p>Next: play with the paddle; tune contact latency (50 ms) and timing window (-300/+150 ms); retrain shots with the handle (8+ each).</p>
+<p>Acceptance: 60 fps; contacts register within the window for deliberate swings; the player can hit called targets in both modes.</p>
+<h3 id="doc-plan-shot-classification">Shot classification<a class="permalink" href="#doc-plan-shot-classification" aria-label="Link to this section">#</a></h3>
+<p>No position. Each swing becomes a shot from rotation alone:</p>
+<ul>
+<li>Ready (button or GP15): face the net, hold 1 s; sets forward and gyro bias.</li>
+<li>Side: which paddle face leads (forehand/backhand; swap option).</li>
+<li>Path: head travel up/down from omega x head direction.</li>
+<li>Face angle at peak speed: open/closed. Speed and overhead start.</li>
+<li>Shots: forehand/backhand drive, topspin, slice; lob; smash; dink.</li>
+<li>Built-in rules first; per-user k-NN after training two or more shots.</li>
+</ul>
+<p>History: drift-bounded tracking (entries 18-19) worked numerically but recentring felt wrong in play; replaced in entry 20.</p>
+<p>Next physical steps:</p>
 <ol start="1">
-<li>Collect stationary readings on all six sensor faces.</li>
-<li>Estimate accelerometer offsets and scale factors.</li>
-<li>Verify sensor-to-world rotation, units, and gravity subtraction.</li>
-<li>Log residual acceleration, velocity, and position together.</li>
-<li>Add zero-velocity updates only at confirmed rest points.</li>
-<li>Compare short captures using measured movements.</li>
+<li>Ready facing the net; train 5+ swings of each shot.</li>
+<li>Switch to Play; do 10 labelled swings per shot; count correct.</li>
+<li>Adjust rules or features where trained accuracy is low.</li>
+<li>Then design the game loop around serve, Ready, and shot events.</li>
 </ol>
+<p>Acceptance: no false swings at rest; 9 of 10 deliberate swings detected; 9 of 10 correctly classified per trained shot.</p>
 <p>The current one-pose baseline is not full accelerometer calibration. The observed rest magnitude is about 0.84-0.85 g; its cause remains unresolved. Low acceleration alone cannot prove rest because constant velocity produces the same signal.</p>
 <p>Acceptance: report stationary drift, endpoint error, and repeatability. A plausible-looking trail is insufficient.</p>
 <h3 id="doc-plan-bench-test">Bench test<a class="permalink" href="#doc-plan-bench-test" aria-label="Link to this section">#</a></h3>
@@ -153,16 +178,19 @@ article{background:var(--paper);border:1px solid var(--line);border-radius:12px;
 <h3 id="doc-log-current-status">Current status<a class="permalink" href="#doc-log-current-status" aria-label="Link to this section">#</a></h3>
 <div class="table-wrap"><table><thead><tr><th>Area</th><th>Latest status</th></tr></thead><tbody>
 <tr><td>Hardware</td><td>Pico 2; MPU-6050 at 0x68</td></tr>
-<tr><td>Pins / USB</td><td>GP8 SDA; GP9 SCL; GP15 button; COM4</td></tr>
+<tr><td>Pins / USB</td><td>GP8 SDA; GP9 SCL; GP15 button; port auto-detected (COM18 on Dec 2)</td></tr>
 <tr><td>Firmware</td><td>MicroPython v1.29.0; streamer saved as main.py</td></tr>
 <tr><td>Rotation</td><td>User-verified in two poses</td></tr>
 <tr><td>Reset</td><td>User-verified; displacement stays stopped</td></tr>
-<tr><td>Software</td><td>31 checks passed at checkpoint d6cb847</td></tr>
-<tr><td>Position</td><td>Unvalidated; upward response followed by Y runaway</td></tr>
-<tr><td>Calibration</td><td>Rest reads 0.84-0.85 g; six-face calibration pending</td></tr>
+<tr><td>Software</td><td>46 checks passed (Dec 2, GUI checks included)</td></tr>
+<tr><td>Position</td><td>Scrapped by user decision; shots classified from rotation only</td></tr>
+<tr><td>Calibration</td><td>Six-face run Dec 2: scale ~1.0; Z offset -0.176 g caused the 0.85 g</td></tr>
+<tr><td>Shots</td><td>Rule + trainable classifier implemented; physical labelled test pending</td></tr>
 <tr><td>Preference</td><td>Keep IMU experiments; defer camera tracking</td></tr>
 <tr><td>Handle</td><td>CAD implemented; first print and physical fit pending</td></tr>
-<tr><td>Next</td><td>Fit handle, verify wiring/access/retention; tracking fixes deferred</td></tr>
+<tr><td>Session logs</td><td>Every live sample auto-logged; <code>tools/analyze_session.py</code></td></tr>
+<tr><td>Game</td><td>pygame ball-machine and wall modes; paddle play pending</td></tr>
+<tr><td>Next</td><td>Play with the paddle; tune latency/window; retrain shots (8+ each)</td></tr>
 </tbody></table></div>
 <h3 id="doc-log-2026-11-12-01-repository-and-wiring-inspection">2026-11-12 / 01 / repository and wiring inspection<a class="permalink" href="#doc-log-2026-11-12-01-repository-and-wiring-inspection" aria-label="Link to this section">#</a></h3>
 <p>Request: inspect the connected PICOL-ball prototype and use the actual IMU wiring.</p>
@@ -259,12 +287,122 @@ cad/handle_tray.stl    af440d034e3c52e9a65f4d051a8c54c69b15aaa252c1c120c8aa0cdd5
 cad/handle_cover.stl   ca992b9f595d58f873d8043a17de0f237554c4fd2f9cb8095653ddc07a0fe2c8
 cad/handle_preview.png e92903c9cb1d7588620233a75f1764294080d1c7b3abe2177f109581f4141eaa</code></pre>
 <p>Next: slice the two oriented STLs at 100% scale; print and dry-fit actual boards, jumper wires and USB cable; adjust spacers and secure MPU without independent movement; check BOOTSEL and cover access. Confirm mounting directions physically before tracking experiments. Design the head fork only after handle fit and joint dimensions are accepted. Head strength and IMU integration drift remain open.</p>
+<h3 id="doc-log-2026-12-02-18-drift-bounded-tracking-for-gameplay">2026-12-02 / 18 / drift-bounded tracking for gameplay<a class="permalink" href="#doc-log-2026-12-02-18-drift-bounded-tracking-for-gameplay" aria-label="Link to this section">#</a></h3>
+<p>Request: replace the runaway position experiment with an approach that resists drift; the planned game may make players recalibrate at intervals.</p>
+<p>Diagnosis: a 0.15 g rest-magnitude error is about 1.5 m/s^2 of false acceleration once the paddle tilts away from the one-pose baseline. Double integration grows it with t^2 (about 6.6 m in 3 s); velocity was never reset. Even 0.01 g leaves about 5 m after 10 s, so calibration alone cannot fix it.</p>
+<p>Decision: stop pursuing continuous IMU position. Use rotation for aim, detect swings as events, allow only short-burst motion, and re-anchor each serve.</p>
+<p>Implemented:</p>
+<ul>
+<li><code>desktop/accel_cal.py</code>: six-face collector and least-squares offset/scale fit;</li>
+</ul>
+<p>saved per computer to <code>%LOCALAPPDATA%/PICOL-ball/accel_calibration.json</code>.</p>
+<ul>
+<li><code>desktop/tracking.py</code>: <code>PaddleTracker</code> replaces <code>PositionTracker</code>; zero-velocity</li>
+</ul>
+<p>update after 0.25 s still, rest-bias learning, velocity leak (1 s), spring to home (2.5 s moving, 0.6 s still), and +/-50/50/40 cm clamp.</p>
+<ul>
+<li>Swing events: start at 250 deg/s or 1.5 g; report peak speed, peak linear g,</li>
+</ul>
+<p>strength, sweep direction, and face angle from neutral.</p>
+<ul>
+<li>Ready (button or GP15): 1 s still refreshes gyro bias, heading, neutral and home.</li>
+<li>Gyro bias slowly refines while still (limits yaw drift).</li>
+<li>Live port auto-detects the Pico (VID 0x2E8A, PID 0x0005); <code>run_live_gui.bat</code></li>
+</ul>
+<p>no longer forces COM4.</p>
+<ul>
+<li>CSV keeps 35 columns; position-phase columns now hold tracker state,</li>
+</ul>
+<p>still time, and calibrated acceleration.</p>
+<p>Evidence: 8 s stationary capture on COM18: rest 0.845 g; clean noise about 0.003 g and 0.05 deg/s; one desk knock (80 deg/s). Replayed uncalibrated through the new tracker: maximum offset 3.9 cm during the knock, back near home and still afterwards, no false swing. 38 checks passed with <code>PICOL_TEST_GUI=1</code>.</p>
+<p>Limits: swing thresholds, direction labels, and face angle are synthetic-tested only. Six-face calibration has not been run on the sensor. Short-burst offset is a visual cue, not measured position.</p>
+<p>Next: run Accel calibration, then Ready; record soft/medium/hard swings and tune thresholds from the CSV.</p>
+<h3 id="doc-log-2026-12-02-19-session-logging-and-drift-path-analysis">2026-12-02 / 19 / session logging and drift-path analysis<a class="permalink" href="#doc-log-2026-12-02-19-session-logging-and-drift-path-analysis" aria-label="Link to this section">#</a></h3>
+<p>Request: log all live data while the user tests, analyze the drift path, and fix it.</p>
+<p>Added <code>desktop/session_log.py</code>: every live sample goes to <code>%LOCALAPPDATA%/PICOL-ball/sessions/session-*.csv</code> (41 columns: raw and calibrated accel, gyro, bias, orientation, tracker state/position/velocity, linear accel, rest bias, events for Ready, swings, accel calibration). Added <code>tools/analyze_session.py</code> (text summary plus SVG of position, velocity, linear accel, angular speed, yaw, with events). GUI tests log to a temp folder.</p>
+<p>Evidence, hand-held session (about 250 s, 49 Hz, zero saturated samples):</p>
+<ul>
+<li>31+ swings detected, mostly 280-430 deg/s (&quot;soft&quot;); one 755 deg/s.</li>
+<li>Accel calibration did not finish: faces were shown for under 0.8 s by hand.</li>
+<li>Rest stayed 0.848 g; steady poses covered only +Z, so in-play auto-fit failed.</li>
+<li>First tracker version sat at the 50 cm clamp 14.6% of the time: a hand-held</li>
+</ul>
+<p>paddle is never below 6 deg/s, so velocity never reset.</p>
+<ul>
+<li>Slow-motion residual acceleration was zero-mean (+/-0.6 m/s^2): mostly real hand</li>
+</ul>
+<p>motion. Above 30 deg tilt, rest magnitude rose about 0.04 g (axis scale mismatch).</p>
+<ul>
+<li>Remaining runaway (166-168 s): after a hard shake, tilt estimate was about 20 deg</li>
+</ul>
+<p>wrong; gravity correction was disabled while &quot;moving&quot; and the steady gate failed, so about 3 m/s^2 of gravity leaked sideways into position.</p>
+<p>Changes, each checked by replaying the log through the tracker:</p>
+<div class="table-wrap"><table><thead><tr><th>Change</th><th>Clamp time</th><th>Between-swing p90</th></tr></thead><tbody>
+<tr><td>First version</td><td>14.6%</td><td>60 cm</td></tr>
+<tr><td>Hand-steady ZUPT (25 deg/s, 0.12 s) + leak 0.4 s / home 1.0 s</td><td>3.4%</td><td>35 cm</td></tr>
+<tr><td>Velocity reset at swing end</td><td>2.0%</td><td>32 cm</td></tr>
+<tr><td>Tilt correction on except mid-swing</td><td>0.0%</td><td>19 cm</td></tr>
+</tbody></table></div>
+<p>Gyro-bias learning now uses a separate strict rest gate (6 deg/s, 0.03 g) so hand tremor is not absorbed. Six-face collector accepts hand-held faces (0.5 s window, 0.02 g / 5 deg/s spread, 0.85 dominant-axis ratio). 38 checks passed.</p>
+<p>Limits: replay metrics measure drift symptoms, not true position; there is no ground-truth reference. Short-burst offset remains a visual cue.</p>
+<p>Next: complete hand-held six-face calibration, record another session, and compare tilt-dependent magnitude error and clamp time.</p>
+<h3 id="doc-log-2026-12-02-20-shot-classification-replaces-motion-tracking">2026-12-02 / 20 / shot classification replaces motion tracking<a class="permalink" href="#doc-log-2026-12-02-20-shot-classification-replaces-motion-tracking" aria-label="Link to this section">#</a></h3>
+<p>User feedback: after accel calibration, spring-to-home kept recentring the paddle while it was held away from the anchor. Decision (user): scrap position tracking; classify swings into shots (forehand/backhand, topspin, slice, lob, smash, dink).</p>
+<p>Calibration result (hand-held, six faces): scale X 0.995, Y 1.008, Z 1.022; offset X +0.061, Y -0.012, Z -0.176 g. The long-standing 0.85 g rest reading was a Z offset, not a range/scale-coefficient error. Sampling rate is not a drift cause; 50 Hz is adequate for swing events.</p>
+<p>Implemented:</p>
+<ul>
+<li><code>desktop/tracking.py</code>: <code>SwingDetector</code> (no integration). Swing from 150 deg/s</li>
+</ul>
+<p>to below 80 deg/s for 100 ms (max 1.2 s, min 15 deg turned). Head path is integrated omega x head direction: rotation only, no accelerometer.</p>
+<ul>
+<li><code>desktop/shots.py</code>: player frame fixed at Ready (forward = front-face direction,</li>
+</ul>
+<p>up = gravity). Features: side (leading face), path elevation, face openness, overhead start, speed. Built-in rules; <code>ShotBook</code> k-NN (k=3) on the user&#x27;s labelled swings in <code>%LOCALAPPDATA%/PICOL-ball/shots.json</code>.</p>
+<ul>
+<li>GUI: Mode (Play / Train: &lt;shot&gt;), Swap forehand/backhand, Clear training;</li>
+</ul>
+<p>head-tip trail; shot banner. Synthetic demo position removed.</p>
+<ul>
+<li>Session log columns: state, rest time, angular speed, linear accel.</li>
+</ul>
+<p>Validation: 46 checks pass, including synthetic forehand/backhand topspin, drive, slice, lob, smash, dink, swap, training persistence, and a GUI Ready-then-swing classification. Assumes sensor +y points toward the paddle head and +z is the front face; training absorbs mounting differences.</p>
+<p>Replay of the 400 s Dec 2 session (unlabelled waving, not deliberate shots): 66 swings; median peak 261 deg/s, so the 300 deg/s dink rule is too high for this user. Built-in thresholds are unvalidated; training is the intended path.</p>
+<p>Next: train 5+ examples per shot; then record labelled test swings and measure accuracy per shot (target: 9 of 10).</p>
+<h3 id="doc-log-2026-12-02-21-training-check-and-the-first-game">2026-12-02 / 21 / training check and the first game<a class="permalink" href="#doc-log-2026-12-02-21-training-check-and-the-first-game" aria-label="Link to this section">#</a></h3>
+<p>Training review (user&#x27;s 22 examples): leave-one-out accuracy 0/22. Cause: each stroke produced two swing events 0.3-1.0 s apart (stroke and recovery, opposite directions), both stored with the label; every shot was about half &quot;forehand&quot;, half &quot;backhand&quot;. At Ready the board lay flat (gravity on sensor +Z), so the head/face assumptions did not match the hand-held breadboard.</p>
+<p>Fixes: <code>StrokeGrouper</code> (swings within 1.0 s form one stroke; keep the fastest); mounting-independent k-NN features (rotation axes in the player frame; player up/forward in the sensor frame at peak); legacy examples are ignored. <code>tools/retrain_from_session.py</code> replays a log with the current pipeline. On the Dec 2 log: 13 strokes, still about chance; within-shot variation is large and there are 1-5 examples per shot. Not written over the user&#x27;s file.</p>
+<p>Game (<code>game/</code>): pygame, 1280x720 at 60 fps (<code>tick_busy_loop</code>; <code>tick</code> oversleeps on Windows timers). Fixed-step physics at 240 Hz with drag, spin, bounce, net and wall; planning uses the same stepper, so strike points are exact. Ball machine (net) and wall rally modes, called shots, targets, streaks, rallies. Contact uses the new <code>SwingDetector.pop_contact()</code> event (first sample below 85% of the peak), minus 50 ms latency; window -300/+150 ms.</p>
+<p>Sounds: hits cut from <code>New Recording 126.m4a</code> (AAC 48 kHz stereo, 8.9 s; sha256 ebbb7a4f...c769c758) at 1.824, 4.300 and 6.293 s; 300 ms mono 44.1 kHz, normalized, 150 ms fade. Decoded with PyAV in the local .venv (tool only).</p>
+<div class="table-wrap"><table><thead><tr><th>File</th><th>SHA256</th></tr></thead><tbody>
+<tr><td>game/assets/sounds/hit1.wav</td><td>fbefd874...9e2f</td></tr>
+<tr><td>game/assets/sounds/hit2.wav</td><td>51b06aa7...49d</td></tr>
+<tr><td>game/assets/sounds/hit3.wav</td><td>e446485f...b11b</td></tr>
+</tbody></table></div>
+<p>Validation: 55 checks pass, including feed reachability, well-timed shots landing in (9+/12 per shot), dink/lob depth, timing aim direction, net and wall physics, contact timing, stroke grouping, and a headless demo run of both modes. Paddle play with real swings has not been verified.</p>
+<h3 id="doc-log-2026-12-02-22-hits-register-on-the-forward-swing">2026-12-02 / 22 / hits register on the forward swing<a class="permalink" href="#doc-log-2026-12-02-22-hits-register-on-the-forward-swing" aria-label="Link to this section">#</a></h3>
+<p>User report: in the game it did not feel possible to hit the ball. Cause: 16 of 28 logged swings were one continuous motion with two speed peaks (backswing, then forward swing); the detector gave one contact per swing, at the backswing peak, which was too early and ignored.</p>
+<p>Fix: a contact at every speed peak (re-arm after speed dips below 50% of the peak). The game holds contacts more than 80 ms early and plays the strongest; window widened to -350/+250 ms; EARLY/LATE by N ms feedback; live swing meter; paddle reaches to the strike point and follows through. Paddle contacts are logged to <code>%LOCALAPPDATA%/PICOL-ball/games/game-*.csv</code> for tuning.</p>
+<p>Evidence: on the Dec 2 log, 27 of 28 swings now give a contact and the forward swing gets its own. 59 checks pass, including backswing-then-forward resolution. Not yet verified by the user in play.</p>
+<p>Next (user): replace motion-based shot recognition with a simple Wii-style swing threshold.</p>
 <h3 id="doc-log-how-to-add-an-entry">How to add an entry<a class="permalink" href="#doc-log-how-to-add-an-entry" aria-label="Link to this section">#</a></h3>
 <p>For each meaningful session or change, record date and purpose, observed evidence, changed files/behavior, validation and its limits, decisions, unresolved issues, and the next action. Include commands or artifact locations needed to reproduce the result. Never substitute a planned test for a completed test or a synthetic result for physical confirmation.</p>
 <p>Update the plan&#x27;s status when evidence justifies it. Rebuild the HTML with python tools/build_docs.py. Keep backups, credentials, personal captures, and large experiment data out of Git unless explicitly intended for the repository.</p></article>
 <article id="doc-overview"><div class="source"><span class="article-number">04 / Setup &amp; hardware</span><a href="../README.md">View Markdown source</a></div><h2 id="doc-overview-picol-ball">PICOL-ball<a class="permalink" href="#doc-overview-picol-ball" aria-label="Link to this section">#</a></h2>
-<p>Pico 2 + MPU-6050 paddle prototype. Live rotation works; IMU-only position remains experimental and drifts.</p>
-<p><strong>Current work: print and fit the paddle handle.</strong> Position-tracking drift remains unresolved.</p>
+<p>Pico 2 + MPU-6050 paddle prototype. Live rotation works. Each swing is classified as a shot (forehand/backhand drive, topspin, slice; lob; smash; dink) from rotation alone. Position tracking is scrapped: it always drifted.</p>
+<p><strong>Current work: the one-player game (ball machine and wall modes); print and fit the handle.</strong></p>
+<h3 id="doc-overview-play-the-game">Play the game<a class="permalink" href="#doc-overview-play-the-game" aria-label="Link to this section">#</a></h3>
+<p>Double-click <strong>run_game.bat</strong> (or <code>python -m game</code>). The paddle is found automatically; close the motion lab first, since only one program can use the port.</p>
+<ul>
+<li><strong>1 Ball machine:</strong> balls are fed over the net. Hit the called shot to the glowing</li>
+</ul>
+<p>target. Your timing aims (early pulls cross-court, late pushes), and swing speed sets power. Lobs set up a smash; short feeds want a dink.</p>
+<ul>
+<li><strong>2 Wall rally:</strong> keep the ball going above the net-height line; hit the targets.</li>
+<li><strong>Ready (GP15 or R):</strong> hold the paddle as if facing the net, still, for 1 s.</li>
+<li>No paddle: <code>python -m game --keyboard</code> (Space drive, W topspin, S slice, Q lob,</li>
+</ul>
+<p>E smash, A dink, Shift = power) or <code>--demo</code> to watch the computer play.</p>
+<p>The player moves to the ball automatically; you only swing. Hit sounds come from the user&#x27;s recording (<code>game/assets/sounds/hit1-3.wav</code>).</p>
 <h3 id="doc-overview-handle-cad">Handle CAD<a class="permalink" href="#doc-overview-handle-cad" aria-label="Link to this section">#</a></h3>
 <ul>
 <li><a href="#doc-handle">Print files, dimensions, and assembly</a></li>
@@ -273,8 +411,10 @@ cad/handle_preview.png e92903c9cb1d7588620233a75f1764294080d1c7b3abe2177f109581f
 </ul>
 <p>The 164 mm handle/tab prototype fits the 192 mm bed. USB and BOOTSEL stay accessible. Header/wire clearance, retention, and joint strength need physical checks. The honeycomb head is planned; it is not modeled yet.</p>
 <h3 id="doc-overview-start">Start<a class="permalink" href="#doc-overview-start" aria-label="Link to this section">#</a></h3>
-<p>Double-click <strong>run_live_gui.bat</strong> for the connected Pico on COM4.</p>
-<pre><code>.\.venv\Scripts\python.exe -m desktop.app --live --port COM4</code></pre>
+<p>Double-click <strong>run_live_gui.bat</strong>; it finds the Pico&#x27;s port automatically.</p>
+<pre><code>.\.venv\Scripts\python.exe -m desktop.app --live            # auto-detect
+.\.venv\Scripts\python.exe -m desktop.app --live --port COM18</code></pre>
+<p>First live session: click <strong>Accel calibration</strong>, point each of the six sides down for about a second (hand-held is fine), then press <strong>Ready</strong> facing the net. To personalise: set Mode to <strong>Train: &lt;shot&gt;</strong>, swing it 5+ times per shot, then switch Mode back to <strong>Play</strong>.</p>
 <p>For a hardware-free demo, use <strong>run_gui.bat</strong> or <code>python -m desktop.app</code>.</p>
 <h3 id="doc-overview-documentation">Documentation<a class="permalink" href="#doc-overview-documentation" aria-label="Link to this section">#</a></h3>
 <ul>
@@ -290,7 +430,14 @@ cad/handle_preview.png e92903c9cb1d7588620233a75f1764294080d1c7b3abe2177f109581f
 <li>Rotation: user-verified across all axes and two poses.</li>
 <li>Scene: solid paddle, grid, orbit camera, and trail.</li>
 <li>Reset: fixed and user-verified.</li>
-<li>Position: integration drift remains unresolved.</li>
+<li>Position: scrapped; shots come from rotation only.</li>
+<li>Accel calibration: done; Z offset -0.176 g explained the 0.85 g reading.</li>
+<li>Shots: rules + trainable classifier; physical accuracy not yet measured.</li>
+<li>Training (Dec 2): backswing/recovery were stored as extra examples; fixed by</li>
+</ul>
+<p>stroke grouping. The first 22 examples are ignored; retrain 8+ per shot.</p>
+<ul>
+<li>Game: ball machine and wall modes playable; physical paddle play not yet verified.</li>
 <li>Handle: CAD implemented; first physical fit pending.</li>
 <li>Checkpoint: <code>d6cb847</code>; <code>checkpoint/imu-3d-prototype-2026-11-12</code>.</li>
 </ul>
@@ -299,13 +446,17 @@ cad/handle_preview.png e92903c9cb1d7588620233a75f1764294080d1c7b3abe2177f109581f
 <tr><td>Calibrate gyro</td><td>Hold still for two seconds</td></tr>
 <tr><td>Set neutral</td><td>Use the current holding pose as reference</td></tr>
 <tr><td>Zero heading</td><td>Reset relative yaw</td></tr>
-<tr><td>IMU test (10s)</td><td>Run an unvalidated displacement experiment</td></tr>
-<tr><td>Reset scene</td><td>Stop integration; clear trail/velocity; reset camera and pose</td></tr>
+<tr><td>Ready (re-anchor) / GP15</td><td>Face the net, hold still 1 s: sets forward, gyro bias, neutral</td></tr>
+<tr><td>Accel calibration</td><td>Point all six sides down; saves offset/scale for this computer</td></tr>
+<tr><td>Mode</td><td>Play, or Train: &lt;shot&gt; to store your example swings</td></tr>
+<tr><td>Swap forehand/backhand</td><td>Flip sides if your grip reads them reversed</td></tr>
+<tr><td>Clear training</td><td>Delete trained swings; back to built-in rules</td></tr>
+<tr><td>Reset scene</td><td>Clear head trail; reset camera and pose</td></tr>
 <tr><td>Home view</td><td>Restore the camera</td></tr>
 <tr><td>Record CSV</td><td>Save raw data and estimated state</td></tr>
 <tr><td>Mouse drag / wheel</td><td>Orbit / zoom</td></tr>
 </tbody></table></div>
-<p>Position stays at the origin until an IMU test starts. It is not measured in idle mode. Reset stops displacement; live rotation continues. Simulation Reset pauses the demo until Restart demo.</p>
+<p>Each swing&#x27;s shot appears at the top of the scene with speed, path angle, face angle, and whether rules or your training decided it. The paddle rotates in place; the trail shows the head tip. Simulation Reset pauses the demo until Restart demo.</p>
 <h3 id="doc-overview-wiring">Wiring<a class="permalink" href="#doc-overview-wiring" aria-label="Link to this section">#</a></h3>
 <p>With USB at the top and components facing you:</p>
 <div class="table-wrap"><table><thead><tr><th>Signal</th><th>Pico GPIO</th><th>Physical pin</th></tr></thead><tbody>
@@ -327,16 +478,18 @@ cad/handle_preview.png e92903c9cb1d7588620233a75f1764294080d1c7b3abe2177f109581f
 <h3 id="doc-overview-setup">Setup<a class="permalink" href="#doc-overview-setup" aria-label="Link to this section">#</a></h3>
 <pre><code>python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt</code></pre>
+<p><code>tools/retrain_from_session.py SESSION.csv [--write]</code> rebuilds shot training from a logged session with the current pipeline and reports leave-one-out accuracy.</p>
 <p>The connected board already runs MicroPython v1.29.0. For another Pico 2, install the <a href="https://micropython.org/download/RPI_PICO2/">official firmware</a> and copy <a href="../firmware/stream_imu.py">stream_imu.py</a> onto it as <code>main.py</code>. Installing firmware replaces its existing program. Close Thonny or VS Code&#x27;s serial monitor before connecting the GUI.</p>
 <p>The streamer uses GP8/GP9, verifies device identity, and configures +/-16 g and +/-2000 deg/s ranges. It recovers the tested sensor-sleep condition and reports persistent zero data. The existing firmware backup and its hash are recorded in the project log.</p>
-<p>COM4 is this computer&#x27;s last verified port; reconnecting can change it.</p>
+<p>The port can change on reconnect; the app auto-detects it (COM18 on Dec 2).</p>
 <h3 id="doc-overview-limits">Limits<a class="permalink" href="#doc-overview-limits" aria-label="Link to this section">#</a></h3>
 <ul>
 <li>Rest acceleration reads about 0.84-0.85 g; cause unresolved.</li>
 <li>Gyro calibration does not calibrate accelerometer scale.</li>
 <li>One-pose zeroing does not replace six-face calibration.</li>
-<li>Reset clears drift; it does not fix drift.</li>
-<li>Sensor faults and gaps pause the IMU experiment.</li>
+<li>Built-in shot thresholds are synthetic-tested only; train for your swing.</li>
+<li>Assumes sensor +y points to the paddle head and +z is the front face.</li>
+<li>Yaw still drifts slowly between Ready presses.</li>
 <li>Scene dimensions and IMU mounting offset are approximate.</li>
 </ul>
 <p>The observed upward response followed by Y runaway is recorded at the checkpoint. A reliable position path has not been demonstrated.</p>
@@ -349,7 +502,10 @@ cad/handle_preview.png e92903c9cb1d7588620233a75f1764294080d1c7b3abe2177f109581f
 <p>Include the two GUI regressions:</p>
 <pre><code>$env:PICOL_TEST_GUI=&#x27;1&#x27;
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v</code></pre>
-<p>The checkpoint passed all 31 checks. Documentation-only edits do not constitute a new physical test.</p>
+<p>The December 2 game update passed all 55 checks (includes a headless demo run). Documentation-only edits do not constitute a new physical test.</p>
+<h3 id="doc-overview-session-logs-and-drift-analysis">Session logs and drift analysis<a class="permalink" href="#doc-overview-session-logs-and-drift-analysis" aria-label="Link to this section">#</a></h3>
+<p>Every live session is logged automatically to <code>%LOCALAPPDATA%\PICOL-ball\sessions\session-*.csv</code>. Summarize the newest one and draw its timeline (SVG next to the CSV):</p>
+<pre><code>python tools/analyze_session.py</code></pre>
 <h3 id="doc-overview-rebuild-documentation">Rebuild documentation<a class="permalink" href="#doc-overview-rebuild-documentation" aria-label="Link to this section">#</a></h3>
 <pre><code>python tools/build_report_figures.py
 python tools/build_docs.py

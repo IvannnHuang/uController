@@ -9,16 +9,19 @@ This log reconstructs the work in this conversation and records subsequent meani
 | Area | Latest status |
 | --- | --- |
 | Hardware | Pico 2; MPU-6050 at 0x68 |
-| Pins / USB | GP8 SDA; GP9 SCL; GP15 button; COM4 |
+| Pins / USB | GP8 SDA; GP9 SCL; GP15 button; port auto-detected (COM18 on Dec 2) |
 | Firmware | MicroPython v1.29.0; streamer saved as main.py |
 | Rotation | User-verified in two poses |
 | Reset | User-verified; displacement stays stopped |
-| Software | 31 checks passed at checkpoint d6cb847 |
-| Position | Unvalidated; upward response followed by Y runaway |
-| Calibration | Rest reads 0.84-0.85 g; six-face calibration pending |
+| Software | 46 checks passed (Dec 2, GUI checks included) |
+| Position | Scrapped by user decision; shots classified from rotation only |
+| Calibration | Six-face run Dec 2: scale ~1.0; Z offset -0.176 g caused the 0.85 g |
+| Shots | Rule + trainable classifier implemented; physical labelled test pending |
 | Preference | Keep IMU experiments; defer camera tracking |
 | Handle | CAD implemented; first print and physical fit pending |
-| Next | Fit handle, verify wiring/access/retention; tracking fixes deferred |
+| Session logs | Every live sample auto-logged; `tools/analyze_session.py` |
+| Game | pygame ball-machine and wall modes; paddle play pending |
+| Next | Play with the paddle; tune latency/window; retrain shots (8+ each) |
 
 ## 2026-11-12 / 01 / repository and wiring inspection
 
@@ -249,6 +252,184 @@ jumper wires and USB cable; adjust spacers and secure MPU without independent
 movement; check BOOTSEL and cover access. Confirm mounting directions physically
 before tracking experiments. Design the head fork only after handle fit and
 joint dimensions are accepted. Head strength and IMU integration drift remain open.
+
+## 2026-12-02 / 18 / drift-bounded tracking for gameplay
+
+Request: replace the runaway position experiment with an approach that resists
+drift; the planned game may make players recalibrate at intervals.
+
+Diagnosis: a 0.15 g rest-magnitude error is about 1.5 m/s^2 of false
+acceleration once the paddle tilts away from the one-pose baseline. Double
+integration grows it with t^2 (about 6.6 m in 3 s); velocity was never reset.
+Even 0.01 g leaves about 5 m after 10 s, so calibration alone cannot fix it.
+
+Decision: stop pursuing continuous IMU position. Use rotation for aim,
+detect swings as events, allow only short-burst motion, and re-anchor
+each serve.
+
+Implemented:
+
+- `desktop/accel_cal.py`: six-face collector and least-squares offset/scale fit;
+  saved per computer to `%LOCALAPPDATA%/PICOL-ball/accel_calibration.json`.
+- `desktop/tracking.py`: `PaddleTracker` replaces `PositionTracker`; zero-velocity
+  update after 0.25 s still, rest-bias learning, velocity leak (1 s), spring to
+  home (2.5 s moving, 0.6 s still), and +/-50/50/40 cm clamp.
+- Swing events: start at 250 deg/s or 1.5 g; report peak speed, peak linear g,
+  strength, sweep direction, and face angle from neutral.
+- Ready (button or GP15): 1 s still refreshes gyro bias, heading, neutral and home.
+- Gyro bias slowly refines while still (limits yaw drift).
+- Live port auto-detects the Pico (VID 0x2E8A, PID 0x0005); `run_live_gui.bat`
+  no longer forces COM4.
+- CSV keeps 35 columns; position-phase columns now hold tracker state,
+  still time, and calibrated acceleration.
+
+Evidence: 8 s stationary capture on COM18: rest 0.845 g; clean noise about
+0.003 g and 0.05 deg/s; one desk knock (80 deg/s). Replayed uncalibrated through
+the new tracker: maximum offset 3.9 cm during the knock, back near home and
+still afterwards, no false swing. 38 checks passed with `PICOL_TEST_GUI=1`.
+
+Limits: swing thresholds, direction labels, and face angle are synthetic-tested
+only. Six-face calibration has not been run on the sensor. Short-burst offset is
+a visual cue, not measured position.
+
+Next: run Accel calibration, then Ready; record soft/medium/hard swings and
+tune thresholds from the CSV.
+
+## 2026-12-02 / 19 / session logging and drift-path analysis
+
+Request: log all live data while the user tests, analyze the drift path, and fix it.
+
+Added `desktop/session_log.py`: every live sample goes to
+`%LOCALAPPDATA%/PICOL-ball/sessions/session-*.csv` (41 columns: raw and
+calibrated accel, gyro, bias, orientation, tracker state/position/velocity,
+linear accel, rest bias, events for Ready, swings, accel calibration). Added
+`tools/analyze_session.py` (text summary plus SVG of position, velocity, linear
+accel, angular speed, yaw, with events). GUI tests log to a temp folder.
+
+Evidence, hand-held session (about 250 s, 49 Hz, zero saturated samples):
+
+- 31+ swings detected, mostly 280-430 deg/s ("soft"); one 755 deg/s.
+- Accel calibration did not finish: faces were shown for under 0.8 s by hand.
+- Rest stayed 0.848 g; steady poses covered only +Z, so in-play auto-fit failed.
+- First tracker version sat at the 50 cm clamp 14.6% of the time: a hand-held
+  paddle is never below 6 deg/s, so velocity never reset.
+- Slow-motion residual acceleration was zero-mean (+/-0.6 m/s^2): mostly real hand
+  motion. Above 30 deg tilt, rest magnitude rose about 0.04 g (axis scale mismatch).
+- Remaining runaway (166-168 s): after a hard shake, tilt estimate was about 20 deg
+  wrong; gravity correction was disabled while "moving" and the steady gate
+  failed, so about 3 m/s^2 of gravity leaked sideways into position.
+
+Changes, each checked by replaying the log through the tracker:
+
+| Change | Clamp time | Between-swing p90 |
+| --- | --- | --- |
+| First version | 14.6% | 60 cm |
+| Hand-steady ZUPT (25 deg/s, 0.12 s) + leak 0.4 s / home 1.0 s | 3.4% | 35 cm |
+| Velocity reset at swing end | 2.0% | 32 cm |
+| Tilt correction on except mid-swing | 0.0% | 19 cm |
+
+Gyro-bias learning now uses a separate strict rest gate (6 deg/s, 0.03 g) so hand
+tremor is not absorbed. Six-face collector accepts hand-held faces (0.5 s window,
+0.02 g / 5 deg/s spread, 0.85 dominant-axis ratio). 38 checks passed.
+
+Limits: replay metrics measure drift symptoms, not true position; there is no
+ground-truth reference. Short-burst offset remains a visual cue.
+
+Next: complete hand-held six-face calibration, record another session, and
+compare tilt-dependent magnitude error and clamp time.
+
+## 2026-12-02 / 20 / shot classification replaces motion tracking
+
+User feedback: after accel calibration, spring-to-home kept recentring the paddle
+while it was held away from the anchor. Decision (user): scrap position tracking;
+classify swings into shots (forehand/backhand, topspin, slice, lob, smash, dink).
+
+Calibration result (hand-held, six faces): scale X 0.995, Y 1.008, Z 1.022;
+offset X +0.061, Y -0.012, Z -0.176 g. The long-standing 0.85 g rest reading was
+a Z offset, not a range/scale-coefficient error. Sampling rate is not a drift
+cause; 50 Hz is adequate for swing events.
+
+Implemented:
+
+- `desktop/tracking.py`: `SwingDetector` (no integration). Swing from 150 deg/s
+  to below 80 deg/s for 100 ms (max 1.2 s, min 15 deg turned). Head path is
+  integrated omega x head direction: rotation only, no accelerometer.
+- `desktop/shots.py`: player frame fixed at Ready (forward = front-face direction,
+  up = gravity). Features: side (leading face), path elevation, face openness,
+  overhead start, speed. Built-in rules; `ShotBook` k-NN (k=3) on the user's
+  labelled swings in `%LOCALAPPDATA%/PICOL-ball/shots.json`.
+- GUI: Mode (Play / Train: <shot>), Swap forehand/backhand, Clear training;
+  head-tip trail; shot banner. Synthetic demo position removed.
+- Session log columns: state, rest time, angular speed, linear accel.
+
+Validation: 46 checks pass, including synthetic forehand/backhand topspin,
+drive, slice, lob, smash, dink, swap, training persistence, and a GUI
+Ready-then-swing classification. Assumes sensor +y points toward the paddle
+head and +z is the front face; training absorbs mounting differences.
+
+Replay of the 400 s Dec 2 session (unlabelled waving, not deliberate shots):
+66 swings; median peak 261 deg/s, so the 300 deg/s dink rule is too high for
+this user. Built-in thresholds are unvalidated; training is the intended path.
+
+Next: train 5+ examples per shot; then record labelled test swings and measure
+accuracy per shot (target: 9 of 10).
+
+## 2026-12-02 / 21 / training check and the first game
+
+Training review (user's 22 examples): leave-one-out accuracy 0/22. Cause: each
+stroke produced two swing events 0.3-1.0 s apart (stroke and recovery, opposite
+directions), both stored with the label; every shot was about half "forehand",
+half "backhand". At Ready the board lay flat (gravity on sensor +Z), so the
+head/face assumptions did not match the hand-held breadboard.
+
+Fixes: `StrokeGrouper` (swings within 1.0 s form one stroke; keep the fastest);
+mounting-independent k-NN features (rotation axes in the player frame; player
+up/forward in the sensor frame at peak); legacy examples are ignored.
+`tools/retrain_from_session.py` replays a log with the current pipeline. On the
+Dec 2 log: 13 strokes, still about chance; within-shot variation is large and
+there are 1-5 examples per shot. Not written over the user's file.
+
+Game (`game/`): pygame, 1280x720 at 60 fps (`tick_busy_loop`; `tick` oversleeps
+on Windows timers). Fixed-step physics at 240 Hz with drag, spin, bounce, net and
+wall; planning uses the same stepper, so strike points are exact. Ball machine
+(net) and wall rally modes, called shots, targets, streaks, rallies. Contact uses
+the new `SwingDetector.pop_contact()` event (first sample below 85% of the peak),
+minus 50 ms latency; window -300/+150 ms.
+
+Sounds: hits cut from `New Recording 126.m4a` (AAC 48 kHz stereo, 8.9 s;
+sha256 ebbb7a4f...c769c758) at 1.824, 4.300 and 6.293 s; 300 ms mono 44.1 kHz,
+normalized, 150 ms fade. Decoded with PyAV in the local .venv (tool only).
+
+| File | SHA256 |
+| --- | --- |
+| game/assets/sounds/hit1.wav | fbefd874...9e2f |
+| game/assets/sounds/hit2.wav | 51b06aa7...49d |
+| game/assets/sounds/hit3.wav | e446485f...b11b |
+
+Validation: 55 checks pass, including feed reachability, well-timed shots landing
+in (9+/12 per shot), dink/lob depth, timing aim direction, net and wall physics,
+contact timing, stroke grouping, and a headless demo run of both modes. Paddle
+play with real swings has not been verified.
+
+## 2026-12-02 / 22 / hits register on the forward swing
+
+User report: in the game it did not feel possible to hit the ball. Cause: 16 of
+28 logged swings were one continuous motion with two speed peaks (backswing, then
+forward swing); the detector gave one contact per swing, at the backswing peak,
+which was too early and ignored.
+
+Fix: a contact at every speed peak (re-arm after speed dips below 50% of the
+peak). The game holds contacts more than 80 ms early and plays the strongest;
+window widened to -350/+250 ms; EARLY/LATE by N ms feedback; live swing meter;
+paddle reaches to the strike point and follows through. Paddle contacts are logged
+to `%LOCALAPPDATA%/PICOL-ball/games/game-*.csv` for tuning.
+
+Evidence: on the Dec 2 log, 27 of 28 swings now give a contact and the forward
+swing gets its own. 59 checks pass, including backswing-then-forward resolution.
+Not yet verified by the user in play.
+
+Next (user): replace motion-based shot recognition with a simple Wii-style swing
+threshold.
 
 ## How to add an entry
 

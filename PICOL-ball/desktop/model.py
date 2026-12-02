@@ -91,15 +91,26 @@ class Motion:
         self.last_ms = None
         self.calibrating = False
         self.calibrated = False
+        self.cal_duration_ms = 2000
+        self.cal_ready = False
         self.cal_start = None
         self.cal_samples = []
         self.message = "Gyro uncalibrated. Keep still, then click Calibrate gyro."
 
-    def calibrate(self):
+    def calibrate(self, ready=False):
+        """Gyro calibration. ready=True: 1 s re-anchor that also sets the neutral pose."""
         self.calibrating = True
+        self.cal_ready = ready
+        self.cal_duration_ms = 1000 if ready else 2000
         self.cal_start = None
         self.cal_samples = []
-        self.message = "Keep the sensor completely still for 2 seconds..."
+        self.message = ("READY: hold the paddle still in your ready pose..." if ready else
+                        "Keep the sensor completely still for 2 seconds...")
+
+    def refine_bias(self, gyro, rate=.01):
+        """Slowly track gyro bias while the paddle is confirmed still; limits yaw drift."""
+        if self.calibrated and not self.calibrating:
+            self.bias = tuple(b+rate*(g-b) for g, b in zip(gyro, self.bias))
 
     def update(self, sample, correct_tilt=True):
         dt = None if self.last_ms is None else (sample.t_ms - self.last_ms)/1000
@@ -122,7 +133,7 @@ class Motion:
                 if self.cal_start is None:
                     self.cal_start = sample.t_ms
                 self.cal_samples.append((sample.gyro, sample.accel))
-                if sample.t_ms - self.cal_start >= 2000:
+                if sample.t_ms - self.cal_start >= self.cal_duration_ms:
                     self._finish_calibration()
         if dt is None or not 0 < dt <= .25:
             return
@@ -153,7 +164,7 @@ class Motion:
         accel_means = [sum(row[1][i] for row in self.cal_samples)/count for i in range(3)]
         accel_var = [sum((row[1][i]-accel_means[i])**2 for row in self.cal_samples)/count
                      for i in range(3)]
-        if count < 80 or max(gyro_var) > .36 or max(accel_var) > .003:
+        if count < .04*self.cal_duration_ms or max(gyro_var) > .36 or max(accel_var) > .003:
             self.cal_start = None
             self.cal_samples.clear()
             self.message = "Calibration rejected: movement or low sample rate. Hold still..."
@@ -167,6 +178,9 @@ class Motion:
         self._view_heading = 0.0
         self._neutral_q = None
         self.message = "Gyro calibrated. Rest acceleration: {:.3f} g. Heading reset; yaw will drift.".format(self.gravity_reference)
+        if self.cal_ready:
+            self.set_neutral_pose()
+            self.message = "READY. Re-anchored: gyro bias, heading and neutral pose refreshed. Play!"
 
     def view_frame_quaternion(self):
         """Rotate physical-world vectors into the selected display frame."""

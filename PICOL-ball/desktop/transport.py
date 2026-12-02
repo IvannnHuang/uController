@@ -14,6 +14,18 @@ def list_ports():
         return []
 
 
+def find_pico_port():
+    """First Raspberry Pi USB serial port running MicroPython (VID 0x2E8A, PID 0x0005)."""
+    try:
+        from serial.tools import list_ports as ports
+    except ImportError:
+        return None
+    for port in ports.comports():
+        if port.vid == 0x2E8A and port.pid == 0x0005:
+            return port.device
+    return None
+
+
 class SerialReader:
     def __init__(self, port):
         self.port = port
