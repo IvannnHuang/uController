@@ -1,0 +1,146 @@
+{
+  "status": "USB / LIVE",
+  "samples": 15110,
+  "invalid_lines": 0,
+  "calibration_in_progress": false,
+  "bias_dps": [
+    -3.214803275643566,
+    -2.96486367841584,
+    -1.1869113841584158
+  ],
+  "stationary_acceleration_g": 0.8424791095889973,
+  "temperature_c": 25.144704,
+  "accel_g": [
+    0.056152344,
+    -0.032714844,
+    0.8388672
+  ],
+  "raw_gyro_dps": [
+    -3.2317074,
+    -2.987805,
+    -1.1585366
+  ],
+  "message": "Neutral pose set. Rotations now follow the paddle from this position.",
+  "device_notice": "",
+  "tracker_phase": "complete",
+  "tracker_message": "Estimate stopped / drift retained until Reset scene",
+  "capture_seconds": 10.0,
+  "linear_world_ms2": [
+    -0.11768840339513711,
+    0.0,
+    -0.4938453962452457
+  ],
+  "velocity_world_ms": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "position_world_m": [
+    -1.0110939502833896,
+    -2.1032385742998954,
+    -0.5105396418640652
+  ],
+  "scene_polygons": 0,
+  "phase_history": [
+    {
+      "phase": "idle",
+      "reason": "Rotation only / position is not measured",
+      "samples": 25
+    },
+    {
+      "phase": "arming",
+      "reason": "Hold completely still for 1 second...",
+      "samples": 2029
+    },
+    {
+      "phase": "capturing",
+      "reason": "IMU ESTIMATE (DRIFTS) / 0.4 of 10 seconds",
+      "samples": 2079
+    },
+    {
+      "phase": "complete",
+      "reason": "Estimate stopped / drift retained until Reset scene",
+      "samples": 2564
+    },
+    {
+      "phase": "idle",
+      "reason": "SCENE RESET / IMU test stopped; position is not measured",
+      "samples": 2766
+    },
+    {
+      "phase": "arming",
+      "reason": "Hold completely still for 1 second...",
+      "samples": 2917
+    },
+    {
+      "phase": "capturing",
+      "reason": "IMU ESTIMATE (DRIFTS) / 0.3 of 10 seconds",
+      "samples": 2969
+    },
+    {
+      "phase": "complete",
+      "reason": "Estimate stopped / drift retained until Reset scene",
+      "samples": 3476
+    },
+    {
+      "phase": "arming",
+      "reason": "Hold completely still for 1 second...",
+      "samples": 4492
+    },
+    {
+      "phase": "idle",
+      "reason": "SCENE RESET / IMU test stopped; position is not measured",
+      "samples": 4517
+    },
+    {
+      "phase": "arming",
+      "reason": "Movement detected. Hold completely still...",
+      "samples": 4616
+    },
+    {
+      "phase": "complete",
+      "reason": "Capture stopped / experimental path retained",
+      "samples": 4896
+    },
+    {
+      "phase": "idle",
+      "reason": "SCENE RESET / IMU test stopped; position is not measured",
+      "samples": 4971
+    },
+    {
+      "phase": "arming",
+      "reason": "Hold completely still for 1 second...",
+      "samples": 6328
+    },
+    {
+      "phase": "complete",
+      "reason": "Capture stopped / experimental path retained",
+      "samples": 6520
+    },
+    {
+      "phase": "idle",
+      "reason": "SCENE RESET / IMU test stopped; position is not measured",
+      "samples": 6546
+    },
+    {
+      "phase": "arming",
+      "reason": "Hold completely still for 1 second...",
+      "samples": 6696
+    },
+    {
+      "phase": "capturing",
+      "reason": "IMU ESTIMATE (DRIFTS) / 0.3 of 10 seconds",
+      "samples": 6747
+    },
+    {
+      "phase": "complete",
+      "reason": "Estimate stopped / drift retained until Reset scene",
+      "samples": 7255
+    }
+  ],
+  "checkpoint_recorded_at_utc": "2026-11-12T23:28:41.922366+00:00",
+  "checkpoint_date": "2026-11-12",
+  "project_timezone": "America/New_York",
+  "evidence_limit": "GUI estimator snapshot, not externally measured ground truth.",
+  "user_observation": "Lifting the paddle initially moved the scene upward correctly, followed by apparent acceleration/runaway in scene Y until the paddle left the screen."
+}

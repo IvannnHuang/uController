@@ -1,0 +1,6 @@
+flowchart LR
+    RAW["Raw acceleration<br/>Gravity + movement"] --> WORLD["Calibrate and rotate<br/>Subtract gravity"]
+    WORLD --> A["Residual acceleration"] --> V["Integrate: velocity"] --> P["Integrate: position"]
+    ERROR["Bias / scale / tilt error"] -.-> A
+    EXAMPLE["Illustration only<br/>0.02 m/s^2 constant residual<br/>1.0 m error after 10 s"]
+    RESET["Reset clears estimates<br/>It does not correct the error source"]

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="600" viewBox="0 0 1440 600" role="img" aria-labelledby="title desc">
+<title id="title">Proposed measured-movement bench test</title><desc id="desc">Planned protocol. No measured accuracy result is claimed.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#276d62"/></marker><marker id="error-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#ad5439"/></marker></defs>
+<style>text{font-family:Arial,sans-serif;fill:#19353d}</style>
+<rect width="1440" height="600" fill="#fff"/>
+<text x="35" y="42" font-size="14" text-anchor="start" style="fill:#087365" font-weight="bold">PICOL-BALL / WEEKLY REPORT</text>
+<text x="35" y="88" font-size="30" text-anchor="start" font-weight="bold">Proposed measured-movement bench test</text>
+<text x="35" y="121" font-size="17" text-anchor="start" style="fill:#576c72">Planned protocol. No measured accuracy result is claimed.</text>
+<rect x="35" y="190" width="265" height="150" rx="12" fill="#edf7f3" stroke="#b4d5c8" stroke-width="2"/>
+<text x="167.5" y="223" font-size="18" text-anchor="middle" font-weight="bold">1 / Rest for 10 s</text>
+<text x="167.5" y="255" font-size="16" text-anchor="middle">Measure false displacement</text>
+<text x="167.5" y="279" font-size="16" text-anchor="middle">Record calibration + axes</text>
+<rect x="380" y="190" width="280" height="150" rx="12" fill="#edf7f3" stroke="#b4d5c8" stroke-width="2"/>
+<text x="520.0" y="223" font-size="18" text-anchor="middle" font-weight="bold">2 / Move 20 cm</text>
+<text x="520.0" y="255" font-size="16" text-anchor="middle">Sideways; then up / down</text>
+<text x="520.0" y="279" font-size="16" text-anchor="middle">Stop at a measured endpoint</text>
+<rect x="740" y="190" width="280" height="150" rx="12" fill="#edf7f3" stroke="#b4d5c8" stroke-width="2"/>
+<text x="880.0" y="223" font-size="18" text-anchor="middle" font-weight="bold">3 / Return to start</text>
+<text x="880.0" y="255" font-size="16" text-anchor="middle">Use a marked starting point</text>
+<text x="880.0" y="279" font-size="16" text-anchor="middle">Repeat three trials</text>
+<rect x="1100" y="190" width="305" height="150" rx="12" fill="#edf7f3" stroke="#b4d5c8" stroke-width="2"/>
+<text x="1252.5" y="223" font-size="18" text-anchor="middle" font-weight="bold">4 / Compare errors</text>
+<text x="1252.5" y="255" font-size="16" text-anchor="middle">Endpoint and closure error</text>
+<text x="1252.5" y="279" font-size="16" text-anchor="middle">Compare 1 s / 3 s / 10 s</text>
+<path d="M300 265 L380 265" fill="none" stroke="#276d62" stroke-width="3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M660 265 L740 265" fill="none" stroke="#276d62" stroke-width="3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M1020 265 L1100 265" fill="none" stroke="#276d62" stroke-width="3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="35" y="410" width="1370" height="120" rx="12" fill="#edf2fb" stroke="#becde3" stroke-width="2"/>
+<text x="720.0" y="443" font-size="18" text-anchor="middle" font-weight="bold">Record for every run</text>
+<text x="720.0" y="475" font-size="16" text-anchor="middle">Raw samples, residual acceleration, velocity, displacement, and ruler distance.</text>
+<text x="720.0" y="499" font-size="16" text-anchor="middle">Choose acceptable error before deciding whether the estimate is usable.</text>
+</svg>

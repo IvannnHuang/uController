@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PICOL-ball weekly report | November 12, 2026</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7f5;color:#19353d;font:16px/1.65 Arial,sans-serif}main{max-width:1120px;margin:32px auto;padding:36px 46px;background:white;border:1px solid #d9e4dd;border-radius:10px}nav{font-size:13px;display:flex;gap:18px;flex-wrap:wrap;border-bottom:1px solid #d9e4dd;padding-bottom:18px;margin-bottom:25px}a{color:#087365}button{margin-left:auto;border:1px solid #7cae9d;border-radius:5px;padding:5px 10px;background:#eef7f2;color:#19353d;cursor:pointer}h2{font-size:30px;line-height:1.25;margin:20px 0 16px}h3{font-size:20px;margin:28px 0 10px}p{margin:10px 0 15px}li{margin:5px 0}ul,ol{padding-left:22px}img{display:block;width:100%;height:auto;border:1px solid #d9e4dd;border-radius:6px;margin:16px 0}code{background:#edf3f0;padding:2px 5px;border-radius:4px;font-size:13px;overflow-wrap:anywhere}.permalink{display:none}pre{white-space:pre-wrap}table{border-collapse:collapse;width:100%}th,td{border:1px solid #d9e4dd;padding:8px;text-align:left}
+@media(max-width:650px){main{margin:0;padding:22px;border:0}h2{font-size:26px}button{margin-left:0}}
+@media print{@page{size:A4;margin:15mm}body{background:white;font-size:10pt;line-height:1.45}main{max-width:none;margin:0;padding:0;border:0}nav{display:none}h2{font-size:22pt}h3{font-size:13pt;break-after:avoid}img{break-inside:avoid;border:0;max-height:72mm;width:100%;object-fit:contain}p,li{orphans:3;widows:3}a{color:inherit;text-decoration:none}}
+</style></head><body><main><nav><a href="index.html">Project notebook</a><a href="weekly_report_2026-11-12.md">Markdown source</a><button onclick="window.print()">Print / save PDF</button></nav><h2 id="weekly-picol-ball-weekly-report">PICOL-ball weekly report<a class="permalink" href="#weekly-picol-ball-weekly-report" aria-label="Link to this section">#</a></h2>
+<p>Updated: November 12, 2026. Checkpoint: <code>d6cb847</code>.</p>
+<h3 id="weekly-progress">Progress<a class="permalink" href="#weekly-progress" aria-label="Link to this section">#</a></h3>
+<ul>
+<li>Connected the MPU-6050 to the Pico 2.</li>
+<li>Streamed sensor data over USB at about 50 Hz.</li>
+<li>Built live telemetry and a simple 3D paddle.</li>
+<li>Corrected rotation; verified all axes in two poses.</li>
+<li>Fixed Reset scene and added CSV recording.</li>
+</ul>
+<h3 id="weekly-validation">Validation<a class="permalink" href="#weekly-validation" aria-label="Link to this section">#</a></h3>
+<ul>
+<li>All 31 software checks passed at the checkpoint.</li>
+<li>The user confirmed rotation and Reset behavior.</li>
+<li>Upward motion initially appeared correct.</li>
+<li>Estimated Y later ran away off-screen.</li>
+</ul>
+<p><strong>Position tracking is not validated. Integration drift remains unresolved.</strong> The tests verify software behavior, not real-world path accuracy.</p>
+<h3 id="weekly-figure-1-system-and-data-flow">Figure 1: system and data flow<a class="permalink" href="#weekly-figure-1-system-and-data-flow" aria-label="Link to this section">#</a></h3>
+<p><img loading="lazy" src="figures/system_flow.svg" alt="System and data flow"></p>
+<p>The IMU supplies acceleration and angular rate. The Pico streams JSON to the desktop. Orientation drives the paddle; displacement remains experimental.</p>
+<p><a href="figures/system_flow.png">PNG figure</a> | <a href="figures/system_flow.svg">SVG figure</a> | <a href="figures/system_flow.mmd">Editable Mermaid</a></p>
+<h3 id="weekly-figure-2-why-position-drifts">Figure 2: why position drifts<a class="permalink" href="#weekly-figure-2-why-position-drifts" aria-label="Link to this section">#</a></h3>
+<p><img loading="lazy" src="figures/integration_drift.svg" alt="Integration drift mechanism"></p>
+<p>Acceleration bias and gravity-removal errors accumulate into velocity and position. Reset clears those estimates but does not correct their cause. The numerical example is illustrative, not a measured error from this sensor.</p>
+<p><a href="figures/integration_drift.png">PNG figure</a> | <a href="figures/integration_drift.svg">SVG figure</a> | <a href="figures/integration_drift.mmd">Editable Mermaid</a></p>
+<h3 id="weekly-next-work">Next work<a class="permalink" href="#weekly-next-work" aria-label="Link to this section">#</a></h3>
+<ul>
+<li>Calibrate accelerometer offset and scale on six faces.</li>
+<li>Check gravity removal and residual acceleration.</li>
+<li>Use confirmed rest points to correct velocity.</li>
+<li>Measure stationary drift and 20 cm movement errors.</li>
+</ul>
+<p>These are planned changes. The current prototype only performs one-pose baseline zeroing. Camera tracking remains deferred by user choice.</p>
+<h3 id="weekly-figure-3-proposed-bench-test">Figure 3: proposed bench test<a class="permalink" href="#weekly-figure-3-proposed-bench-test" aria-label="Link to this section">#</a></h3>
+<p><img loading="lazy" src="figures/bench_test.svg" alt="Proposed measured-movement test"></p>
+<p>Test sideways and upward/downward motion. Repeat three trials and compare 1-, 3-, and 10-second windows. Record measured distance, estimated distance, and return-to-start error. This protocol has not yet been run as a measured benchmark.</p>
+<p><a href="figures/bench_test.png">PNG figure</a> | <a href="figures/bench_test.svg">SVG figure</a> | <a href="figures/bench_test.mmd">Editable Mermaid</a></p>
+<h3 id="weekly-references-and-records">References and records<a class="permalink" href="#weekly-references-and-records" aria-label="Link to this section">#</a></h3>
+<ul>
+<li><a href="index.html#doc-plan">Execution plan</a></li>
+<li><a href="index.html#doc-log">Detailed project log</a></li>
+<li><a href="checkpoints/2026-11-12-imu-3d-prototype.json">Checkpoint estimator snapshot</a></li>
+<li><a href="https://www.cl.cam.ac.uk/techreports/UCAM-CL-TR-696.html">Cambridge: inertial navigation</a></li>
+</ul></main></body></html>

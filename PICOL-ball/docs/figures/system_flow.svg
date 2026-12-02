@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="560" viewBox="0 0 1440 560" role="img" aria-labelledby="title desc">
+<title id="title">System and data flow</title><desc id="desc">Connected hardware, live orientation, and experimental displacement.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#276d62"/></marker><marker id="error-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#ad5439"/></marker></defs>
+<style>text{font-family:Arial,sans-serif;fill:#19353d}</style>
+<rect width="1440" height="560" fill="#fff"/>
+<text x="35" y="42" font-size="14" text-anchor="start" style="fill:#087365" font-weight="bold">PICOL-BALL / WEEKLY REPORT</text>
+<text x="35" y="88" font-size="30" text-anchor="start" font-weight="bold">System and data flow</text>
+<text x="35" y="121" font-size="17" text-anchor="start" style="fill:#576c72">Connected hardware, live orientation, and experimental displacement.</text>
+<rect x="35" y="190" width="235" height="155" rx="12" fill="#edf7f3" stroke="#b4d5c8" stroke-width="2"/>
+<text x="152.5" y="223" font-size="18" text-anchor="middle" font-weight="bold">MPU-6050</text>
+<text x="152.5" y="255" font-size="16" text-anchor="middle">Acceleration (g)</text>
+<text x="152.5" y="279" font-size="16" text-anchor="middle">Angular rate (deg/s)</text>
+<text x="152.5" y="303" font-size="16" text-anchor="middle">I2C address: 0x68</text>
+<rect x="360" y="190" width="245" height="155" rx="12" fill="#edf7f3" stroke="#b4d5c8" stroke-width="2"/>
+<text x="482.5" y="223" font-size="18" text-anchor="middle" font-weight="bold">Pico 2 + MicroPython</text>
+<text x="482.5" y="255" font-size="16" text-anchor="middle">GP8 SDA / GP9 SCL</text>
+<text x="482.5" y="279" font-size="16" text-anchor="middle">JSON stream ~50 Hz</text>
+<text x="482.5" y="303" font-size="16" text-anchor="middle">GP15 calibration trigger</text>
+<rect x="700" y="190" width="290" height="155" rx="12" fill="#edf7f3" stroke="#b4d5c8" stroke-width="2"/>
+<text x="845.0" y="223" font-size="18" text-anchor="middle" font-weight="bold">Python desktop</text>
+<text x="845.0" y="255" font-size="16" text-anchor="middle">Gyro bias + orientation</text>
+<text x="845.0" y="279" font-size="16" text-anchor="middle">Experimental displacement</text>
+<text x="845.0" y="303" font-size="16" text-anchor="middle">CSV recording</text>
+<rect x="1080" y="190" width="325" height="155" rx="12" fill="#edf7f3" stroke="#b4d5c8" stroke-width="2"/>
+<text x="1242.5" y="223" font-size="18" text-anchor="middle" font-weight="bold">3D paddle</text>
+<text x="1242.5" y="255" font-size="16" text-anchor="middle">Solid model + orbit camera</text>
+<text x="1242.5" y="279" font-size="16" text-anchor="middle">Live rotation; estimated trail</text>
+<text x="1242.5" y="303" font-size="16" text-anchor="middle">Reset scene clears estimates</text>
+<path d="M270 267 L360 267" fill="none" stroke="#276d62" stroke-width="3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="315.0" y="252.0" font-size="14" text-anchor="middle" style="fill:#276d62">I2C0</text>
+<path d="M605 267 L700 267" fill="none" stroke="#276d62" stroke-width="3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="652.5" y="252.0" font-size="14" text-anchor="middle" style="fill:#276d62">USB</text>
+<path d="M990 267 L1080 267" fill="none" stroke="#276d62" stroke-width="3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="1035.0" y="252.0" font-size="14" text-anchor="middle" style="fill:#276d62">Pose / trail</text>
+<rect x="360" y="400" width="245" height="85" rx="12" fill="#edf2fb" stroke="#becde3" stroke-width="2"/>
+<text x="482.5" y="433" font-size="18" text-anchor="middle" font-weight="bold">Push button</text>
+<text x="482.5" y="465" font-size="16" text-anchor="middle">Active low to GND</text>
+<path d="M482 400 L482 345" fill="none" stroke="#276d62" stroke-width="3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="505" y="380" font-size="14" text-anchor="start" style="fill:#276d62">GP15</text>
+<rect x="700" y="400" width="705" height="95" rx="12" fill="#fff5df" stroke="#ddc48a" stroke-width="2"/>
+<text x="1052.5" y="433" font-size="18" text-anchor="middle" font-weight="bold">Verified: live stream, rotation, Reset</text>
+<text x="1052.5" y="465" font-size="16" text-anchor="middle">Experimental: displacement; drift is unresolved.</text>
+</svg>

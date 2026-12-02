@@ -1,0 +1,6 @@
+flowchart LR
+    IMU["MPU-6050<br/>Acceleration + angular rate"] -->|"I2C0: GP8 / GP9"| PICO["Pico 2 + MicroPython<br/>JSON ~50 Hz"]
+    BUTTON["Push button<br/>GP15 to GND"] --> PICO
+    PICO -->|USB| PY["Python desktop<br/>Orientation + experimental displacement<br/>CSV recording"]
+    PY --> VIEW["3D paddle + trail<br/>Reset scene"]
+    NOTE["Verified: rotation and Reset<br/>Displacement drift is unresolved"]

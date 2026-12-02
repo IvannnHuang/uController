@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="590" viewBox="0 0 1440 590" role="img" aria-labelledby="title desc">
+<title id="title">Why the position estimate drifts</title><desc id="desc">Mechanism diagram. The numerical example is illustrative, not a sensor measurement.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#276d62"/></marker><marker id="error-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#ad5439"/></marker></defs>
+<style>text{font-family:Arial,sans-serif;fill:#19353d}</style>
+<rect width="1440" height="590" fill="#fff"/>
+<text x="35" y="42" font-size="14" text-anchor="start" style="fill:#087365" font-weight="bold">PICOL-BALL / WEEKLY REPORT</text>
+<text x="35" y="88" font-size="30" text-anchor="start" font-weight="bold">Why the position estimate drifts</text>
+<text x="35" y="121" font-size="17" text-anchor="start" style="fill:#576c72">Mechanism diagram. The numerical example is illustrative, not a sensor measurement.</text>
+<rect x="35" y="185" width="220" height="150" rx="12" fill="#edf7f3" stroke="#b4d5c8" stroke-width="2"/>
+<text x="145.0" y="218" font-size="18" text-anchor="middle" font-weight="bold">Raw acceleration</text>
+<text x="145.0" y="250" font-size="16" text-anchor="middle">Gravity + movement</text>
+<text x="145.0" y="274" font-size="16" text-anchor="middle">Sensor-frame readings</text>
+<rect x="320" y="185" width="240" height="150" rx="12" fill="#edf7f3" stroke="#b4d5c8" stroke-width="2"/>
+<text x="440.0" y="218" font-size="18" text-anchor="middle" font-weight="bold">Calibrate + rotate</text>
+<text x="440.0" y="250" font-size="16" text-anchor="middle">Convert to world frame</text>
+<text x="440.0" y="274" font-size="16" text-anchor="middle">Subtract gravity</text>
+<rect x="625" y="185" width="190" height="150" rx="12" fill="#edf7f3" stroke="#b4d5c8" stroke-width="2"/>
+<text x="720.0" y="218" font-size="18" text-anchor="middle" font-weight="bold">Residual a</text>
+<text x="720.0" y="250" font-size="16" text-anchor="middle">m/s^2</text>
+<text x="720.0" y="274" font-size="16" text-anchor="middle">Small errors remain</text>
+<rect x="880" y="185" width="200" height="150" rx="12" fill="#edf7f3" stroke="#b4d5c8" stroke-width="2"/>
+<text x="980.0" y="218" font-size="18" text-anchor="middle" font-weight="bold">Integrate once</text>
+<text x="980.0" y="250" font-size="16" text-anchor="middle">Estimated velocity</text>
+<text x="980.0" y="274" font-size="16" text-anchor="middle">Errors accumulate</text>
+<rect x="1145" y="185" width="260" height="150" rx="12" fill="#edf7f3" stroke="#b4d5c8" stroke-width="2"/>
+<text x="1275.0" y="218" font-size="18" text-anchor="middle" font-weight="bold">Integrate again</text>
+<text x="1275.0" y="250" font-size="16" text-anchor="middle">Estimated position</text>
+<text x="1275.0" y="274" font-size="16" text-anchor="middle">Drift can leave the view</text>
+<path d="M255 260 L320 260" fill="none" stroke="#276d62" stroke-width="3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M560 260 L625 260" fill="none" stroke="#276d62" stroke-width="3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M815 260 L880 260" fill="none" stroke="#276d62" stroke-width="3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M1080 260 L1145 260" fill="none" stroke="#276d62" stroke-width="3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="320" y="395" width="420" height="100" rx="12" fill="#fff0e9" stroke="#d7ab97" stroke-width="2"/>
+<text x="530.0" y="428" font-size="18" text-anchor="middle" font-weight="bold">Sources of residual error</text>
+<text x="530.0" y="460" font-size="16" text-anchor="middle">Bias, scale error, or incorrect tilt</text>
+<path d="M530 395 L530 365 L720 365 L720 335" fill="none" stroke="#ad5439" stroke-width="3" stroke-linejoin="round" marker-end="url(#error-arrow)"/>
+<text x="630" y="356" font-size="14" text-anchor="start" style="fill:#ad5439">Leaks into a</text>
+<rect x="830" y="385" width="575" height="130" rx="12" fill="#fff5df" stroke="#ddc48a" stroke-width="2"/>
+<text x="1117.5" y="418" font-size="18" text-anchor="middle" font-weight="bold">Illustrative constant-error example</text>
+<text x="1117.5" y="450" font-size="16" text-anchor="middle">a_error = 0.02 m/s^2; elapsed time = 10 s</text>
+<text x="1117.5" y="474" font-size="16" text-anchor="middle">p_error = 0.5 x a_error x time^2 = 1.0 m</text>
+<text x="35" y="555" font-size="17" text-anchor="start" style="fill:#576c72">Reset clears velocity and position; it does not remove calibration or orientation error.</text>
+</svg>

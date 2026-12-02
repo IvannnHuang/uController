@@ -1,0 +1,2 @@
+# Simulation uses only the Python standard library. USB mode needs pySerial.
+pyserial==3.5

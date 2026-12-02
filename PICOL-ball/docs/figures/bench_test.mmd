@@ -1,0 +1,5 @@
+flowchart LR
+    REST["Rest 10 s<br/>Measure false displacement"] --> MOVE["Move a measured 20 cm<br/>Sideways / upward / downward"]
+    MOVE --> RETURN["Return to marked start<br/>Repeat three trials"]
+    RETURN --> CHECK["Compare endpoint and closure error<br/>Compare 1 / 3 / 10 s windows"]
+    NOTE["Planned test, not a completed benchmark<br/>Record raw samples and ruler distance"]
