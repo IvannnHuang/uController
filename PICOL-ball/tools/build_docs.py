@@ -17,6 +17,7 @@ DOCUMENTS = (
     ("plan", "Execution plan", ROOT / "docs/project_plan.md"),
     ("log", "Project log", ROOT / "docs/project_log.md"),
     ("overview", "Setup & hardware", ROOT / "README.md"),
+    ("handle", "Handle CAD & printing", ROOT / "cad/README.md"),
     ("class-reference", "Class IMU reference", ROOT / "docs/class_imu_reference.md"),
 )
 ROUTES = {path.resolve(): "doc-" + key for key, _, path in DOCUMENTS}

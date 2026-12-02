@@ -18,6 +18,10 @@ Files are under `Demos/Sensors/MPU6050_IMU_Demo` and `Labs/Lab3 - PID Helicopter
 
 ## Physical acceptance status
 
+December 2 scope update: the new [handle CAD](../cad/README.md) does not change
+sensor-axis code. Final MPU mounting and movement directions must be checked
+after assembly; the earlier physical acceptance applies to the tested poses.
+
 The subsequent user report rejected the earlier Y-component reflection. It has now been removed, and a proper relative neutral-pose transform added. The user physically confirmed matching movement in the starting pose and all X/Y/Z after a roughly 90-degree pose change. The component-reflection description below is historical and superseded. See [the execution plan](project_plan.md) for explicit mounting/camera frame verification and [the project log](project_log.md) for the sequence of observations.
 
 ## Earlier Y workaround (superseded)

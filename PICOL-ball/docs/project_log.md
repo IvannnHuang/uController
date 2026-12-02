@@ -1,6 +1,6 @@
 # Project log
 
-Updated: November 12, 2026 (America/New_York).
+Updated: December 2, 2026 (America/New_York).
 
 This log reconstructs the work in this conversation and records subsequent meaningful changes. Entries are chronological within the date; exact times are omitted where no reliable timestamp was captured. Hardware and GUI values below are historical observations, not a live feed.
 
@@ -17,7 +17,8 @@ This log reconstructs the work in this conversation and records subsequent meani
 | Position | Unvalidated; upward response followed by Y runaway |
 | Calibration | Rest reads 0.84-0.85 g; six-face calibration pending |
 | Preference | Keep IMU experiments; defer camera tracking |
-| Next | Calibrate, inspect gravity residuals, measure movement errors |
+| Handle | CAD implemented; first print and physical fit pending |
+| Next | Fit handle, verify wiring/access/retention; tracking fixes deferred |
 
 ## 2026-11-12 / 01 / repository and wiring inspection
 
@@ -185,6 +186,69 @@ Validation: checked two HTML documents and 121 local links; validated all three 
 ## 2026-11-12 / 16 / save for the next session
 
 The user requested a quick commit and push before returning later. Position tracking remains the next fix: investigate drift and Y runaway, calibrate acceleration, verify gravity removal, and run measured movement tests. Current rotation and Reset behavior remain user-verified. This update changes documentation/report artifacts only; the 31-check result is from the tested checkpoint.
+
+## 2026-12-02 / 17 / printable handle fit prototype
+
+Request: model the handle first for a 192 mm cubic print volume, retain pin
+headers for now, expose USB and BOOTSEL, and defer a lightweight honeycomb head.
+The user chose extra room for either plug-on or soldered wiring. Keep one current
+design in Git rather than duplicate version folders.
+
+Evidence: user measured Pico approximately 50 × 21 × 9 mm including headers,
+USB overhang approximately 1 mm, and MPU breakout 25 × 18 × 5 mm. The official
+Pico 2 datasheet specifies the PCB as 51 × 21 × 1 mm; the model uses 51 mm length.
+Six millimetres for a future soldered assembly is unconfirmed. Jumper housing,
+wire bend, header direction, external GP15 button size, and mounting pads are
+not measured. Source: the official datasheet linked in [CAD instructions](../cad/README.md).
+
+Implemented: `cad/handle.py`, `handle.step`, `handle_tray.stl`, `handle_cover.stl`,
+`handle_preview.png`, and `cad/README.md`. Six files in one CAD folder; the source
+overwrites the four generated artifacts. Dependencies are pinned in the script
+and cached outside the repo by uv. Tray is 36 × 164 × 28 mm; printed cover is
+34.8 × 140 × 3.6 mm; assembled grip is 36 × 140 × 30.4 mm, plus a 24 mm head tab.
+Cavity is 30 × 113 × 24.8 mm. USB exits the butt; a 20 × 22 mm open-ended cover
+window exposes the approximate BOOTSEL location. Cover uses an alignment lip
+with 0.3 mm side gap and tape/bands, not a snap fit.
+
+Decision: no fixed board posts, allowing removable insulating spacers for
+upward or downward connectors. Paired tie slots and tape provide prototype
+retention. The model checks alternative upper/lower wiring envelopes; these
+do not establish actual hardware fit. A 22 × 24 × 12 mm tab with two Ø4.4 mm
+holes reserves a two-M4-bolt fork interface. No fork/head, printed thread,
+external GP15 button mount, or impact rating is included.
+
+Validation completed: `uv run PICOL-ball/cad/handle.py` passed valid BREP and
+single-solid checks; each part sits at Z=0 within the 192 mm bounds. Exported
+STLs are watertight, consistently wound, positive-volume, single-component
+meshes (tray 1228 triangles; cover 76). Assembled cover has no solid collision
+with the tray. Declared board/header/wiring envelopes and USB/BOOTSEL corridors
+clear the geometry. STEP round-trip restores two solids and their volumes.
+Visually inspected the rendered geometry/layout preview. A STEP export API
+mismatch and preview shading incompatibility were corrected before the final
+successful build. No printer, slicer toolpath, physical fit, or load test was run.
+
+Documentation: updated current scope, acceptance/dependencies, README and
+class-reference mounting note; added CAD guide to the offline notebook builder.
+The November 12 report remains a historical report, with no new experiment to
+append to it. Rebuilt notebook and weekly-report HTML from canonical Markdown.
+Checked 145 local HTML links/assets and unique page anchors. Firmware, tracking code, and user-confirmed axis conventions remain unchanged.
+The earlier 31 software tests are historical, not rerun for this CAD-only work.
+
+Artifact SHA256 values (relative to PICOL-ball):
+
+```text
+cad/handle.py          5fd29de56c7ac5744bf3d72a53eb20440f6a9a19db309be299da8879759a440f
+cad/handle.step        736f658da4d5e18b5c66d685f22518001725ee2eedc0651bbbe33cf030180193
+cad/handle_tray.stl    af440d034e3c52e9a65f4d051a8c54c69b15aaa252c1c120c8aa0cdd527d2360
+cad/handle_cover.stl   ca992b9f595d58f873d8043a17de0f237554c4fd2f9cb8095653ddc07a0fe2c8
+cad/handle_preview.png e92903c9cb1d7588620233a75f1764294080d1c7b3abe2177f109581f4141eaa
+```
+
+Next: slice the two oriented STLs at 100% scale; print and dry-fit actual boards,
+jumper wires and USB cable; adjust spacers and secure MPU without independent
+movement; check BOOTSEL and cover access. Confirm mounting directions physically
+before tracking experiments. Design the head fork only after handle fit and
+joint dimensions are accepted. Head strength and IMU integration drift remain open.
 
 ## How to add an entry
 

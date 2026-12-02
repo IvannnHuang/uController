@@ -2,7 +2,17 @@
 
 Pico 2 + MPU-6050 paddle prototype. Live rotation works; IMU-only position remains experimental and drifts.
 
-**Next session: fix position tracking and integration drift.**
+**Current work: print and fit the paddle handle.** Position-tracking drift remains unresolved.
+
+## Handle CAD
+
+- [Print files, dimensions, and assembly](cad/README.md)
+- [STEP assembly](cad/handle.step)
+- [Tray STL](cad/handle_tray.stl) and [cover STL](cad/handle_cover.stl)
+
+The 164 mm handle/tab prototype fits the 192 mm bed. USB and BOOTSEL stay
+accessible. Header/wire clearance, retention, and joint strength need physical
+checks. The honeycomb head is planned; it is not modeled yet.
 
 ## Start
 
@@ -29,6 +39,7 @@ For a hardware-free demo, use **run_gui.bat** or `python -m desktop.app`.
 - Scene: solid paddle, grid, orbit camera, and trail.
 - Reset: fixed and user-verified.
 - Position: integration drift remains unresolved.
+- Handle: CAD implemented; first physical fit pending.
 - Checkpoint: `d6cb847`; `checkpoint/imu-3d-prototype-2026-11-12`.
 
 ## Controls
