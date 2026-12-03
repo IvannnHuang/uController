@@ -1,1 +1,1 @@
-"""PICOL desktop IMU monitor."""
+"""PICOL-ball desktop game: python -m desktop --help."""

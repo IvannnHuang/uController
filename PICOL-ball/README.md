@@ -1,141 +1,75 @@
 # PICOL-ball
 
-Pico 2 + MPU-6050 paddle prototype. Live rotation works; IMU-only position remains experimental and drifts.
+A pickleball game played with a real paddle. The paddle holds a Raspberry Pi Pico 2 and an MPU-6050 IMU. Turn the paddle face to aim, tilt it up for a lob, and swing to hit. Swing timing and speed decide how good and how fast the shot is. ECE5730 final project.
 
-**Current work: print and fit the paddle handle.** Position-tracking drift remains unresolved.
+![Game screen](docs/ref/game-screen.png)
 
-## Handle CAD
+## How it works
 
-- [Print files, dimensions, and assembly](cad/README.md)
-- [STEP assembly](cad/handle.step)
-- [Tray STL](cad/handle_tray.stl) and [cover STL](cad/handle_cover.stl)
+```
+MPU-6050 --I2C 400 kHz--> Pico 2 (MicroPython)            PC (Python, pygame)
+  200 Hz accel + gyro        - DATA_RDY-paced sampling      - orientation fusion (gyro + gravity)
+                             - on-board swing detector  ->  - paddle aim (yaw / loft of the face)
+                             - JSON lines over USB          - shot solver, ball physics, rules, CPU
+```
 
-The 164 mm handle/tab prototype fits the 192 mm bed. USB and BOOTSEL stay
-accessible. Header/wire clearance, retention, and joint strength need physical
-checks. The honeycomb head is planned; it is not modeled yet.
+- **No position tracking.** An IMU cannot measure position reliably: the M0 experiment drifted by metres within seconds. The game moves the paddle to the ball for you.
+- **You control** the face direction (left/right), face tilt (arc height), swing timing (PERFECT / GOOD / EARLY / LATE), and swing speed (ball speed and depth).
+- The **ring on the far court** shows where the current paddle angle would land a medium swing: green = in, amber = net risk, red = out.
 
 ## Start
 
-Double-click **run_live_gui.bat** for the connected Pico on COM4.
-
-```powershell
-.\.venv\Scripts\python.exe -m desktop.app --live --port COM4
-```
-
-For a hardware-free demo, use **run_gui.bat** or `python -m desktop.app`.
-
-## Documentation
-
-- [Weekly report and diagrams](docs/weekly_report_2026-11-12.html)
-- [HTML project notebook](docs/index.html)
-- [Execution plan](docs/project_plan.md)
-- [Project log](docs/project_log.md)
-- [Class IMU reference](docs/class_imu_reference.md)
-
-## Current status
-
-- Sensor stream: approximately 50 Hz over USB.
-- Rotation: user-verified across all axes and two poses.
-- Scene: solid paddle, grid, orbit camera, and trail.
-- Reset: fixed and user-verified.
-- Position: integration drift remains unresolved.
-- Handle: CAD implemented; first physical fit pending.
-- Checkpoint: `d6cb847`; `checkpoint/imu-3d-prototype-2026-11-12`.
-
-## Controls
-
-| Control | Behavior |
-| --- | --- |
-| Calibrate gyro | Hold still for two seconds |
-| Set neutral | Use the current holding pose as reference |
-| Zero heading | Reset relative yaw |
-| IMU test (10s) | Run an unvalidated displacement experiment |
-| Reset scene | Stop integration; clear trail/velocity; reset camera and pose |
-| Home view | Restore the camera |
-| Record CSV | Save raw data and estimated state |
-| Mouse drag / wheel | Orbit / zoom |
-
-Position stays at the origin until an IMU test starts. It is not measured in idle mode. Reset stops displacement; live rotation continues. Simulation Reset pauses the demo until Restart demo.
-
-## Wiring
-
-With USB at the top and components facing you:
-
-| Signal | Pico GPIO | Physical pin |
-| --- | --- | --- |
-| IMU SDA | GP8 | 11 |
-| IMU SCL | GP9 | 12 |
-| Button | GP15 | 20, bottom left |
-| IMU VIN | 3V3(OUT) | 36 |
-| IMU GND | GND | 38 |
-
-![Pico 2 wiring](docs/wiring.svg)
-
-- Disconnect power before rewiring.
-- Follow the breakout's printed pin labels.
-- Leave the breakout's 3Vo output and INT disconnected.
-- Connect GP15 through the button and series resistor to GND.
-- GP15 uses an internal pull-up; pressed reads zero.
-
-The resistor value and physical button press remain unverified.
-
-## Setup
+One-time setup (Windows PowerShell 5.1):
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-The connected board already runs MicroPython v1.29.0. For another Pico 2, install the [official firmware](https://micropython.org/download/RPI_PICO2/) and copy [stream_imu.py](firmware/stream_imu.py) onto it as `main.py`. Installing firmware replaces its existing program. Close Thonny or VS Code's serial monitor before connecting the GUI.
+| Launcher | What |
+|---|---|
+| `run_game.bat` | Real paddle; the Pico is found by its USB id. Add `--port COM4` to force a port. |
+| `run_demo.bat` | Mouse aims, click / Space swings (Shift = hard, right click = soft). No hardware. |
 
-The streamer uses GP8/GP9, verifies device identity, and configures +/-16 g and +/-2000 deg/s ranges. It recovers the tested sensor-sleep condition and reports persistent zero data. The existing firmware backup and its hash are recorded in the project log.
+Playing with the paddle:
+1. Lay the paddle still for 2 s after it connects (automatic gyro calibration).
+2. Hold it in the ready pose, face toward the screen, and **short-press the button** (recenter).
+3. Swing, or press Enter, to start. Recenter any time aim feels off.
 
-COM4 is this computer's last verified port; reconnecting can change it.
+Keys: `Esc` quit · `F1` debug panel · `F2` record a CSV to `logs/` · `R` recenter · `C` calibrate · `F11` fullscreen.
 
-## Limits
+## Firmware
 
-- Rest acceleration reads about 0.84-0.85 g; cause unresolved.
-- Gyro calibration does not calibrate accelerometer scale.
-- One-pose zeroing does not replace six-face calibration.
-- Reset clears drift; it does not fix drift.
-- Sensor faults and gaps pause the IMU experiment.
-- Scene dimensions and IMU mounting offset are approximate.
-
-The observed upward response followed by Y runaway is recorded at the checkpoint. A reliable position path has not been demonstrated.
-
-## USB and CSV
-
-Packets are one JSON object per line:
-
-```json
-{"v":1,"type":"imu","t_ms":20,"accel_g":[0,0,1],"gyro_dps":[0,0,0],"temp_c":25,"button":false}
-```
-
-CSV stores raw readings, estimated angles, gyro bias, experimental displacement, linear acceleration, capture state, and coordinate transforms. Simulated positions are labeled synthetic. Recording stops on source change or disconnect.
-
-## Checks
+The board runs MicroPython v1.29.0. Copy both files, then reset (close Thonny / serial monitors first):
 
 ```powershell
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe -m pip install mpremote
+.\.venv\Scripts\mpremote.exe cp firmware/main.py :main.py + cp firmware/swing.py :swing.py + reset
 ```
 
-Include the two GUI regressions:
+The onboard LED blinks every second while streaming. Bring-up helpers: `firmware/scan_imu.py`, `firmware/check_button.py`.
+
+## Wiring
+
+| Signal | Pico GPIO | Physical pin |
+|---|---|---|
+| IMU SDA | GP8 | 11 |
+| IMU SCL | GP9 | 12 |
+| Button | GP15 (to GND via series resistor) | 20 |
+| IMU VIN | 3V3(OUT) | 36 |
+| IMU GND | GND | 38 |
+
+Details, mounting axes and the axis check: [docs/ref/hardware.md](docs/ref/hardware.md). USB protocol: [docs/ref/protocol.md](docs/ref/protocol.md).
+
+## Tests
 
 ```powershell
-$env:PICOL_TEST_GUI='1'
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe -m unittest discover -s tests
+.\.venv\Scripts\python.exe -m desktop --smoke 3600 --seed 8
 ```
 
-The checkpoint passed all 31 checks. Documentation-only edits do not constitute a new physical test.
+The smoke run plays 30 s headless with an auto-player and saves `logs/smoke.png`.
 
-## Rebuild documentation
+## Project docs
 
-```powershell
-python tools/build_report_figures.py
-python tools/build_docs.py
-python tools/build_report_figures.py --export
-```
-
-Markdown remains the source of truth. Keep bullets short; retain detailed evidence in the project log.
-
-PNG/PDF export uses an installed Edge or Chrome browser. SVG/Mermaid generation needs only Python.
+Start at [docs/STATUS.md](docs/STATUS.md). Plan: [docs/PLAN.md](docs/PLAN.md). History of the IMU prototype and the drift experiment: [docs/archive/](docs/archive/2026-11-imu-prototype/project_log.md). Handle CAD: [cad/README.md](cad/README.md).

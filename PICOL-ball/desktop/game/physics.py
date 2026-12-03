@@ -1,0 +1,100 @@
+"""Ball flight: gravity, bounce, net. Court frame (X right, Y to the opponent, Z up)."""
+from collections import deque
+
+from .. import config as C
+
+
+def net_height(x):
+    """Net sags from 36 in at the posts to 34 in at the centre."""
+    frac = min(1.0, abs(x) / (C.COURT_W / 2))
+    return C.NET_H_CENTER + (C.NET_H_SIDE - C.NET_H_CENTER) * frac
+
+
+def side_of(y):
+    return "player" if y < 0 else "ai"
+
+
+def in_court(x, y):
+    return abs(x) <= C.COURT_W / 2 + C.BALL_R and abs(y) <= C.HALF_L + C.BALL_R
+
+
+class Ball:
+    def __init__(self, pos, vel=(0.0, 0.0, 0.0)):
+        self.pos = tuple(pos)
+        self.vel = tuple(vel)
+        self.rolling = False
+        self.trail = deque(maxlen=14)
+
+    def copy(self):
+        ball = Ball(self.pos, self.vel)
+        ball.rolling = self.rolling
+        return ball
+
+    def step(self, dt):
+        """Advance one step; return a list of events: ("net", x, z) or ("bounce", x, y)."""
+        events = []
+        x, y, z = self.pos
+        vx, vy, vz = self.vel
+        if not self.rolling:
+            vz -= C.G * dt
+        nx, ny, nz = x + vx * dt, y + vy * dt, z + vz * dt
+        if (y < 0) != (ny < 0) and abs(x) < C.NET_POST_X:
+            f = abs(y) / max(1e-9, abs(ny - y))
+            cz = z + (nz - z) * f
+            cx = x + (nx - x) * f
+            if cz - C.BALL_R < net_height(cx):
+                events.append(("net", cx, cz))
+                sign = -1 if y < 0 else 1
+                nx, ny, nz = cx, sign * (C.BALL_R + 0.01), cz
+                vx, vy, vz = vx * 0.3, -vy * 0.15, min(vz, 0.0)
+        if nz < C.BALL_R and vz < 0:
+            nz = C.BALL_R
+            events.append(("bounce", nx, ny))
+            vz = -vz * C.RESTITUTION
+            vx *= C.BOUNCE_FRICTION
+            vy *= C.BOUNCE_FRICTION
+            if vz < 0.4:
+                vz = 0.0
+                self.rolling = True
+        if self.rolling:
+            vx *= 0.995
+            vy *= 0.995
+        self.pos = (nx, ny, nz)
+        self.vel = (vx, vy, vz)
+        return events
+
+
+def plan_contact(ball, side, drop_serve=False, horizon=4.0):
+    """Predict when the receiver on `side` should hit: after the first bounce on that side,
+    when the ball comes down through CONTACT_Z (or at a lower apex, or at the reach limit).
+
+    Returns (seconds_from_now, (x, y, z), bounce_xy) or None if the ball never gets there
+    in play (net, lands on the other side, or out of bounds)."""
+    sim = ball.copy()
+    t = 0.0
+    bounce = None
+    dt = C.PHYSICS_DT
+    sign = -1 if side == "player" else 1
+    while t < horizon:
+        prev = sim.pos
+        events = sim.step(dt)
+        t += dt
+        for kind, a, b in events:
+            if kind == "net":
+                return None
+            if kind == "bounce":
+                if bounce is not None:
+                    return t, prev, bounce            # second bounce: contact must be before
+                if side_of(b) != side and not drop_serve:
+                    return None
+                if not in_court(a, b):
+                    return None
+                bounce = (a, b)
+        if bounce is None:
+            continue
+        x, y, z = sim.pos
+        if sim.vel[2] <= 0 and z <= C.CONTACT_Z:      # coming down, or a low apex
+            return t, sim.pos, bounce
+        if sign * y > abs(C.CONTACT_MAX_Y):
+            return t, sim.pos, bounce
+    return None
