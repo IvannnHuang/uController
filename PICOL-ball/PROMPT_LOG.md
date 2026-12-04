@@ -413,3 +413,13 @@ Earlier AI-assisted work (2026-11-12 to 2026-12-02, M0 prototype and handle CAD)
 **Test status:** 87 synthetic unit tests pass, including native/reference fusion, recognition, physics and game comparisons. Keyboard and live-device 600-frame smoke checks pass. USB duplicate command handling, heartbeat expiry/recovery and raw mode pass (100 raw samples in the final one-second check). Final 60-second synthetic recognition/autoplay stress measured 200.4166 Hz with zero missed-sample, I2C-error and game-overrun counters; maximum observed scheduler pass 1.731 ms. That monitor discarded one undecodable line; a subsequent ten-second stream check accepted 202 packets with zero invalid lines. Documentation and whitespace checks pass. No owner captures used in synthetic tests; the existing saved inference profile was exported for the installed image. Physical recognition, both serves, rally acceptance, unplug/replug and end-to-end latency still require the owner.
 
 **Implementation choices:** Cooperative single-core scheduling, one template per inference pass, fixed storage, bounded USB, 100 Hz game target, 20 Hz snapshots and 50 ms interpolation buffer. Firmware embeds the right-handed profile and requires rebuilding after training/config changes. Native float32 comparisons allow two 10 ms reference steps around deadline boundaries; opponent randomness uses xorshift. Original MicroPython recovery remains documented.
+
+## Bring compact handle CAD and head plan into this repo, 2026-12-04
+
+**Prompt:** The `cad/handle_tray.stl` here is the original long handle; where did the shortened files go? Bring them in, whichever way is best.
+
+**Summary:** The compact handle (commit `0cafc08`) and the honeycomb head plan existed only in a second local clone and were never pushed. Copied the `cad/` files from `0cafc08` and the uncommitted `head_plan.md` and `cad/README.md` from that clone. Linked the head plan from `docs/PLAN.md`. The head remains out of v1 scope and unmodelled. No commit or push.
+
+**Files:** `cad/handle.py`, `cad/handle.step`, `cad/handle_tray.stl`, `cad/handle_cover.stl`, `cad/handle_preview.png`, `cad/README.md`, `cad/head_plan.md`, `docs/PLAN.md`, `PROMPT_LOG.md`.
+
+**Test status:** Copied files are byte-identical to the source clone; tray STL measures 43.2 × 117.3 × 28.6 mm. Docs check passes. No code changed, so unit tests were not run.

@@ -18,7 +18,7 @@
 ## Out of scope (v1)
 - Paddle position tracking (IMU double integration). Proven to drift; archived.
 - Camera tracking, two-player mode, kitchen/volley rules beyond the serve, spin physics, sound.
-- Paddle head CAD (handle CAD exists in `cad/`).
+- Paddle head CAD (compact handle CAD exists in `cad/`; head is planned in [cad/head_plan.md](../cad/head_plan.md), not modelled).
 
 ## Tech plan
 

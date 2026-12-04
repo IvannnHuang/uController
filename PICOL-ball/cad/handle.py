@@ -18,16 +18,25 @@ import matplotlib.pyplot as plt
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 
 OUT = Path(__file__).resolve().parent
-WIDTH, LENGTH, HEIGHT = 36.0, 140.0, 30.4
-FLOOR, SPLIT, BEVEL = 3.2, 28.0, 3.0
-CAVITY_WIDTH, CAVITY_START, CAVITY_END = 30.0, 3.0, 116.0
+WIDTH, LENGTH, HEIGHT = 36.0*1.2, 140.0*(2/3), 30.4
+WALL, FLOOR, COVER = 3.0*0.75, 3.2*0.75, 2.4*0.75
+SPLIT, BEVEL = HEIGHT-COVER, 3.0*0.75
+CAVITY_WIDTH, CAVITY_START, CAVITY_END = WIDTH-2*WALL, WALL, LENGTH-24
+BUTT_CLIP, NECK_HALF_WIDTH, NECK_TAPER = 5.0, 13.0, 20.0
+# Parallel offset of the outer 45-degree butt corners maintains wall thickness.
+CAVITY_CLIP = BUTT_CLIP-WALL*(2-np.sqrt(2))
+RECT_START = CAVITY_START+CAVITY_CLIP
+BREADBOARD_WIDTH, BREADBOARD_LENGTH, BREADBOARD_HEIGHT = 36.0, 46.0, 10.0
 PICO_WIDTH, PICO_LENGTH, PICO_START = 21.0, 51.0, 4.0
-PICO_SEAT = 6.5  # Illustrative PCB height above floor; use removable spacers.
-IMU_WIDTH, IMU_LENGTH, IMU_START = 18.0, 25.0, 78.0
+# Approximate USB-end overhang from the user's "three pin headers" description.
+OVERHANG = 3*2.54
+BREADBOARD_START = PICO_START+OVERHANG
 USB_WIDTH = 18.0  # Cable overmould access, open to the top of the tray.
 TAB_WIDTH, TAB_LENGTH, TAB_HEIGHT = 22.0, 24.0, 12.0
-JOINT_HOLES, JOINT_DIAMETER = (147.0, 157.0), 4.4
+JOINT_HOLES, JOINT_DIAMETER = (LENGTH+7, LENGTH+17), 4.4
 LIP_CLEARANCE, LIP_WALL, LIP_DEPTH = 0.3, 1.2, 1.2
+STRAP_Y = (20.0, 42.0, 62.0)
+STRAP_X = CAVITY_WIDTH/2-2.0
 BED = 192.0
 
 
@@ -41,25 +50,37 @@ def ring(x, y0, y1, z0, z1, wall):
         box(-x+wall, x-wall, y0+wall, y1-wall, z0-1, z1+1))
 
 
+def outline():
+    w = WIDTH/2
+    return [(-w+BUTT_CLIP, 0), (w-BUTT_CLIP, 0), (w, BUTT_CLIP),
+            (w, LENGTH-NECK_TAPER), (NECK_HALF_WIDTH, LENGTH),
+            (-NECK_HALF_WIDTH, LENGTH), (-w, LENGTH-NECK_TAPER), (-w, BUTT_CLIP)]
+
+
+def pocket_outline():
+    x = CAVITY_WIDTH/2
+    return [(-x+CAVITY_CLIP, CAVITY_START), (x-CAVITY_CLIP, CAVITY_START),
+            (x, RECT_START), (x, CAVITY_END), (-x, CAVITY_END), (-x, RECT_START)]
+
+
 def build():
     w, h, b = WIDTH/2, HEIGHT, BEVEL
     section = [(-w+b, 0), (w-b, 0), (w, b), (w, h-b),
                (w-b, h), (-w+b, h), (-w, h-b), (-w, b)]
     outer = cq.Workplane("XZ").polyline(section).close().extrude(-LENGTH)
-    outline = [(-13, 0), (13, 0), (18, 5), (18, 120),
-               (13, LENGTH), (-13, LENGTH), (-18, 120), (-18, 5)]
-    outer = outer.intersect(cq.Workplane("XY").polyline(outline).close().extrude(h))
+    outer = outer.intersect(cq.Workplane("XY").polyline(outline()).close().extrude(h))
     tray = outer.intersect(box(-50, 50, -1, LENGTH+1, 0, SPLIT))
-    tray = tray.cut(box(-CAVITY_WIDTH/2, CAVITY_WIDTH/2,
-                        CAVITY_START, CAVITY_END, FLOOR, HEIGHT+1))
+    pocket = (cq.Workplane("XY").polyline(pocket_outline()).close()
+              .extrude(HEIGHT+1).translate((0, 0, FLOOR)))
+    tray = tray.cut(pocket)
     tray = tray.cut(box(-USB_WIDTH/2, USB_WIDTH/2, -1, 9, FLOOR, HEIGHT+1))
     # Keep the floor universal: removable insulating spacers let the board sit
     # higher when Dupont housings are below it. Ties/tape provide retention.
-    # Paired strap slots outside board footprints; bottom recess hides a tie.
-    for y in (28.0, 46.0, 90.0):
-        for x in (-12.5, 12.5):
+    # Slots near the cavity edges allow ties around a compact breadboard.
+    for y in STRAP_Y:
+        for x in (-STRAP_X, STRAP_X):
             tray = tray.cut(box(x-1, x+1, y-2, y+2, -1, FLOOR+0.1))
-        tray = tray.cut(box(-13.5, 13.5, y-2, y+2, -1, 1.0))
+        tray = tray.cut(box(-STRAP_X-1, STRAP_X+1, y-2, y+2, -1, 1.0))
     tab = box(-TAB_WIDTH/2, TAB_WIDTH/2, LENGTH-1, LENGTH+TAB_LENGTH, 0, TAB_HEIGHT)
     tray = tray.union(tab)
     for y in JOINT_HOLES:
@@ -69,7 +90,7 @@ def build():
     # Broad open-ended window covers approximate BOOTSEL position, not a tiny
     # hole requiring a precisely measured switch centre.
     lid = lid.cut(box(-10, 10, -1, 22, SPLIT-1, HEIGHT+1))
-    lip = ring(CAVITY_WIDTH/2-LIP_CLEARANCE, 24, 114,
+    lip = ring(CAVITY_WIDTH/2-LIP_CLEARANCE, 24, CAVITY_END-2,
                SPLIT-LIP_DEPTH, SPLIT+0.1, LIP_WALL)
     lid = lid.union(lip)
     # Print the cover outer face down, alignment lip up, with its lowest Z=0.
@@ -87,23 +108,30 @@ def validate(tray, lid, lid_print):
         print(f"{name}: {dims[0]:.1f} x {dims[1]:.1f} x {dims[2]:.1f} mm; "
               f"solid volume {shape.val().Volume()/1000:.1f} cm^3")
     assert tray.intersect(lid).val().Volume() < 1e-6, "Lid collision"
-    # Design envelopes, not claims about the user's assembled boards.
+    # Clearance gauges, not a measured breadboard or component arrangement.
+    # Keep 0.5 mm margin around the rectangular footprint and above the floor.
     envelopes = {
-        "Pico PCB + upper wiring allowance": box(-PICO_WIDTH/2, PICO_WIDTH/2,
-            PICO_START, PICO_START+PICO_LENGTH, FLOOR+PICO_SEAT, 26.7),
-        "Pico downward header, left": box(-9.8, -8.0, 6, 54, 3.7, 9.69),
-        "Pico downward header, right": box(8.0, 9.8, 6, 54, 3.7, 9.69),
-        "Alternative Pico, lower wiring": box(-12, 12, 5, 56, 3.7, 19.2),
-        "Alternative Pico, raised PCB and components": box(-10.5, 10.5, 4, 55, 19.2, 24.7),
-        "IMU + wiring allowance": box(-IMU_WIDTH/2, IMU_WIDTH/2,
-            IMU_START, IMU_START+IMU_LENGTH, 4.2, 25.2),
-        "USB insertion corridor": box(-8, 8, -20, 4, 8, 20),
+        "Rectangular breadboard clearance gauge": box(-CAVITY_WIDTH/2+0.5,
+            CAVITY_WIDTH/2-0.5, RECT_START+0.5, CAVITY_END-0.5,
+            FLOOR+0.5, SPLIT-LIP_DEPTH-0.1),
+        "User breadboard with 0.5 mm mounting allowance": box(-BREADBOARD_WIDTH/2,
+            BREADBOARD_WIDTH/2, BREADBOARD_START, BREADBOARD_START+BREADBOARD_LENGTH,
+            FLOOR+0.5, FLOOR+0.5+BREADBOARD_HEIGHT),
+        "Illustrative overhanging Pico clearance": box(-PICO_WIDTH/2, PICO_WIDTH/2,
+            PICO_START, PICO_START+PICO_LENGTH, FLOOR+0.5+BREADBOARD_HEIGHT, 26.7),
+        "USB insertion corridor": box(-8, 8, -20, 4, 8, 26.7),
         "BOOTSEL access": box(-9, 9, 10, 20, 11, 40),
     }
     for name, envelope in envelopes.items():
         for part in (tray, lid):
             assert part.intersect(envelope).val().Volume() < 1e-6, name
-    print("BREP, single-solid, print-bed, assembly and design-envelope checks passed.")
+    assert abs(WIDTH/36-1.2) < 1e-9 and abs(LENGTH/140-2/3) < 1e-9
+    assert abs(WALL/3-0.75) < 1e-9
+    print(f"Cavity: {CAVITY_WIDTH:.2f} mm wide, {CAVITY_END-RECT_START:.2f} mm "
+          f"straight length, {SPLIT-FLOOR:.2f} mm deep ({SPLIT-LIP_DEPTH-FLOOR:.2f} below lip).")
+    print(f"Breadboard side clearance: {(CAVITY_WIDTH-BREADBOARD_WIDTH)/2:.2f} mm; "
+          "full populated assembly height/layout remains unmeasured.")
+    print("BREP, single-solid, print-bed, assembly and clearance-gauge checks passed.")
 
 
 def preview(tray, lid):
@@ -111,7 +139,7 @@ def preview(tray, lid):
     ax = fig.add_subplot(121, projection="3d")
     ax.set_facecolor("#f1f4f3")
     for shape, color, alpha in ((tray, "#198b84", 1),
-                                (lid.translate((49, 0, -20)), "#657c8b", 1)):
+                                (lid.translate((WIDTH+12, 0, -20)), "#657c8b", 1)):
         vertices, faces = shape.val().tessellate(0.15)
         vertices = np.array([v.toTuple() for v in vertices])
         triangles = vertices[np.array(faces)]
@@ -124,39 +152,47 @@ def preview(tray, lid):
         triangles = triangles[normals @ toward_camera > 1e-8]
         ax.add_collection3d(Poly3DCollection(triangles,
                            facecolors=color, linewidths=0, shade=True, alpha=alpha))
-    ax.set(xlim=(-24, 72), ylim=(-8, 170), zlim=(0, 36))
-    ax.set_box_aspect((96, 178, 50))
+    ax.set(xlim=(-WIDTH/2-5, 1.5*WIDTH+17), ylim=(-8, LENGTH+TAB_LENGTH+6), zlim=(0, 36))
+    ax.set_box_aspect((2*WIDTH+22, LENGTH+TAB_LENGTH+14, 45))
     ax.view_init(elev=52, azim=-62)
     ax.set_axis_off()
     ax.set_title("PRINTED PARTS / COVER REMOVED", fontsize=11, loc="left", color="#194842")
     ax2 = fig.add_subplot(122)
     ax2.set_facecolor("#f1f4f3")
     from matplotlib.patches import Rectangle, Polygon
-    ax2.add_patch(Polygon([(-13, 0), (13, 0), (18, 5), (18, 120), (13, 140),
-                          (11, 140), (11, 164), (-11, 164), (-11, 140),
-                          (-13, 140), (-18, 120), (-18, 5)], facecolor="#198b84"))
-    ax2.add_patch(Rectangle((-15, 3), 30, 113, facecolor="#d9e9e4"))
-    ax2.add_patch(Rectangle((-9, 0), 18, 5, facecolor="#f1f4f3"))
-    for x, y, w, length, color in ((-10.5, 4, 21, 51, "#7aa66b"),
-                                  (-9, 78, 18, 25, "#668dac")):
-        ax2.add_patch(Rectangle((x, y), w, length, facecolor=color, edgecolor="white"))
+    ax2.add_patch(Polygon(outline(), facecolor="#198b84"))
+    ax2.add_patch(Rectangle((-TAB_WIDTH/2, LENGTH), TAB_WIDTH, TAB_LENGTH, facecolor="#198b84"))
+    ax2.add_patch(Polygon(pocket_outline(), facecolor="#d9e9e4"))
+    ax2.add_patch(Rectangle((-USB_WIDTH/2, 0), USB_WIDTH, 9, facecolor="#d9e9e4"))
+    ax2.add_patch(Rectangle((-CAVITY_WIDTH/2+0.5, RECT_START+0.5),
+                 CAVITY_WIDTH-1, CAVITY_END-RECT_START-1,
+                 facecolor="none", edgecolor="#b87727", linestyle="--", linewidth=1.5))
+    ax2.add_patch(Rectangle((-BREADBOARD_WIDTH/2, BREADBOARD_START),
+                 BREADBOARD_WIDTH, BREADBOARD_LENGTH, facecolor="#c3c9cb", edgecolor="white"))
+    ax2.add_patch(Rectangle((-PICO_WIDTH/2, PICO_START), PICO_WIDTH, PICO_LENGTH,
+                 facecolor="#7aa66b", edgecolor="white"))
     for y in JOINT_HOLES:
         ax2.add_patch(plt.Circle((0, y), JOINT_DIAMETER/2, color="#f1f4f3"))
-    for xy, textxy, label in [((0, 154), (29, 151), "Future head joint\n22 × 24 × 12 mm tab\nTwo Ø4.4 mm holes"),
-                              ((0, 91), (29, 95), "MPU envelope\n25 × 18 mm"),
-                              ((0, 65), (29, 68), "23 mm between boards\nWire routing / slack"),
-                              ((0, 35), (29, 40), "Pico 2 envelope\n51 × 21 mm"),
-                              ((0, 14), (29, 15), "BOOTSEL window above\nUSB exits the butt ↓")]:
+    for y in STRAP_Y:
+        for x in (-STRAP_X, STRAP_X):
+            ax2.add_patch(Rectangle((x-1, y-2), 2, 4, facecolor="#f1f4f3"))
+    for xy, textxy, label in [((0, LENGTH+12), (31, LENGTH+12), "Future head joint\n22 × 24 × 12 mm tab\nTwo Ø4.4 mm holes"),
+                              ((0, 56), (31, 65), f"Compact assembly cavity\n{CAVITY_WIDTH:.1f} mm wide × {CAVITY_END-RECT_START:.1f} mm straight\n{SPLIT-LIP_DEPTH-FLOOR:.1f} mm high below cover lip"),
+                              ((0, 35), (31, 38), "Breadboard: 46 × 36 × 10 mm\nPico overhang ≈7.6 mm\nTotal wired height unmeasured"),
+                              ((0, 12), (31, 12), "BOOTSEL window above\nUSB exits the butt ↓")]:
         ax2.annotate(label, xy=xy, xytext=textxy, fontsize=9, color="#194842",
                      arrowprops={"arrowstyle":"-", "color":"#66827a"}, va="center")
-    ax2.annotate("", xy=(-25, 0), xytext=(-25, 164), arrowprops={"arrowstyle":"<->", "color":"#194842"})
-    ax2.text(-29, 82, "164 mm overall", rotation=90, ha="center", va="center", color="#194842")
-    ax2.set(xlim=(-35, 108), ylim=(-8, 173), aspect="equal")
+    dim_x = -WIDTH/2-7
+    ax2.annotate("", xy=(dim_x, 0), xytext=(dim_x, LENGTH+TAB_LENGTH),
+                 arrowprops={"arrowstyle":"<->", "color":"#194842"})
+    ax2.text(dim_x-4, (LENGTH+TAB_LENGTH)/2, f"{LENGTH+TAB_LENGTH:.1f} mm overall",
+             rotation=90, ha="center", va="center", color="#194842")
+    ax2.set(xlim=(dim_x-10, 116), ylim=(-8, LENGTH+TAB_LENGTH+8), aspect="equal")
     ax2.set_axis_off()
-    ax2.set_title("COMPONENT LAYOUT / TOP VIEW", fontsize=11, loc="left", color="#194842")
-    fig.suptitle("PICOL / ball — handle fit prototype", fontsize=22, color="#153d3c", x=0.06, ha="left")
-    fig.text(0.06, 0.90, "36 mm wide · 30.4 mm assembled · open USB + BOOTSEL · removable cover", color="#48655e", fontsize=11)
-    fig.text(0.06, 0.04, "Nominal CAD only. Header/wire envelopes, retention and future head joint require a physical fit check.", color="#48655e", fontsize=10)
+    ax2.set_title("BREADBOARD CAVITY / TOP VIEW", fontsize=11, loc="left", color="#194842")
+    fig.suptitle("PICOL / ball — compact handle", fontsize=22, color="#153d3c", x=0.06, ha="left")
+    fig.text(0.06, 0.90, f"{WIDTH:.1f} mm wide · {LENGTH:.1f} mm grip length · {WALL:.2f} mm walls · {HEIGHT:.1f} mm assembled height", color="#48655e", fontsize=11)
+    fig.text(0.06, 0.04, "Nominal CAD. Breadboard size supplied by user; Pico placement is illustrative. MPU/wiring layout still needs checking.", color="#48655e", fontsize=10)
     fig.subplots_adjust(left=0.04, right=0.99, top=0.84, bottom=0.10, wspace=0.02)
     fig.savefig(OUT / "handle_preview.png", dpi=160)
     plt.close(fig)
@@ -177,7 +213,9 @@ def main():
     assembly.add(tray, name="tray", color=cq.Color(0.1, 0.55, 0.52))
     assembly.add(lid, name="cover", color=cq.Color(0.40, 0.49, 0.55))
     assembly.export(str(OUT / "handle.step"))
-    restored = cq.importers.importStep(str(OUT / "handle.step"))
+    step = OUT / "handle.step"
+    step.write_text("\n".join(line.rstrip() for line in step.read_text().splitlines())+"\n")
+    restored = cq.importers.importStep(str(step))
     assert len(restored.solids().vals()) == 2
     assert abs(sum(s.Volume() for s in restored.solids().vals()) -
                tray.val().Volume() - lid.val().Volume()) < 1e-4

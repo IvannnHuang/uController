@@ -1,120 +1,131 @@
-# Handle fit prototype
+# Compact handle fit prototype
 
-First print: a header-friendly tray and removable cover. The head is deferred.
-This is a component-fit prototype; impact strength and retention are untested.
+Revised December 3: walls 25% thinner, grip 20% wider, and grip one-third shorter.
+The floor and cover are also 25% thinner. Assembled height and head-tab dimensions
+are retained. This is a fit prototype; physical fit and strength remain unverified.
 
-![Handle geometry and board layout](handle_preview.png)
+![Compact handle geometry and breadboard layout](handle_preview.png)
+
+## Head follow-up
+
+The user reports printing this handle. See the [open honeycomb head plan](head_plan.md)
+for the proposed slip-on receiver and fine through-open lattice. Planning only.
 
 ## Files
 
 - [Tray STL](handle_tray.stl): flat floor down, cavity up.
 - [Cover STL](handle_cover.stl): already flipped for printing, lip up.
-- [STEP assembly](handle.step): tray and cover in assembled positions.
-- [Parametric source](handle.py): dimensions in millimetres; overwrites exports.
+- [STEP assembly](handle.step): tray and cover assembled.
+- [Parametric source](handle.py): millimetres; overwrites the same exports.
 
-Import the two STL files into the slicer at **100% scale, millimetres**.
-They are separate parts, each positioned on Z=0. Arrange side-by-side; do not
-import at their original overlapping XY positions as one assembled object.
+Import STLs at **100% scale, millimetres**. Arrange them side-by-side as separate
+parts; their original XY positions overlap. Both sit at Z=0 and fit the 192 mm bed.
+Older geometry remains in Git commit `97090c0`; no duplicate version folder is kept.
 
-## Dimensions and assumptions
+## Revised dimensions
 
-| Feature | Nominal dimension |
-| --- | --- |
-| Grip, excluding head tab | 140 × 36 × 30.4 mm |
-| Tray print bounds | 164 × 36 × 28 mm |
-| Cover print bounds | 140 × 34.8 × 3.6 mm |
-| Main cavity | 113 × 30 × 24.8 mm |
-| Floor / straight side walls | 3.2 / 3 mm |
-| Pico PCB | 51 × 21 mm |
-| Example Pico underside above cavity floor | 6.5 mm, adjustable with spacers |
-| Height above example Pico PCB top to cover | 17.3 mm, away from lip |
-| MPU breakout footprint | 25 × 18 mm, user measurement |
-| Space between board ends | 23 mm |
-| USB exit | 18 mm wide, open to tray rim |
-| BOOTSEL cover window | 20 × 22 mm, open at butt |
-| Cover alignment lip | 0.3 mm side gap; 1.2 mm engagement |
-| Future head tab | 22 × 24 × 12 mm |
-| Tab holes | Ø4.4 mm; 10 mm centre spacing |
+Dimensions below are length × width × height unless stated otherwise.
+
+| Feature | Previous | Current |
+| --- | --- | --- |
+| Grip body | 140 × 36 × 30.4 mm | 93.33 × 43.2 × 30.4 mm |
+| Tray including tab | 164 × 36 × 28 mm | 117.33 × 43.2 × 28.6 mm |
+| Cover print bounds | 140 × 34.8 × 3.6 mm | 93.33 × 42.3 × 3 mm |
+| Straight side wall | 3 mm | 2.25 mm |
+| Floor | 3.2 mm | 2.4 mm |
+| Cover plate | 2.4 mm | 1.8 mm |
+| Cavity width | 30 mm | 38.7 mm |
+| Cavity depth to cover plate | 24.8 mm | 26.2 mm |
+| Head tab | 24 × 22 × 12 mm | Unchanged |
+
+The cavity runs from Y=2.25 to 69.33 mm with clipped butt corners. Its full-width
+rectangular portion starts at Y=5.93 mm: **63.40 × 38.7 mm**. Below the cover's
+alignment lip, available height is **25 mm**. The lip has a 0.3 mm side gap,
+1.2 mm wall and 1.2 mm engagement; it aligns the cover without snapping shut.
+
+The grip-body length is shortened by one-third. Including the unchanged 24 mm
+tab, the total length changes from 164 to 117.33 mm. Height stays 30.4 mm; the
+thinner cover moves the tray rim upward to Z=28.6 mm.
+
+## Breadboard and electronics fit
+
+The user supplied a breadboard size of **46 × 36 × 10 mm**, believed to be its
+outside dimensions, with the Pico overhanging by approximately three headers.
+Using three 2.54 mm pitches gives an estimated **7.62 mm overhang**. Verify the
+actual edge-to-edge measurement; the description is approximate.
+
+The illustrated layout keeps the Pico USB-side PCB edge at Y=4 mm. The breadboard
+starts at Y=11.62 and ends at Y=57.62 mm; the 51 mm Pico ends at Y=55 mm. The
+combined footprint is about 53.62 mm long. The breadboard has **1.35 mm clearance
+per side**, with about 11.71 mm of cavity behind it in this placement.
+
+This checks the breadboard body and an illustrative Pico clearance envelope.
+It does **not** establish fit of the complete Pico + MPU + wire assembly: its
+actual height, MPU location, adhesive feet, and wire bends are unmeasured.
+A 10 mm breadboard leaves 15 mm beneath the lip before mounting pads and all
+additional electronics are counted. With the modeled 0.5 mm mounting allowance,
+14.5 mm remains. Measure the populated assembly before printing the cover.
 
 The [official Pico 2 mechanical specification](https://pip-assets.raspberrypi.com/categories/1005-raspberry-pi-pico-2/documents/RP-008299-DS-1-pico-2-datasheet.pdf)
-specifies a **51 × 21 × 1 mm PCB**. The 1 mm is the PCB thickness, not the populated
-board height. The user's approximate 1 mm USB overhang is accommodated by the
-open butt channel. The board's USB-side PCB edge sits 4 mm from the butt.
+gives a 51 × 21 × 1 mm PCB. The 1 mm is bare PCB thickness, not assembled height.
+The user's earlier 9 mm Pico/header and 5 mm MPU measurements exclude any
+unmeasured jumper housings and wire bends. A future 6 mm soldered height remains
+an estimate. The former end-to-end Pico/MPU layout is superseded by the compact
+breadboard arrangement; the preview does not invent an MPU mounting position.
 
-The reported 9 mm Pico/header height and 5 mm MPU height are measurements of the
-current boards, not confirmed totals with jumper housings and bent wires. Leave
-extra room for either plug-on or soldered wiring, as requested. A future 6 mm
-soldered assembly is an estimate until measured, including bottom solder joints.
+USB exits through an 18 mm wide butt opening. The cover has a 20 × 22 mm
+open-ended BOOTSEL window. Keep the Pico centred with USB toward the butt;
+a different breadboard placement may require moving these openings.
 
-There are no fixed board posts: use removable insulating spacers/pads and ties
-or tape, choosing the PCB height for the direction of the headers. One checked
-layout puts the PCB underside at Z=9.7 mm; downward 6 mm pins stop at Z=3.7 mm,
-0.5 mm above the floor. An alternative with plug-on housings below the board
-raises its underside to Z=19.2 mm, reserving 15.5 mm below for pins, housings
-and wire routing, and an upper component envelope to Z=24.7 mm. These are
-alternative arrangements, not simultaneous board placements. Measure yours.
+## Print and assemble
 
-The checked upper Pico/wire envelope reaches Z=26.7 mm, leaving 1.3 mm to the
-cover; the MPU/wire envelope reaches Z=25.2 mm. These are available design
-envelopes, not measured jumper dimensions. A bulky housing or stiff wire bend
-may still exceed them. The lid can be left off during the first fit check.
+1. Slice at 100% scale with tray cavity-up and cover lip-up as exported.
+2. Print the tray first to check the actual breadboard and grip size.
+3. Check the 4 mm floor-slot bridges; supports are not intended.
+4. Dry-fit the unpowered breadboard, Pico, MPU, and wires together.
+5. Secure the breadboard with nonconductive mounting tape/pads.
+6. Check full USB insertion and BOOTSEL reach with the actual assembly.
+7. Fit the cover only after checking wire bends and total assembly height.
+8. Hold the cover with tape or elastic bands around Y≈35 and Y≈76 mm.
 
-## Assembly and first print
+For the quick fit check discussed previously, a starting point with a 0.4 mm
+nozzle is a supported 0.28 mm draft preset, two wall loops, three top/bottom
+layers and 8–10% infill. Inspect the sliced floor and cover before printing.
+These are fit-check settings, not a validated play-load profile. No exact print
+time or filament mass is claimed without the user's slicer/printer configuration.
 
-1. Start with 0.20 mm layers, four walls, five top/bottom layers, 15–20% infill.
-2. Print tray cavity-up and cover lip-up as exported; no support is intended.
-3. Preview the 4 mm floor-slot bridges in the slicer. Both parts fit a 192 mm bed.
-4. Dry-fit the unpowered Pico, USB toward the butt, component face toward lid.
-5. Fit MPU at Y=78–103 mm. Confirm its printed axes against the existing setup.
-6. Set board heights using insulating spacers; restrain with tape/small ties.
-7. Route wires through the middle gap; keep BOOTSEL and the connector clear.
-8. Plug in the actual USB cable and press BOOTSEL through the window.
-9. Seat the cover; use tape or elastic bands around Y≈63 and Y≈110 mm.
+Three pairs of 2 × 4 mm tie slots are at Y=20, 42 and 62 mm. Their underside
+channels are 1 mm deep, leaving 1.4 mm of floor above the channels. The 36 mm
+breadboard partly covers the slots, so adhesive mounting is the default; only
+use ties if the actual board/pad arrangement leaves a clear path. Do not force
+ties against pins or components. Secure the MPU against independent movement.
 
-PLA is a reasonable starting material for the bench fit. The head and play-load
-joint are not yet validated. These slicer settings are a starting point, not a
-machine-specific print profile. No filament brand or nozzle size was supplied.
-
-Three pairs of 2 × 4 mm floor slots accept small ties at Y=28, 46 and 90 mm.
-Their underside channels are 1 mm deep. Use ties no thicker than that to avoid
-protruding below the grip; do not tighten across components or connector bodies.
-Board retention must prevent the MPU moving independently during tracking.
-Keep any foam thin and firm; the IMU must not wobble on a soft cushion.
-
-The removable lid uses an alignment lip, **not a snap fit**. The open window leaves
-BOOTSEL accessible with the lid on. The GP15 external button has no dedicated
-mount yet because its body and mounting dimensions have not been supplied.
+There are no fixed board posts or a dedicated GP15 button mount. The external
+button dimensions are still unknown. Confirm sensor axes after remounting.
 
 ## Future head interface
 
-The tab runs from Y=140 to 164 mm, X=−11 to +11 mm, Z=0 to 12 mm. Hole centres are
-X=0, Y=147 and 157 mm; their axes run through Z. The intended follow-up is a
-fork on the head with two M4 bolts and nuts. Fork clearance and bolt length will
-be set with that design; head hardware is not needed to print this handle.
+The tab runs from Y=93.33 to 117.33 mm, X=−11 to +11 mm, Z=0 to 12 mm. The
+Ø4.4 mm through-holes are at X=0, Y=100.33 and 110.33 mm (10 mm spacing).
+Tab dimensions and hole offsets relative to its root are unchanged. The future
+head can use a fork and two M4 bolts/nuts, with clearance and bolt length set
+when that fork is designed. Head/fork geometry and impact strength remain pending.
 
-A keyed two-bolt connection gives a simple first assembly without small printed
-threads. Its strength has not been calculated or physically verified. The
-honeycomb head, fork, and any joint fit coupon are future work, not hidden parts
-of this print. The eventual head must also fit the 192 mm build volume; a full
-one-piece paddle will need a size/orientation check and may require splitting.
+## Regenerate and verify
 
-## Edit and regenerate
-
-With [uv](https://docs.astral.sh/uv/) installed:
+From the repository root, with [uv](https://docs.astral.sh/uv/) installed:
 
 ```sh
 uv run PICOL-ball/cad/handle.py
 ```
 
-Run from the repository root; dependencies live in uv's external cache, not in
-this folder. The script pins CadQuery, trimesh and Matplotlib and generates the
-same four output files. Change current files and use Git history for revisions.
-The STEP stores solid geometry; the Python file preserves the editable parameters.
-The board positions and cutout layout are explicit in `build()`; large parameter
-changes may require adjusting those features together.
+Dependencies are pinned in the script and cached outside the repo. The same
+four artifacts are overwritten. STEP preserves solids; Python preserves design
+parameters. The outline, cavity, cover lip and joint positions derive from the
+new dimensions; hardware openings retain their actual sizes.
 
-The generator checks valid single solids, manifold STL meshes, print bounds,
-assembled-lid interference, and specified component/access envelopes. It also
-renders the actual geometry in the left preview and an illustrative board layout
-on the right. These checks do not establish physical fit, print quality, impact
-strength, or accurate IMU mounting. No sensor-axis code is changed.
+The generator checks requested ratios, valid single solids, watertight STL
+meshes, bed bounds, tray/cover interference, breadboard and illustrative Pico
+clearances, USB/BOOTSEL corridors, and STEP round-trip solid volumes. The dashed
+preview box is a clearance gauge, not measured electronics. These are geometric
+checks, not a slicer toolpath, physical fit, or strength test.
