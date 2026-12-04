@@ -1,0 +1,210 @@
+{
+  "summary": "Owner-recorded four-action training checkpoint; not independent validation",
+  "date": "2026-12-03",
+  "counts": {
+    "dink": 8,
+    "forehand": 9,
+    "smash": 8,
+    "backhand": 8
+  },
+  "trials": [
+    {
+      "file": "trial-0c688b622b484b109e4bb3fd5b706dca.json",
+      "label": "dink",
+      "samples": 250,
+      "sha256": "56c043272a1df79af9e84eaf34a6ed0d77e08a84148ab50128fb319f8278e351"
+    },
+    {
+      "file": "trial-0d69d71727884310ae7fc6635e0d9b2d.json",
+      "label": "forehand",
+      "samples": 249,
+      "sha256": "a730b97c18e1b2b22d3e465175f99aa012b67116e218eb8ca0bc0c41bec483eb"
+    },
+    {
+      "file": "trial-102c85997cfd40d6b07a80ea794f59bd.json",
+      "label": "smash",
+      "samples": 250,
+      "sha256": "9416cd7e064d29be418a128cd1bfac4c43ef2c84e0860417bbec03dd54f164c2"
+    },
+    {
+      "file": "trial-1dbb60b2627749e6acf6e2f29fdf6522.json",
+      "label": "dink",
+      "samples": 249,
+      "sha256": "dd945358a5764238766d582590b90473dc44785b9d1d9a01937ad5c9b1cb6a10"
+    },
+    {
+      "file": "trial-2218234e7aa24513a5efae1c94ab4fa9.json",
+      "label": "smash",
+      "samples": 251,
+      "sha256": "6e115df14bd4ff8ad7a5206f77134381c86cf1d858e49b61c91168887687045e"
+    },
+    {
+      "file": "trial-29fbd30df9aa4723a5b81a50a725e13e.json",
+      "label": "smash",
+      "samples": 250,
+      "sha256": "b4479e88f0b7f38483cf0214b7556d033e9331b203483a47a0e906bf04b4ce2c"
+    },
+    {
+      "file": "trial-2e781f5ef7a445a9815187955f43bc97.json",
+      "label": "dink",
+      "samples": 249,
+      "sha256": "054e03f91ede334a872842ab185ba58d002ff0e79e0733f305ab750b37af4b89"
+    },
+    {
+      "file": "trial-349da9c8bd934139bc045ae50152b51f.json",
+      "label": "backhand",
+      "samples": 249,
+      "sha256": "b6cb72b5b7d765eb9acfb688a230bbefd3d7be00d0c2008cef28df886286a09e"
+    },
+    {
+      "file": "trial-368eb1d26ec840d4a954a12201ed66ce.json",
+      "label": "backhand",
+      "samples": 250,
+      "sha256": "c1dabcad50ea8c37964b68734c0e51ddef2dd62ee239259835b9ddcf892aa88b"
+    },
+    {
+      "file": "trial-567725b1bd8f43dd9312b327448e1d19.json",
+      "label": "smash",
+      "samples": 250,
+      "sha256": "9ad5e2fbc95e01e1cf760b4293f72e9a57d0a05884c61683746ac8b0845630d1"
+    },
+    {
+      "file": "trial-5f5c7d9e008c460982c3d24b21c7831e.json",
+      "label": "dink",
+      "samples": 250,
+      "sha256": "bcfed03d62f37b9ddec982b14592f055b1c96e7cda17893b2bbd6ec285e1dbf4"
+    },
+    {
+      "file": "trial-6baa5a28c08643c1a96df8648a6905c8.json",
+      "label": "forehand",
+      "samples": 249,
+      "sha256": "393a403b2f0e3710690e661917c87f6a11d9c8dff22e43b770d23ed7b34eb9a0"
+    },
+    {
+      "file": "trial-6d3cbd3cd4034823a319cf0ff4e5e24a.json",
+      "label": "smash",
+      "samples": 251,
+      "sha256": "9704e9ecfc85166be08d596cae4250a28d0e794162441124b78ceb5ba861c4b5"
+    },
+    {
+      "file": "trial-790ed7e9f73f474f8dd739b99deee3ad.json",
+      "label": "backhand",
+      "samples": 250,
+      "sha256": "34c99a1661e8f484a03773c6895af96630e7252be472212a75262f5b5d003f9d"
+    },
+    {
+      "file": "trial-9510644740e745ebbc71e44834ebd86d.json",
+      "label": "dink",
+      "samples": 251,
+      "sha256": "c60f90878daf6489715ce21fe12b22b1e514e209d70e6357560105465c525b93"
+    },
+    {
+      "file": "trial-b2b468ef375c45249303a4e59b18e872.json",
+      "label": "backhand",
+      "samples": 250,
+      "sha256": "9d99eac1b949f5075bdf74c82009b5470c4557ae023e311ca7a588c798790e44"
+    },
+    {
+      "file": "trial-b3f7820994074183927c0d70049836e4.json",
+      "label": "forehand",
+      "samples": 249,
+      "sha256": "ebd3081eb341cdfa91c2a78e2f4ab6a2b6b269cffc502f546cf64012b834f5e3"
+    },
+    {
+      "file": "trial-c33009e0295549e080a4203af75825ad.json",
+      "label": "forehand",
+      "samples": 250,
+      "sha256": "0d97fa9428b3e40822b2598e61bcd7d1016143c19caac0afc56d0956cf47ee9a"
+    },
+    {
+      "file": "trial-c4e06841dce84b7b94f7aff95086ae4d.json",
+      "label": "backhand",
+      "samples": 249,
+      "sha256": "ffeaecce0087b9158dfd9dffd51451678fe99f89cbb2749fa115ccaae7fa9ae0"
+    },
+    {
+      "file": "trial-ca77d30f32a7446f8dfee8280bc82e66.json",
+      "label": "smash",
+      "samples": 249,
+      "sha256": "bf98599d53f0fb294bd991f19023e6f90c7b91e9ac0cc0037c45921d3b26f346"
+    },
+    {
+      "file": "trial-d274226d751f48af84af857beb653cc9.json",
+      "label": "dink",
+      "samples": 249,
+      "sha256": "5b2fed2e6485e96802d211007a053c537f1a3935ab3d99a9b9847b617d4ee8a4"
+    },
+    {
+      "file": "trial-da2f3117723441a4ab62ad8acfed1a06.json",
+      "label": "dink",
+      "samples": 250,
+      "sha256": "b0262c4f296ec2beebc0106fd1afafbccf174fbaaba097ff635245071eadacbe"
+    },
+    {
+      "file": "trial-dde94f40c94c47759ea204b677277354.json",
+      "label": "smash",
+      "samples": 249,
+      "sha256": "127a44f5600538f215b9e11da2368b36214f8126f588584a693daef1e21544d8"
+    },
+    {
+      "file": "trial-e0fbcf959e334c209afbcd13bf5d8280.json",
+      "label": "backhand",
+      "samples": 250,
+      "sha256": "fce8e2823df2b845b6c540a9c8bb2446076c27959b352cd15259223e975e813a"
+    },
+    {
+      "file": "trial-e268b65800e44a08a24d4f7d6f85e9a5.json",
+      "label": "forehand",
+      "samples": 250,
+      "sha256": "8fc9c858525d0653414a3e5e9573c0d1007a02c5861657555367d3e795c68f00"
+    },
+    {
+      "file": "trial-e393deb2f4b54121b4d2940a02f17a3f.json",
+      "label": "forehand",
+      "samples": 251,
+      "sha256": "1ee172775bff4d8b933613eea0bc83a0aa7152e7ad086f34273d21540eef03cb"
+    },
+    {
+      "file": "trial-ea87f51be25842aca4071c659e0325ad.json",
+      "label": "backhand",
+      "samples": 251,
+      "sha256": "64727211a3f377137b0ede6a5485d4e70239b4729dac1473055bb87d8f6dc27e"
+    },
+    {
+      "file": "trial-eb54d2e3d4c64a8a8bc20fd2cc0557cc.json",
+      "label": "backhand",
+      "samples": 249,
+      "sha256": "2a4e7327871e9ed5604485942b9c4389cb1858d6c41a0e4da7bd69d4b545862f"
+    },
+    {
+      "file": "trial-ecb6d59ad0264bfd933d137ab8cd46ae.json",
+      "label": "dink",
+      "samples": 250,
+      "sha256": "040baf2f363ab72900dfcbdbbcdcd8edf971b8a25d067b3d15382b5a299c5d2e"
+    },
+    {
+      "file": "trial-efe792d07e924642acddb8a2fe8ee2bb.json",
+      "label": "forehand",
+      "samples": 249,
+      "sha256": "0ed92220087be1b2952686a9bc32a8a0acdd5b2eed3cf6f2dbee358361c62065"
+    },
+    {
+      "file": "trial-f22608c1a2214ad381a716e9eb79318f.json",
+      "label": "forehand",
+      "samples": 250,
+      "sha256": "a4270a0cc26a43bd281f6eb6bccbfe34423b18d8c391796d04026c4c459e4e5d"
+    },
+    {
+      "file": "trial-f2a87bf8973b409a994826239719d20d.json",
+      "label": "smash",
+      "samples": 251,
+      "sha256": "1e1dd4824357cd2b6cc80155a0e9b359eecbd2e13a3896b4e4adb665795ff8b4"
+    },
+    {
+      "file": "trial-fa7bdb0c00044161bef12242f69b1a0e.json",
+      "label": "forehand",
+      "samples": 250,
+      "sha256": "fc7e25ea6a08da04d9b68ec686ca4a987dceb70aadd18a5dbd2368c7e5290729"
+    }
+  ]
+}

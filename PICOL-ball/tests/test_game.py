@@ -2,7 +2,7 @@
 import unittest
 
 from desktop import config as C
-from desktop.app import AutoPlayer
+from desktop.app import AutoPlayer, parse_args
 from desktop.game.match import Match
 from desktop.game.physics import Ball, plan_contact
 from desktop.game.shots import player_shot, shot_will_clear, solve_launch
@@ -21,6 +21,62 @@ def fly(ball, seconds=5.0):
         for kind, a, b in events:
             return (kind, a, b), top
     return None, top
+
+
+class DemoControlsTests(unittest.TestCase):
+    def test_live_flag_overrides_demo_launcher(self):
+        self.assertTrue(parse_args(["--demo", "--debug"]).demo)
+        live = parse_args(["--demo", "--debug", "--live", "--port", "COM20"])
+        self.assertFalse(live.demo)
+        self.assertTrue(live.debug)
+        self.assertEqual(live.port, "COM20")
+
+    def test_roll_and_animated_swing_preserve_shot_aim(self):
+        paddle = DemoPaddle()
+        paddle.set_aim(0, 0, 90)
+        self.assertAlmostEqual(paddle.head[0], 1)
+        self.assertEqual(paddle.face_normal, paddle.normal)
+        paddle.swing(0.0, 1.0)
+        swings = paddle.poll(C.DEMO_SWING_S / 2)
+        self.assertEqual(len(swings), 1)
+        self.assertGreater(paddle.head[1], 0.5)
+        self.assertLess(paddle.face_normal[0], -0.5)
+        self.assertEqual((paddle.yaw, paddle.loft), (0, 0))
+        self.assertEqual(paddle.poll(C.DEMO_SWING_S), [])
+        self.assertAlmostEqual(paddle.head[0], 1)
+        paddle.set_aim(20, 15, 45)
+        paddle.swing(1.0, 0.6)
+        paddle.recenter()
+        self.assertEqual((paddle.yaw, paddle.loft, paddle.roll), (0, 0, 0))
+        self.assertEqual(paddle.poll(1.1), [])
+        self.assertEqual(paddle.head, (0, 0, 1))
+
+    def test_deep_contacts_keep_projected_paddle_in_view(self):
+        import pygame
+
+        from desktop.render import Camera, Renderer
+
+        renderer = Renderer.__new__(Renderer)
+        renderer.cam = Camera(C.WIDTH, C.HEIGHT)
+        view = pygame.Rect(C.PADDLE_VIEW_MARGIN, C.PADDLE_VIEW_TOP,
+                           C.WIDTH - 2 * C.PADDLE_VIEW_MARGIN,
+                           C.HEIGHT - C.PADDLE_VIEW_TOP - C.PADDLE_VIEW_BOTTOM)
+        renderer.paddle_view = view
+        paddle = DemoPaddle()
+        for sign in (-1, 1):
+            for roll in (0, 90, 180):
+                with self.subTest(sign=sign, roll=roll):
+                    paddle.set_aim(sign * C.AIM_YAW_LIMIT, -C.AIM_LOFT_LIMIT, roll)
+                    position = (sign * C.COURT_W / 2, C.CONTACT_MAX_Y, 0.15)
+                    raw, fitted = renderer._paddle_projection(position, paddle.face_normal, paddle.head)
+                    self.assertLess(max(y for _, y, _ in raw), C.HEIGHT - 90)
+                    for x, y in fitted:
+                        self.assertLessEqual(view.left - 1e-6, x)
+                        self.assertLessEqual(x, view.right + 1e-6)
+                        self.assertLessEqual(view.top - 1e-6, y)
+                        self.assertLessEqual(y, view.bottom + 1e-6)
+                    self.assertAlmostEqual(raw[0][0] - raw[1][0], fitted[0][0] - fitted[1][0])
+                    self.assertAlmostEqual(raw[0][1] - raw[1][1], fitted[0][1] - fitted[1][1])
 
 
 class ShotTests(unittest.TestCase):
@@ -84,13 +140,13 @@ class MatchTests(unittest.TestCase):
 
     def test_ai_serve_then_missed_ball_scores_for_ai(self):
         match = Match(seed=2)
-        match.start(0.0)
+        match._new_point("ai",0.0)
         self.run_until(match, lambda: match.state == "point")
         self.assertEqual(match.score, {"player": 0, "ai": 1})
 
     def test_timed_swing_returns_the_ball(self):
         match = Match(seed=2)
-        match.start(0.0)
+        match._new_point("ai",0.0)
         fired = []
 
         def swing(now):
@@ -104,7 +160,7 @@ class MatchTests(unittest.TestCase):
 
     def test_no_hit_before_the_bounce(self):
         match = Match(seed=2)
-        match.start(0.0)
+        match._new_point("ai",0.0)
         self.run_until(match, lambda: match.state == "rally" and match.contact is not None)
         self.assertEqual(match.bounced, 0)
         self.assertFalse(match.window_open(match.contact[0]))
@@ -113,7 +169,7 @@ class MatchTests(unittest.TestCase):
 
     def test_pause_freezes_the_ball(self):
         match = Match(seed=2)
-        match.start(0.0)
+        match._new_point("ai",0.0)
         self.run_until(match, lambda: match.state == "rally")
         before = match.ball.pos
         match.update(5.0, 1 / 120, [], ready=False)

@@ -2,7 +2,7 @@
 
   mpremote cp firmware/main.py :main.py + cp firmware/swing.py :swing.py + reset
 
-Wiring: MPU-6050 SDA GP8, SCL GP9 (I2C0); button GP15 to GND (internal pull-up).
+Wiring: MPU-6050 SDA GP0, SCL GP1 (I2C0); button GP15 to GND (internal pull-up).
 Loop: wait for the MPU-6050 DATA_RDY flag (200 Hz), burst-read 14 bytes, run the
 swing detector, send `imu` lines at 100 Hz, `swing` lines at once, `stats` at 1 Hz.
 Protocol: docs/ref/protocol.md. Registers: MPU-6000/6050 Register Map rev 4.2
@@ -16,8 +16,8 @@ from time import sleep_ms, ticks_diff, ticks_ms, ticks_us
 from swing import SwingDetector
 
 # ---- configuration ----
-SDA_PIN = 8
-SCL_PIN = 9
+SDA_PIN = 0
+SCL_PIN = 1
 BUTTON_PIN = 15
 I2C_FREQS = (400_000, 100_000)   # try fast mode first, fall back to standard mode
 SAMPLE_HZ = 200                  # with DLPF on, rate = 1 kHz / (1 + SMPLRT_DIV)
@@ -52,7 +52,8 @@ class MPU6050:
             except OSError:
                 pass
         if self.address is None:
-            raise OSError("MPU-6050 not found at 0x68/0x69; check GP8/GP9 and power")
+            raise OSError("MPU-6050 not found at 0x68/0x69; check GP%d/GP%d and power"
+                          % (SDA_PIN, SCL_PIN))
         self.configure()
 
     def configure(self):

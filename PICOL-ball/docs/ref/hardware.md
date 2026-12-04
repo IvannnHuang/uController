@@ -1,7 +1,7 @@
 # Hardware reference
 
 > **Summary:** Pico 2 + MPU-6050 paddle: pins, sensor settings, mounting axes, axis check.
-> **Status:** wiring verified 2026-11-12 (M0); 200 Hz firmware not yet run on hardware (M1-P2).
+> **Status:** 200 Hz sampling verified on GP0/GP1 on 2026-12-03 (M1-P2). The Pico USB port was COM20.
 
 ## Parts
 | Part | Detail | Source |
@@ -11,12 +11,15 @@
 | Button | GP15 to GND through a series resistor (value unknown), internal pull-up, pressed = 0 | M0 log entry 01 |
 
 ## Wiring
+
+The debugger uses UART1. The diagram shows the original GP8/GP9 wiring from M0. The table lists the current connections.
+
 ![Pico 2 wiring](wiring.svg)
 
 | Signal | GPIO | Pin |
 |---|---|---|
-| SDA | GP8 (I2C0) | 11 |
-| SCL | GP9 (I2C0) | 12 |
+| SDA | GP0 (I2C0) | 1 |
+| SCL | GP1 (I2C0) | 2 |
 | Button | GP15 | 20 |
 | VIN | 3V3(OUT) | 36 |
 | GND | GND | 38 |
@@ -38,13 +41,21 @@ Register map: MPU-6000/6050 Register Map and Descriptions rev 4.2.
 I2C runs at 400 kHz and falls back to 100 kHz if the sensor does not answer. Known quirk: at rest the accelerometer reads 0.84-0.85 g. Fusion only uses its direction, so this does not matter for the game.
 
 ## Mounting axes (desktop/config.py)
-- `BODY_NORMAL = (0, 0, 1)`: sensor Z is the paddle face normal.
-- `BODY_HEAD = (0, 1, 0)`: sensor Y points from the handle to the head.
+- `BODY_NORMAL = (0, 0, -1)`: sensor -Z is the hitting-face normal toward the screen.
+- `BODY_HEAD = (-1, 0, 0)`: sensor -X points from the handle to the head.
 
-These match the M0 paddle viewer. Change them if the sensor sits differently in the handle.
+The owner clarified the full ready pose on 2026-12-03: head up, hitting face toward screen, sensor +X down, +Y right, +Z out of the screen. This corrects the earlier +Z hitting-face interpretation. To measure a new mounting, run `run_demo.bat --live --port COM20` and read the signed `accel g (XYZ)` values while holding each pose still:
+
+1. Hold the paddle flat with the face that points toward the screen at recenter facing the ceiling. The dominant signed accelerometer axis gives `BODY_NORMAL`.
+2. Hold the handle straight down with the head pointing at the ceiling. The dominant signed accelerometer axis gives `BODY_HEAD`.
+
+The two poses should give distinct axes for an axis-aligned mounting. If several components are substantial, keep all three readings to resolve the mounting angle. `C` calibrates the gyro bias while the paddle is still. Update the mounting vectors in `desktop/config.py` and restart before recentering.
+
+Recenter builds the full ready frame from -Z forward, -X up and +Y right. R zeros yaw, tilt and roll; subsequent orientation follows physical rotation directly, without a blanket inverse or automatic yaw pull toward neutral. The head must point upward to recenter. A 12 ms filter softens jitter; raw acceleration stays in sensor coordinates. Rotation pivots at the grip bottom. Recorded-motion recognition authorizes hits, while orientation supplies natural visual feedback.
 
 ## Axis check (do after every mounting change)
-1. Calibrate (lay still), hold the ready pose, press the button.
-2. Turn the face left: the far-court ring moves left (AIM goes negative).
-3. Tilt the face up: LOFT goes positive and the dotted arc rises.
-4. Swing forward: `F1` debug shows `swings` going up, not `rejected`. If forward swings are rejected, `BODY_HEAD` has the wrong sign.
+1. Calibrate while still. Hold head up, hitting face toward screen; press R.
+2. The preview should be upright and neutral, including roll.
+3. Lean the head left/right and tilt the hitting face up/down; the visible paddle must follow each direction.
+4. Hold a rotated pose; it should remain rotated instead of slowly returning to neutral.
+5. Record and validate labeled motions in Motion Lab before activating live hits. Old-map trials remain saved but are excluded from the corrected profile counts.

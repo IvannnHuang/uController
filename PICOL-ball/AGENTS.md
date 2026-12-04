@@ -38,7 +38,7 @@ Single source of rules for every agent (`CLAUDE.md` -> `@AGENTS.md`). Read `docs
 | Part | Detail | Notes |
 |---|---|---|
 | MCU | Raspberry Pi Pico 2 (RP2350), MicroPython v1.29.0 | `firmware/main.py` runs at boot |
-| IMU | MPU-6050 breakout at 0x68, I2C0 SDA GP8 / SCL GP9 | +/-16 g, +/-2000 dps, 200 Hz |
+| IMU | MPU-6050 breakout at 0x68, I2C0 SDA GP0 / SCL GP1 | +/-16 g, +/-2000 dps, 200 Hz |
 | Button | GP15 to GND via series resistor, internal pull-up | short press = recenter, long press = gyro calibration |
 | Link | USB CDC, one JSON object per line, protocol v2 | `docs/ref/protocol.md` |
 | PC | Windows, Python 3.13, pygame-ce, pyserial | `.venv` in the project folder |

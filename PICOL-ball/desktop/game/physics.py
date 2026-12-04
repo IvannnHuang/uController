@@ -19,14 +19,15 @@ def in_court(x, y):
 
 
 class Ball:
-    def __init__(self, pos, vel=(0.0, 0.0, 0.0)):
+    def __init__(self, pos, vel=(0.0, 0.0, 0.0), gravity=None):
+        self.gravity = C.G if gravity is None else gravity
         self.pos = tuple(pos)
         self.vel = tuple(vel)
         self.rolling = False
         self.trail = deque(maxlen=14)
 
     def copy(self):
-        ball = Ball(self.pos, self.vel)
+        ball = Ball(self.pos, self.vel, gravity=self.gravity)
         ball.rolling = self.rolling
         return ball
 
@@ -36,7 +37,7 @@ class Ball:
         x, y, z = self.pos
         vx, vy, vz = self.vel
         if not self.rolling:
-            vz -= C.G * dt
+            vz -= self.gravity * dt
         nx, ny, nz = x + vx * dt, y + vy * dt, z + vz * dt
         if (y < 0) != (ny < 0) and abs(x) < C.NET_POST_X:
             f = abs(y) / max(1e-9, abs(ny - y))
@@ -64,12 +65,13 @@ class Ball:
         return events
 
 
-def plan_contact(ball, side, drop_serve=False, horizon=4.0):
+def plan_contact(ball, side, drop_serve=False, horizon=None):
     """Predict when the receiver on `side` should hit: after the first bounce on that side,
     when the ball comes down through CONTACT_Z (or at a lower apex, or at the reach limit).
 
     Returns (seconds_from_now, (x, y, z), bounce_xy) or None if the ball never gets there
     in play (net, lands on the other side, or out of bounds)."""
+    horizon = C.CONTACT_PREDICTION_S if horizon is None else horizon
     sim = ball.copy()
     t = 0.0
     bounce = None

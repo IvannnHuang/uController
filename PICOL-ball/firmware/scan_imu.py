@@ -5,9 +5,9 @@ from time import sleep_ms
 
 
 def scan_imu():
-    """Discover devices on the bus shown in docs/ref/wiring.svg."""
-    i2c = I2C(0, sda=Pin(8), scl=Pin(9), freq=100_000)
-    print("I2C0: SDA=GP8 (pin 11), SCL=GP9 (pin 12)")
+    """Discover devices on the GP0/GP1 I2C0 bus used by the game firmware."""
+    i2c = I2C(0, sda=Pin(0), scl=Pin(1), freq=100_000)
+    print("I2C0: SDA=GP0 (pin 1), SCL=GP1 (pin 2)")
     sleep_ms(100)
     addresses = i2c.scan()
     print("I2C addresses:", [hex(address) for address in addresses])

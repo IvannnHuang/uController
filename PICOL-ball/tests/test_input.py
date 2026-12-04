@@ -9,11 +9,11 @@ import unittest
 from unittest.mock import patch
 
 from desktop import config
-from desktop.fusion import Fusion, gravity_in_body, norm, quaternion_multiply
+from desktop.fusion import Fusion, gravity_in_body, norm, quaternion_multiply, rotate_vector
 from desktop.paddle import PaddleModel
 from desktop.protocol import Message, Sample, SwingEvent, parse_line
-from desktop.sources import LivePaddle, SerialLink
-from swing import SwingDetector  # firmware/swing.py, put on sys.path by desktop.sources
+from desktop.sources import LivePaddle, SerialLink, find_pico_port
+from firmware.swing import SwingDetector
 
 
 def imu(**overrides):
@@ -104,9 +104,8 @@ class SwingDetectorTests(unittest.TestCase):
 
 
 class PaddleModelTests(unittest.TestCase):
-    # Ready pose: face normal (body Z) toward the screen (world +Y), head (body Y) up.
-    # Body X -> world -X, body Y (head) -> world +Z, body Z (normal) -> world +Y.
-    READY = (0.0, 0.0, math.sqrt(.5), math.sqrt(.5))
+    # +X down, +Y screen-right, +Z toward the viewer (court -Y).
+    READY = (0.5, 0.5, 0.5, -0.5)
 
     def centered(self):
         model = PaddleModel()
@@ -133,26 +132,57 @@ class PaddleModelTests(unittest.TestCase):
         flipped = quaternion_multiply(axis_angle((0, 0, 1), 180), self.READY)
         model.update(flipped, (0, 0, 0), 0.0)
         self.assertGreater(model.normal[1], 0.99)
+        self.assertLess(model.face_normal[1], -0.99)
 
-    def test_flat_paddle_cannot_recenter(self):
-        self.assertFalse(PaddleModel().recenter((1, 0, 0, 0)))
-
-    def test_backswing_rejected_forward_accepted(self):
+    def test_signed_display_tracks_each_physical_axis(self):
         model = self.centered()
-        # Head up; +body X = -world X, which tips the head toward the screen.
-        forward_gyro, back_gyro = (300, 0, 0), (-300, 0, 0)
-        self.assertTrue(model.is_forward(self.READY, forward_gyro))
-        self.assertFalse(model.is_forward(self.READY, back_gyro))
+        neutral = ((0,1,0),(0,0,1))
+        for axis in ((1,0,0),(0,1,0),(0,0,1)):
+            for degrees in (-30,30):
+                with self.subTest(axis=axis,degrees=degrees):
+                    rotation = axis_angle(axis,degrees)
+                    model.update(quaternion_multiply(rotation,self.READY),(0,0,0),0)
+                    for vector,drawn in zip(neutral,model.display_pose):
+                        for component,expected in zip(drawn,rotate_vector(rotation,vector)):
+                            self.assertAlmostEqual(component,expected)
 
-    def test_yaw_drift_recenters_slowly(self):
+    def test_ready_axes_match_owner_description(self):
         model = self.centered()
-        turned = quaternion_multiply(axis_angle((0, 0, 1), 10), self.READY)
-        for _ in range(int(config.YAW_RECENTER_TAU * 3 / 0.01)):
-            model.update(turned, (0, 0, 0), 0.01)
-        self.assertLess(abs(model.yaw), 1.0)
+        for body,expected in (((1,0,0),(0,0,-1)),((0,1,0),(1,0,0)),((0,0,1),(0,-1,0))):
+            for actual,want in zip(model.to_court(rotate_vector(self.READY,body)),expected):
+                self.assertAlmostEqual(actual,want)
+
+    def test_recenter_zeros_roll_tilt_and_yaw_without_slow_recentering(self):
+        model = self.centered()
+        tilted = quaternion_multiply(axis_angle((0,1,0),20),
+                   quaternion_multiply(axis_angle((1,0,0),15),self.READY))
+        self.assertTrue(model.recenter(tilted))
+        for vector,expected in zip(model.display_pose,((0,1,0),(0,0,1))):
+            for actual,want in zip(vector,expected):
+                self.assertAlmostEqual(actual,want)
+        moved = quaternion_multiply(axis_angle(model.up,20),tilted)
+        model.update(moved,(0,0,0),0)
+        original = model.display_pose
+        for _ in range(1000):
+            model.update(moved,(0,0,0),.1)
+        self.assertEqual(model.display_pose,original)
+
+    def test_flat_or_head_down_cannot_recenter(self):
+        self.assertFalse(PaddleModel().recenter((1,0,0,0)))
+        inverted=quaternion_multiply(axis_angle((0,1,0),180),self.READY)
+        self.assertFalse(PaddleModel().recenter(inverted))
 
 
 class SourceTests(unittest.TestCase):
+    def test_pico_port_prefers_micropython_and_skips_debug_probe(self):
+        probe = types.SimpleNamespace(vid=0x2E8A, pid=0x000C, device="COM19")
+        target = types.SimpleNamespace(vid=0x2E8A, pid=0x0005, device="COM20")
+        other = types.SimpleNamespace(vid=0x2E8A, pid=0x000A, device="COM21")
+        with patch("serial.tools.list_ports.comports", return_value=[probe, other, target]):
+            self.assertEqual(find_pico_port(), "COM20")
+        with patch("serial.tools.list_ports.comports", return_value=[probe]):
+            self.assertIsNone(find_pico_port())
+
     def test_link_parses_fragments_and_never_writes(self):
         link = SerialLink.__new__(SerialLink)
         link.events = queue.Queue()
@@ -190,22 +220,40 @@ class SourceTests(unittest.TestCase):
         paddle = self.make_live()
         self.feed(paddle, [("connected", "TEST")])
         paddle.fusion.calibrating = False
-        paddle.link.events.put(("packet", Sample(1000, (0, 1, 0), (0, 0, 0)), 0.95))
+        paddle.link.events.put(("packet", Sample(1000, (-1, 0, 0), (0, 0, 0)), 0.95))
         paddle.poll(1.0)
-        paddle._history.clear()
         paddle.fusion.q = PaddleModelTests.READY
         return paddle
 
-    def test_swings_ignored_until_recentered_then_accepted(self):
+    def test_pico_peak_never_hits_without_recorded_profile(self):
         paddle = self.live_ready()
-        swing = SwingEvent(990, 600, (600, 0, 0))
-        self.assertEqual(self.feed(paddle, [("packet", swing)]), [])
+        swing = SwingEvent(990,600,(0,-600,0))
+        self.assertEqual(self.feed(paddle,[('packet',swing)]),[])
         paddle.model.recenter(paddle.fusion.q)
-        result = self.feed(paddle, [("packet", swing)])
-        self.assertEqual(len(result), 1)
-        self.assertGreater(result[0].power, 0.4)
-        # Peak time comes from the device clock (offset 0.95 - 1.0 s), not the arrival time.
-        self.assertAlmostEqual(result[0].time, 0.94, places=6)
+        self.assertEqual(self.feed(paddle,[('packet',swing)]),[])
+        self.assertFalse(paddle.game_ready)
+
+    def test_stream_without_profile_never_hits_and_reconnect_resets(self):
+        paddle = self.live_ready()
+        paddle.model.recenter(paddle.fusion.q)
+        result = []
+        for i in range(50):
+            t = 1010+i*10
+            sample = Sample(t,(-1,0,0),(0,-180 if 20<i<30 else 0,0))
+            result += self.feed(paddle,[('packet',sample)],now=t/1000)
+        self.assertEqual(result,[])
+        self.feed(paddle,[('connected','TEST')],now=2)
+        self.assertIsNone(paddle.gestures.reference)
+        self.assertFalse(paddle.ready)
+
+    def test_calibration_completion_is_not_reported_as_data_gap(self):
+        paddle = self.make_live()
+        self.feed(paddle,[('connected','TEST')],now=0)
+        for t in range(0,2300,10):
+            self.feed(paddle,[('packet',Sample(t,(-1,0,0),(0,0,0)))],now=t/1000)
+        self.assertFalse(paddle.fusion.calibrating)
+        self.assertIn('Calibration complete',paddle.status_line)
+        self.assertNotIn('gap',paddle.status_line)
 
     def test_stale_link_is_not_ready(self):
         paddle = self.live_ready()

@@ -10,12 +10,13 @@ import pygame
 from . import config as C
 from .game.physics import net_height
 from .game.shots import preview
+from .paddle import paddle_face_center
 
-BG_TOP = (14, 17, 22)
-BG_BOTTOM = (24, 30, 38)
-SURROUND = (28, 52, 48)
-COURT = (38, 88, 132)
-KITCHEN = (46, 102, 150)
+BG_TOP = (12, 23, 39)
+BG_BOTTOM = (25, 46, 64)
+SURROUND = (31, 65, 69)
+COURT = (39, 104, 149)
+KITCHEN = (48, 124, 161)
 LINE = (232, 238, 244)
 NET = (20, 24, 30)
 TEXT = (226, 232, 240)
@@ -175,28 +176,46 @@ class Renderer:
                 pygame.draw.circle(self.screen, GREEN, p[:2], r + 7, 2)
             pygame.draw.circle(self.screen, BALL, p[:2], r)
 
-    def paddle(self, pos, normal, head, flash):
+    def _paddle_projection(self, pos, normal, head):
+        pos = paddle_face_center(pos, head)
         side = _cross(head, normal)
-        hw, length, handle = 0.15, 0.36, 0.18   # drawn ~1.5x real size for readability
-        c = (pos[0] - head[0] * 0.05, pos[1] - head[1] * 0.05, pos[2] - head[2] * 0.05)
+        hw, length = C.PADDLE_DRAW_HALF_WIDTH, C.PADDLE_DRAW_LENGTH
+        outline = ((-hw, 0), (hw, 0), (hw, length * 0.8), (hw * 0.7, length),
+                   (-hw * 0.7, length), (-hw, length * 0.8))
+        depth = C.PADDLE_DRAW_HALF_DEPTH
+        vertices = [(u, v, w) for w in (depth, -depth) for u, v in outline]
+        vertices.extend(((0, 0, 0), (0, -C.PADDLE_DRAW_HANDLE, 0), (0, length * 0.5, depth),
+                         (0, length * 0.5, C.PADDLE_DRAW_NORMAL_LENGTH)))
 
-        def at(u, v):
-            return tuple(c[i] + side[i] * u + head[i] * v for i in range(3))
-        face = [at(-hw, 0), at(hw, 0), at(hw, length * 0.8), at(hw * 0.7, length), at(-hw * 0.7, length), at(-hw, length * 0.8)]
-        facing = _dot(normal, _sub(self.cam.pos, pos)) > 0
-        color = (88, 196, 168) if facing else (60, 140, 160)
-        if flash > 0:
-            color = GREEN
-        self.poly(face, color)
-        pts = [self.cam.project(p) for p in face]
-        if all(pts):
-            pygame.draw.polygon(self.screen, (20, 40, 44), [(p[0], p[1]) for p in pts], 2)
-        self.line(at(0, 0), at(0, -handle), (120, 84, 60), 7)
-        tip = tuple(pos[i] + normal[i] * 0.35 for i in range(3))
-        self.line(pos, tip, ICE, 2)
+        def project_at(anchor):
+            return [self.cam.project(tuple(p + u * s + (v - C.PADDLE_DRAW_CONTACT_OFFSET) * h + w * n
+                                           for p, s, h, n in zip(anchor, side, head, normal)))
+                    for u, v, w in vertices]
 
-    def aim_preview(self, contact, yaw, loft, show_arc):
-        arc, target, lands_in, clears = preview(contact, yaw, loft)
+        points = project_at(pos)
+        if any(point is None for point in points):
+            points = project_at((0, C.PLAYER_Y, C.CONTACT_Z))
+        return points, [(p[0], p[1]) for p in points]
+
+    def paddle(self, pos, normal, head, flash):
+        projected, points = self._paddle_projection(pos, normal, head)
+        front = (0, 1, 2, 3, 4, 5)
+        back = (6, 7, 8, 9, 10, 11)
+        faces = [(front, GREEN if flash > 0 else (88, 196, 168)),
+                 (back, GREEN if flash > 0 else (85, 138, 197))]
+        for first, second in zip(front, front[1:] + front[:1]):
+            faces.append(((first, second, second + 6, first + 6), (46, 67, 84)))
+        faces.sort(key=lambda face: sum(projected[i][2] for i in face[0]) / len(face[0]), reverse=True)
+        pygame.draw.line(self.screen, (120, 84, 60), points[12], points[13], 7)
+        for indices, color in faces:
+            polygon = [points[i] for i in indices]
+            pygame.draw.polygon(self.screen, color, polygon)
+            pygame.draw.polygon(self.screen, (20, 40, 44), polygon, 1)
+        pygame.draw.line(self.screen, ICE, points[14], points[15], 2)
+        pygame.draw.circle(self.screen, ICE, points[15], 3)
+
+    def aim_preview(self, contact, yaw, loft, show_arc, stroke=None, serve=False, gravity=None):
+        arc, target, lands_in, clears = preview(contact, yaw, loft, stroke=stroke, serve=serve, gravity=gravity)
         color = GREEN if lands_in and clears else AMBER if lands_in else RED
         if show_arc:
             pts = [self.cam.project(p) for p in arc[::2]]
@@ -208,85 +227,98 @@ class Renderer:
         if all(ring):
             pygame.draw.lines(self.screen, color, True, [p[:2] for p in ring], 2)
 
-    # ---- HUD ----
-    def hud(self, match, paddle, now, debug):
-        # score
-        rect = pygame.Rect(self.w // 2 - 150, 12, 300, 62)
-        self.panel(rect)
-        self.text("YOU", (rect.x + 22, rect.y + 8), self.small, MUTED)
-        self.text("CPU", (rect.right - 22, rect.y + 8), self.small, MUTED, "topright")
-        self.text("{:>2}".format(match.score["player"]), (rect.x + 70, rect.centery), self.score_font, ICE, "midleft")
-        self.text("{:<2}".format(match.score["ai"]), (rect.right - 70, rect.centery), self.score_font, TEXT, "midright")
-        self.text(":", rect.center, self.score_font, MUTED, "center")
-        serve = "YOU SERVE" if match.server == "player" else "CPU SERVES"
-        self.text("{}  ·  rally {}  ·  best {}".format(serve, match.rally, match.best_rally),
-                  (self.w // 2, rect.bottom + 6), self.small, MUTED, "midtop")
-        # connection pill
-        if not paddle.connected:
-            dot, label = RED, "DISCONNECTED"
-        elif not paddle.ready:
-            dot, label = AMBER, paddle.label + " · NOT READY"
-        else:
-            dot, label = (GREEN if paddle.label == "PADDLE" else ICE), paddle.label + " · LIVE"
-        pill = pygame.Rect(14, 14, 420, 50)
-        self.panel(pill)
-        pygame.draw.circle(self.screen, dot, (pill.x + 18, pill.y + 17), 6)
-        self.text(label, (pill.x + 32, pill.y + 6), self.small, TEXT)
-        self.text(paddle.status_line[:52], (pill.x + 12, pill.y + 27), self.small, MUTED)
-        # Pico stats
-        stats = getattr(paddle, "stats", None)
-        if stats:
-            box = pygame.Rect(self.w - 250, 14, 236, 50)
-            self.panel(box)
-            self.text("PICO {} Hz  I2C {} kHz".format(stats.sample_hz, stats.i2c_khz), (box.x + 12, box.y + 5), self.mono, TEXT)
-            self.text("busy {:.2f} ms  missed {}".format(stats.busy_us_max / 1000, stats.missed),
-                      (box.x + 12, box.y + 26), self.mono, MUTED)
-        # aim + swing meter
-        meter = pygame.Rect(14, self.h - 74, 300, 60)
-        self.panel(meter)
-        self.text("AIM {:+5.1f}°  LOFT {:+5.1f}°".format(paddle.yaw, paddle.loft), (meter.x + 12, meter.y + 6), self.mono, TEXT)
-        bar = pygame.Rect(meter.x + 12, meter.y + 36, meter.w - 24, 10)
-        pygame.draw.rect(self.screen, BORDER, bar, 1)
-        frac = min(1.0, paddle.rate_dps / C.POWER_MAX_DPS)
-        fill = bar.copy()
-        fill.w = int(bar.w * frac)
-        pygame.draw.rect(self.screen, ICE if paddle.rate_dps < C.POWER_MIN_DPS else GREEN, fill)
-        mark = bar.x + int(bar.w * C.POWER_MIN_DPS / C.POWER_MAX_DPS)
-        pygame.draw.line(self.screen, AMBER, (mark, bar.y - 3), (mark, bar.bottom + 3), 2)
-        # feedback
+    def control_buttons(self, paddle, match):
+        labels = [("start", "Start  Enter"), ("pause", "Resume  P" if match.user_paused else "Pause  P"),
+                  ("recenter", "Neutral  R" if paddle.label == "DEMO" else "Recenter  R"),
+                  ("reset", "Reset  Backspace")]
+        if paddle.label != "DEMO":
+            labels.insert(2, ("calibrate", "Calibrate  C"))
+        width, gap = 144, 10
+        left = (self.w - len(labels) * (width + gap) + gap) // 2
+        return [(action, label, pygame.Rect(left + i * (width + gap), self.h - 63, width, 36))
+                for i, (action, label) in enumerate(labels)]
+
+    def action_at(self, pos, paddle, match):
+        return next((action for action, _, rect in self.control_buttons(paddle, match)
+                     if rect.collidepoint(pos)), None)
+
+    def hud(self, match, paddle, now, debug, display_pose):
+        self.text("PICOL / BALL", (26, 18), self.font, ICE)
+        status = "Keyboard practice" if paddle.label == "DEMO" else paddle.status_line
+        if getattr(getattr(paddle,"training",None),"database_mode",False) and paddle.ready:
+            trainer = paddle.training
+            status = "Database: {} actions / {} examples / {}".format(len(trainer.profile.limits),len(trainer.profile.templates),"active" if trainer.activated else "inactive")
+        color = GREEN if paddle.ready else AMBER
+        self.text(status[:65], (26, 47), self.small, color)
+        score = "{}   :   {}".format(match.score["player"], match.score["ai"])
+        self.text(score, (self.w // 2, 36), self.score_font, TEXT, "center")
+        self.text("YOU                       CPU", (self.w // 2, 72), self.small, MUTED, "center")
+        self.text("RALLY  {}     BEST  {}".format(match.rally, match.best_rally),
+                  (self.w - 26, 25), self.font, TEXT, "topright")
+        self.text("Your serve" if match.server == "player" else "CPU serves",
+                  (self.w - 26, 54), self.small, MUTED, "topright")
+        pygame.draw.line(self.screen, BORDER, (24, 92), (self.w - 24, 92))
+        self.text("{}  |  {} HANDED".format(paddle.stroke.upper(), "LEFT" if paddle.left_handed else "RIGHT"),
+                  (26, self.h - 108), self.mono, ICE)
+        if hasattr(paddle,"detection_status"):
+            self.text("Last motion: "+paddle.detection_status,(26,self.h-132),self.small,TEXT)
+        if match.last_shot:
+            self.text("Last hit  {:.0f}%   {:.0f} km/h".format(match.last_power * 100, match.last_shot[2] * 3.6),
+                      (self.w - 26, self.h - 108), self.small, TEXT, "topright")
         if match.feedback and now < match.feedback[2]:
-            text, kind, _ = match.feedback
-            self.text(text, (self.w // 2, 150), self.big, FEEDBACK[kind], "center")
-        # centre prompts
+            message, kind, _ = match.feedback
+            self.text(message, (self.w // 2, 125), self.font, FEEDBACK[kind], "center")
+        level = match.rally_intensity
+        self.text("RALLY HEAT  {:.0f}%  |  BALL {:.2f}x  |  CPU MISS {:.0f}%".format(
+            level*100, match.flight_speed_scale/C.BALL_SPEED_SCALE, match.cpu_miss_chance*100),
+            (self.w//2, 98), self.small, AMBER if level > 0.5 else MUTED, "midtop")
         prompt = None
-        if not paddle.connected:
-            prompt = "Plug in the paddle (USB). Reconnecting automatically..."
-        elif not paddle.ready:
+        if not paddle.ready:
             prompt = paddle.status_line
-        elif match.state == "ready":
-            prompt = "Swing or press Enter to start"
-        elif match.state == "over":
-            prompt = "Swing or press Enter for a new game"
+        elif hasattr(paddle, "game_ready") and not paddle.game_ready:
+            prompt = "Train and activate a motion profile / press T"
         elif match.paused:
-            prompt = "Paused"
+            prompt = "Paused  /  press P to resume"
+        elif match.state in ("ready", "over"):
+            prompt = "Ready when you are  /  press Enter"
+        elif match.waiting_serve:
+            prompt = "Forehand or backhand to serve / ball waits for you"
+        elif match.window_open(now):
+            prompt = "Swing now"
+        elif match.receiver == "player" and match.contact and 0 < match.contact[0]-now < C.HIT_EARLY + C.MOTION_WINDOW_MS/1000:
+            prompt = "Prepare your stroke"
+        elif match._pending_swing is not None:
+            prompt = "Swing received"
         if prompt:
-            box = self.text(prompt, (self.w // 2, int(self.h * 0.46)), self.font, TEXT, "center")
-            self.panel(box.inflate(32, 18), 170)
-            self.text(prompt, (self.w // 2, int(self.h * 0.46)), self.font, TEXT, "center")
-        self.text("Esc quit · F1 debug · F2 record · R recenter · C calibrate · F11 fullscreen",
-                  (self.w - 14, self.h - 10), self.small, MUTED, "bottomright")
+            self.text(prompt, (self.w // 2, 170), self.font, TEXT, "center")
+        mouse = pygame.mouse.get_pos()
+        for action, label, rect in self.control_buttons(paddle, match):
+            fill = (48, 88, 108) if rect.collidepoint(mouse) else PANEL
+            if action == "start":
+                fill = (32, 100, 115)
+            pygame.draw.rect(self.screen, fill, rect, border_radius=8)
+            pygame.draw.rect(self.screen, BORDER, rect, 1, border_radius=8)
+            self.text(label, rect.center, self.small, TEXT, "center")
+        hint = "1 Forehand  2 Backhand  3 Smash  4 Dink  5 Slice | Space swing" if paddle.label == "DEMO" else "T motion training | R ready pose | C calibrate | H handedness | F2 record"
+        self.text(hint + "    F1 diagnostics    Esc exit", (self.w // 2, self.h - 12),
+                  self.small, MUTED, "center")
         if debug:
-            lines = ["state {}  receiver {}  bounced {}".format(match.state, match.receiver, match.bounced),
-                     "rate {:6.0f} dps".format(paddle.rate_dps),
-                     "normal {:+.2f} {:+.2f} {:+.2f}".format(*paddle.normal),
-                     "head   {:+.2f} {:+.2f} {:+.2f}".format(*paddle.head)]
+            face, head = paddle.display_pose
+            lines = ["{}  /  {}  /  bounce {}".format(match.state, match.receiver, match.bounced),
+                     "rate {:.0f} dps".format(paddle.rate_dps),
+                     "IMU face {:+.2f} {:+.2f} {:+.2f}".format(*face),
+                     "head {:+.2f} {:+.2f} {:+.2f}".format(*head)]
             if hasattr(paddle, "fusion"):
-                lines.append("bias {:+.2f} {:+.2f} {:+.2f}".format(*paddle.fusion.bias))
-                lines.append("swings {}  rejected {}".format(paddle.swing_count, paddle.rejected))
-            box = pygame.Rect(self.w - 330, 74, 316, 22 * len(lines) + 12)
-            self.panel(box)
+                accel = paddle.accel_g
+                lines.append("accel {:+.2f} {:+.2f} {:+.2f}".format(*accel) if accel else "Waiting for IMU")
+                lines.append("swings {} / rejected {}".format(paddle.swing_count, paddle.rejected))
+            if paddle.stats:
+                lines.append("Pico {} Hz / missed {}".format(paddle.stats.sample_hz, paddle.stats.missed))
+            width = max(self.mono.size(line)[0] for line in lines) + 24
+            rect = pygame.Rect(self.w - width - 24, 205, width, 24 * len(lines) + 16)
+            self.panel(rect)
             for i, line in enumerate(lines):
-                self.text(line, (box.x + 10, box.y + 6 + 22 * i), self.mono, MUTED)
+                self.text(line, (rect.x + 12, rect.y + 8 + i * 24), self.mono, MUTED)
 
     def draw(self, match, paddle, now, debug=False):
         self.screen.blit(self.background, (0, 0))
@@ -297,9 +329,93 @@ class Renderer:
             self.ball(ball, False)
         self.screen.blit(self.net_layer, (0, 0))
         contact = match.contact[1] if (match.receiver == "player" and match.contact) else tuple(match.paddle_pos)
-        if paddle.ready and match.state in ("serve", "rally"):
-            self.aim_preview(contact, paddle.yaw, paddle.loft, match.receiver == "player")
-        self.paddle(tuple(match.paddle_pos), paddle.normal, paddle.head, match.contact_flash)
+        if paddle.ready and match.receiver == "player" and match.contact:
+            self.aim_preview(contact, 0, 0, match.receiver == "player", paddle.stroke, match.waiting_serve, match.shot_gravity)
+        display_pose = match.display_pose
+        self.paddle(tuple(match.paddle_pos), *display_pose, match.contact_flash)
+        if match.contact_flash > C.CONTACT_RECOVERY_S and match.impact_position:
+            hit = self.cam.project(match.impact_position)
+            if hit:
+                pygame.draw.circle(self.screen, ICE, hit[:2], 9, 2)
         if not far:
             self.ball(ball, match.window_open(now))
-        self.hud(match, paddle, now, debug)
+        self.hud(match, paddle, now, debug, display_pose)
+
+    def training_screen(self, trainer, paddle, now):
+        """Guided collection with visible live orientation and explicit human labels."""
+        from .motion import LABELS, STROKES
+        self.screen.blit(self.background,(0,0))
+        self.panel(pygame.Rect(20,18,820,self.h-36))
+        self.text('MOTION LAB', (42,34), self.font, ICE)
+        self.text(paddle.status_line[:88], (42,68), self.small, GREEN if paddle.ready else AMBER)
+        title = '{}  /  {}  /  {}'.format(trainer.label.upper(),trainer.split.upper(),trainer.state.upper())
+        self.text(title, (42,102), self.font, TEXT)
+        self.text('Key   Motion                      Train     Validation', (42,142),self.mono,MUTED)
+        for i,label in enumerate(LABELS):
+            color = ICE if label==trainer.label else TEXT
+            counts = [trainer.counts(label,split) for split in ('train','validation')]
+            targets = [trainer.target(label,split) for split in ('train','validation')]
+            self.text('{}     {:12s}              {:2d}/{:<2d}      {:2d}/{:<2d}'.format(i+1,label,counts[0],targets[0],counts[1],targets[1]),
+                      (42,172+25*i),self.mono,color)
+        if trainer.state in ('countdown','recording'):
+            if trainer.state=='countdown':
+                cue = 'READY IN {:.1f}'.format(trainer.progress)
+            elif trainer.progress > C.MOTION_CAPTURE_S-C.MOTION_QUIET_LEAD_S:
+                cue = 'HOLD STILL'
+            else:
+                cue = 'GO  /  {:.1f}s'.format(trainer.progress)
+            self.text(cue,(1040,180),self.font,GREEN,'center')
+        self.text('LIVE PADDLE',(1040,120),self.font,ICE,'center')
+        self.text('Rotate your wrist naturally',(1040,152),self.small,MUTED,'center')
+        game_camera = self.cam
+        self.cam = Camera(self.w,self.h)
+        self.cam.pos = (3.8,-7.8,1.7)
+        self.cam.forward = _unit(_sub((3.8,-5.5,1.1),self.cam.pos))
+        self.cam.right = _unit(_cross(self.cam.forward,(0,0,1)))
+        self.cam.up = _cross(self.cam.right,self.cam.forward)
+        self.cam.cx,self.cam.cy,self.cam.f = 1040,350,650
+        try:
+            self.paddle((3.8,-5.5,1.2),*paddle.display_pose,0)
+        finally:
+            self.cam = game_camera
+        trial = trainer.current or trainer.review
+        if trial and len(trial['rows'])>1:
+            from .fusion import norm
+            rows = trial['rows']
+            rates = [norm(row[1:4]) for row in rows]
+            peak = max(1,max(rates))
+            duration = max(1,rows[-1][0]-rows[0][0])
+            points = [(880+320*(row[0]-rows[0][0])/duration,590-80*rate/peak) for row,rate in zip(rows,rates)]
+            pygame.draw.lines(self.screen,ICE,False,points,2)
+            self.text('Motion trace / peak {:.0f} dps'.format(peak),(1040,614),self.small,MUTED,'center')
+        words = trainer.message.split()
+        lines, line = [], ''
+        for word in words:
+            trial = (line+' '+word).strip()
+            if self.small.size(trial)[0] > 770:
+                lines.append(line)
+                line = word
+            else:
+                line = trial
+        lines.append(line)
+        for i,line in enumerate(lines[:3]):
+            self.text(line,(42,411+i*21),self.small,AMBER)
+        if trainer.report:
+            r = trainer.report
+            delays = r['delays_ms']
+            summary = 'Validation {}/{} correct | false triggers {} | max delay {:.0f} ms'.format(r['correct'],r['total'],r['false_triggers'],max(delays,default=0))
+            self.text(summary,(42,480),self.small,GREEN if trainer.activated else TEXT)
+            for i,(label,count) in enumerate(sorted(r['confusion'].items())):
+                if i>=10:
+                    break
+                self.text('{}: {}'.format(label,count),(42+(i//5)*385,508+(i%5)*20),self.small,MUTED)
+        elif trainer.last_result:
+            r = trainer.last_result
+            self.text('Intended {} / predicted {}'.format(trainer.label,r.label),(42,482),self.font,TEXT)
+            self.text('Distance {:.3f}  margin {:.3f}  decision delay {:.0f} ms'.format(r.distance,r.margin,r.decision_ms-r.peak_ms),(42,515),self.small,MUTED)
+        self.text('1-9 label | Tab train / validation | Space record / retry | Enter accept | X exclude',
+                  (42,self.h-88),self.small,TEXT)
+        self.text('B build | V validate | A activate | T court | C calibrate | R ready | H handedness',
+                  (42,self.h-62),self.small,TEXT)
+        self.text('Record one motion per attempt. Include preparation and recovery. Esc exits.',
+                  (42,self.h-36),self.small,MUTED)

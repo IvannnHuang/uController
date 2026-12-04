@@ -1,6 +1,6 @@
 # PICOL-ball
 
-A pickleball game played with a real paddle. The paddle holds a Raspberry Pi Pico 2 and an MPU-6050 IMU. Turn the paddle face to aim, tilt it up for a lob, and swing to hit. Swing timing and speed decide how good and how fast the shot is. ECE5730 final project.
+A pickleball game played with a real paddle. The paddle holds a Raspberry Pi Pico 2 and an MPU-6050 IMU. Swing to select forehand, backhand, smash or dink; the game positions and animates the paddle. Swing timing and speed decide how good and how fast the shot is. ECE5730 final project.
 
 ![Game screen](docs/ref/game-screen.png)
 
@@ -9,13 +9,13 @@ A pickleball game played with a real paddle. The paddle holds a Raspberry Pi Pic
 ```
 MPU-6050 --I2C 400 kHz--> Pico 2 (MicroPython)            PC (Python, pygame)
   200 Hz accel + gyro        - DATA_RDY-paced sampling      - orientation fusion (gyro + gravity)
-                             - on-board swing detector  ->  - paddle aim (yaw / loft of the face)
+                             - on-board swing detector  ->  - gesture classification and assisted strokes
                              - JSON lines over USB          - shot solver, ball physics, rules, CPU
 ```
 
 - **No position tracking.** An IMU cannot measure position reliably: the M0 experiment drifted by metres within seconds. The game moves the paddle to the ball for you.
-- **You control** the face direction (left/right), face tilt (arc height), swing timing (PERFECT / GOOD / EARLY / LATE), and swing speed (ball speed and depth).
-- The **ring on the far court** shows where the current paddle angle would land a medium swing: green = in, amber = net risk, red = out.
+- **You control** the stroke type, swing timing (PERFECT / GOOD / EARLY / LATE), and swing speed (ball speed and depth).
+- The **ring on the far court** shows where the selected stroke would land at medium strength: green = in, amber = net risk, red = out.
 
 ## Start
 
@@ -29,14 +29,19 @@ python -m venv .venv
 | Launcher | What |
 |---|---|
 | `run_game.bat` | Real paddle; the Pico is found by its USB id. Add `--port COM4` to force a port. |
-| `run_demo.bat` | Mouse aims, click / Space swings (Shift = hard, right click = soft). No hardware. |
+| `run_demo.bat` | Keyboard and mouse practice with clickable controls. F1 opens diagnostics. Add `--live --port COM20` for the same view with the real paddle. |
 
-Playing with the paddle:
+The saved four-action database is ready for practice: `run_game.bat` builds from 33 accepted recordings versioned in `data/motion-training`. Local `logs/motion-training` trials override matching IDs, so exclusions survive restart. Slice remains available in keyboard practice. Hold still for calibration, press R in the ready pose, then Enter. T opens Motion Lab. Independent validation is still pending.
+
+Collecting or validating additional motions in [Motion Lab](docs/ref/motion-training.md):
 1. Lay the paddle still for 2 s after it connects (automatic gyro calibration).
 2. Hold it in the ready pose, face toward the screen, and **short-press the button** (recenter).
-3. Swing, or press Enter, to start. Recenter any time aim feels off.
+3. Motion Lab: 1-9 selects a label, Space records, Enter accepts. Collect training and separate validation trials, then B builds, V validates and A activates. T opens the court; Enter starts play. Unknown motions do not hit. H switches handedness and requests recentering.
 
-Keys: `Esc` quit · `F1` debug panel · `F2` record a CSV to `logs/` · `R` recenter · `C` calibrate · `F11` fullscreen.
+Both modes: `Enter` starts play, `P` pauses or resumes, `Backspace` resets the match, `F1` toggles orientation diagnostics, `F11` toggles fullscreen, and `Esc` quits.
+
+- Keyboard demo: `1` forehand, `2` backhand, `3` smash, `4` dink, `5` slice; `Space` or left click swings. Hold `Shift` with `Space` for a hard swing, or right-click for a soft swing. `R` resets the paddle to neutral.
+- Real paddle: `C` calibrates the gyro while still, `R` recenters, and `F2` records a CSV to `logs/`.
 
 ## Firmware
 
@@ -53,8 +58,8 @@ The onboard LED blinks every second while streaming. Bring-up helpers: `firmware
 
 | Signal | Pico GPIO | Physical pin |
 |---|---|---|
-| IMU SDA | GP8 | 11 |
-| IMU SCL | GP9 | 12 |
+| IMU SDA | GP0 | 1 |
+| IMU SCL | GP1 | 2 |
 | Button | GP15 (to GND via series resistor) | 20 |
 | IMU VIN | 3V3(OUT) | 36 |
 | IMU GND | GND | 38 |
@@ -72,4 +77,10 @@ The smoke run plays 30 s headless with an auto-player and saves `logs/smoke.png`
 
 ## Project docs
 
-Start at [docs/STATUS.md](docs/STATUS.md). Plan: [docs/PLAN.md](docs/PLAN.md). History of the IMU prototype and the drift experiment: [docs/archive/](docs/archive/2026-11-imu-prototype/project_log.md). Handle CAD: [cad/README.md](cad/README.md).
+Start at [docs/STATUS.md](docs/STATUS.md). Checkpoint details: [2026-12-03](docs/checkpoints/2026-12-03-M1-P2.md). Copy [NEXT_CHAT.md](docs/NEXT_CHAT.md) to resume in a new chat. Plan: [docs/PLAN.md](docs/PLAN.md). History of the IMU prototype and the drift experiment: [docs/archive/](docs/archive/2026-11-imu-prototype/project_log.md). Handle CAD: [cad/README.md](cad/README.md).
+
+The paddle approaches the incoming ball automatically. Swing after the bounce when the contact cue appears. Soft swings produce shorter, slower returns. Live wrist rotation remains visible; recognized recorded motions drive assisted contact and shot profiles. T opens Motion Lab. Recognition accuracy needs physical validation; slice changes trajectory without spin physics. Click the bottom controls to start, pause, calibrate, recenter, or reset.
+
+Player serve: the ball waits stationary at paddle height. A recognized forehand or backhand launches it without timing the bounce. The HUD shows the active four-action database and latest motion result.
+
+Long rallies get harder: the first 5 seconds stay at the comfortable starting pace, then new shots gradually speed up to 1.57x that pace at 45 seconds. The CPU planned return-miss chance rises from 5% to 45%, giving sustained play a better chance to win the point. The HUD shows rally heat and current ball speed. Pauses and stationary serve waiting do not count; each new point starts gently again.

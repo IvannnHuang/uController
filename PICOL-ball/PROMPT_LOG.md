@@ -1,4 +1,176 @@
-# Prompt Log — PICOL-ball (ECE5730 final project)
+# Prompt Log â€” PICOL-ball (ECE5730 final project)
+
+## Rally difficulty implementation, 2026-12-03
+
+**Prompt:** Owner approved the active-rally speed increase and rising CPU miss probability plan.
+
+**Summary:** Added a five-second warmup and a 45-second capped ramp from 0.70 to 1.10 speed and 5% to 45% planned CPU misses. Active flight time only; resets each point. Each ball keeps launch gravity, and solvers/previews/prediction share it. CPU miss draw occurs once per player return, using existing missed-reach animation and normal scoring. Removed the superseded speed-based miss term and added rally heat/speed/CPU chance HUD.
+
+**Files:** desktop/config.py, game/physics.py, game/shots.py, game/match.py, render.py, tests/test_difficulty.py, README, status/phase/plan/reference/session docs.
+
+**Tests:** 78 unit tests and 600-frame smoke passed, including existing 120-second autoplay and new ramp, pause/reset, per-flight immutability, all four stroke arcs/landings, prediction, seeded CPU chance and missed-return scoring checks. Starting and maximum HUD screenshots inspected. No physical rally test claimed; no firmware, dependencies or recorded captures changed.
+
+
+## Rally difficulty proposal, 2026-12-03
+
+**Prompt:** Increase ball speed over time and make the CPU more likely to miss later so surviving rallies can win.
+
+**Summary:** Reviewed the current fixed shared gravity and speed-based CPU miss term. Proposed a per-rally active-time ramp from 0.70 to 1.10 speed and 5% to 45% planned CPU miss probability, with a five-second warmup and 45-second cap. New flight speeds need per-ball gravity to keep solver, preview and prediction consistent. Waiting/paused time is excluded; each point resets the ramp.
+
+**Files:** docs/plans/M1-P2-rally-difficulty.md, PROMPT_LOG.md.
+
+**Tests:** Proposal only; all 71 existing tests passed and docs_check reported zero problems. Implementation awaits owner approval under AGENTS.md.
+
+
+## Backhand serve and detection retries, 2026-12-03
+
+**Prompt:** Swing detection remains difficult; add backhand as a serving option.
+
+**Summary:** Enabled both recognized forehand and backhand serves with their own stroke profiles. Recording analysis found two dinks rejected by narrow class margins and a smash with no usable window. Short rejected candidates now release the detector for the next motion instead of consuming its recovery period. Reduced close-match/strength penalties and increased minimum shape tolerance. Unknown HUD includes rejection reason and nearest label; database rebuilt from unchanged accepted recordings.
+
+**Files:** desktop/config.py, motion.py, sources.py, game/match.py, render.py; contact/motion tests; README and active docs. Generated backhand-serve-check.json.
+
+**Tests:** 71 synthetic tests and 600-frame smoke pass. Regression checks cover failed-spike retry, single backhand serve, preserved negative/identical-tie rejection. Recorded-data analysis initially hit an empty segment list, revealing the missed smash window; analysis then handled absent windows explicitly. Updated leave-one-recording-out result: 33/33 primary actions recognized, three additional recovery-window hits. Not independent validation.
+
+
+## Slower ball and wider hit timing, 2026-12-03
+
+**Prompt:** Make hit timing even more forgiving and reduce ball travel speed for more reaction time.
+
+**Summary:** Added a 0.70 ball-speed scale via shared arcade gravity, preserving solved arcs and targets with approximately 43% longer flight time. Physics, previews and intercept prediction stay consistent; extended prediction horizon. Expanded timing to 650 ms early / 500 ms late, 250 ms bounded completion grace and 650 ms event age; slightly increased contact assistance. Stationary forehand serve and no revival of expired rallies remain.
+
+**Files:** desktop/config.py, desktop/game/physics.py, tests/test_contact.py, active status/plan/reference/session docs.
+
+**Tests:** 69 tests pass, including wider-window contact and comparing slower launch velocities/arcs, reaction time and simulated contact against prediction. 600-frame smoke and docs validation also passed. No recorded IMU data changed.
+
+
+## Forgiving motion and hit timing, 2026-12-03
+
+**Prompt:** Detect swings with more variation from recordings and make hit timing more forgiving of delays.
+
+**Summary:** Relaxed motion onset, template time alignment/distance and amplitude/duration penalties, retained unknown rejection and lengthened recovery cooldown. Expanded peak-time window to -400/+320 ms, allowed 180 ms bounded completion grace and 450 ms event age. Early gestures queue until the bounce; actual contacts remain after one bounce and before the point expires. Added a small assisted contact margin and rebuilt the four-action database without changing raw recordings.
+
+**Files:** desktop/config.py, desktop/game/match.py, tests/test_contact.py, tests/test_motion.py, status/reference/plan/session docs; generated database and forgiving-database-check.json.
+
+**Tests:** 67 synthetic tests and 600-frame smoke pass, including slower/rotated/55%-strength patterns, unknown rejection, early queueing, delayed late completion, expiry and single-hit behavior. Training-set leave-one-recording-out results: 30/33 correct versus 28 previously; 3 unknown, no cross-action mistakes, 2 recovery-window hits versus 1 previously. This is not independent accuracy or false-trigger validation.
+
+
+## Stationary forehand serve and database visibility, 2026-12-03
+
+**Prompt:** Make serving a guaranteed hit from a stationary ball after a forehand detection; check whether the four-action database actually drives play.
+
+**Summary:** Player now serves first from a stationary ball at paddle height. Fresh recognized forehands queue a short contact blend and guaranteed launch, without bounce/timing/reach failure; wrong or stale strokes leave the ball waiting. Removed the obsolete player drop/re-drop flow. Live launches now load the available four-action database consistently, including launches outside run_game.bat. Added template/action counts, activation status and last detection feedback.
+
+**Files:** desktop/game/match.py, app.py, sources.py, render.py; tests/test_contact.py and test_game.py; README and active status/plan/reference/log.
+
+**Tests:** 64 synthetic tests and 600-frame smoke pass. Explicitly requested database-path check: saved profile has 33 templates for four actions; replay of all 9 saved forehands matched and served 9/9. This is training replay, not independent recognition accuracy. Physical serve check remains pending.
+
+
+## Four-action database, 2026-12-03
+
+**Prompt:** Use recordings of the first four actions as the action detection database.
+
+**Summary:** Built from 33 accepted current-axis trials: 9 forehands and 8 each backhand/smash/dink. Configurable subset profiles and owner-requested practice activation no longer require slice or negative recordings. run_game.bat builds the database and enables it after calibration/recenter. Unknown rejection remains; independent validation is marked pending. Original captures were read with explicit owner authorization and were not modified.
+
+**Files:** desktop motion/training/config/app/render, run_game.bat, tests/test_motion.py, README and active docs; generated action-database.json and database-check.json under logs/motion-training.
+
+**Tests:** 62 synthetic tests and 600-frame smoke pass. Leave-one-recording-out analysis matched 28/33, rejected 5, confused zero action pairs, and produced one recovery-window trigger. This is training cross-validation, not independent validation.
+
+
+## Ready-pose axis correction, 2026-12-03
+
+**Prompt:** Head up and hitting face toward screen: sensor X down, Y right, Z out of screen; fix recenter accordingly.
+
+**Summary:** Corrected the hitting normal to -Z and retained -X head. Recenter now establishes a full orthonormal ready frame with +Y sensor pointing screen-right, zeroing tilt and roll as well as yaw. Removed the obsolete global inverse display, unused forward-swing filter and automatic yaw pull. Invalid recenter disarms input. Old-map trial files remain unchanged and excluded from corrected-map training counts.
+
+**Files:** desktop/config.py, paddle.py, sources.py, training.py, tests/test_input.py, tests/test_contact.py, hardware reference, status/phase/session log.
+
+**Tests:** 61 unit tests and 600-frame demo smoke pass. An editing script initially stopped before updating obsolete inverse/forward-filter tests; corrected the test edit, added signed-axis/full-pose regressions, and reran successfully. Physical wrist direction check remains for the owner. No firmware, pins or ranges changed.
+
+
+## Recorded motion implementation, 2026-12-03
+
+**Prompt:** Approved labeled IMU collection, example-based recognition and retained live orientation for natural paddle motion.
+
+**Summary:** Implemented guided recordings and quality checks; accepted/excluded trials persist uniquely with raw samples and metadata. Added training-only template fitting, held-out evaluation, explicit profile activation and unknown-motion rejection. Live wrist pose blends into shared face contact and back. Removed live threshold labels and Pico-event hit bypass. Corrected calibration completion being mislabeled as a USB data gap.
+
+**Files:** `desktop/motion.py`, `desktop/training.py`, `desktop/gestures.py`, sources/app/render/paddle/config/match, tests/test_motion.py and updated input/gesture tests, run_demo.bat, README, active docs and Motion Lab reference.
+
+**Tests:** 62 synthetic unit tests pass. The initial storage tests exposed that finish() needed to explicitly clear acceptance on pending trials; fixed and verified. 600-frame headless demo passed. Training UI visually inspected; COM20 delivered fresh data with live hits disabled before profile activation. No firmware/dependency changes. Two physical forehand attempts subsequently appeared: one rejected for moving during the quiet lead-in; one quality-valid with 249 samples and two motion windows, pending explicit acceptance. No trained recognition accuracy is claimed. The updated calibration-completion message takes effect on the next launch; the current review screen was left open to preserve the recording workflow.
+
+
+## Orientation retained in recorded-motion plan, 2026-12-03
+
+**Prompt:** Keep paddle orientation tracking to make the user's motion look natural.
+
+**Summary:** Extended the pending recorded-motion plan with live fused orientation, grip-bottom rotation, short contact assistance and smooth return to the latest live pose. Recorded-motion recognition still authorizes hits; orientation alone cannot trigger a shot. Added transition, collision and stale-input checks to the plan.
+
+**Files:** `docs/plans/M1-P2-recorded-motion-recognition.md`, `PROMPT_LOG.md`.
+
+**Tests:** Documentation-only revision; no application code changed. All 52 unit tests passed; docs_check reported 0 problems.
+
+
+## Recorded motion recognition proposal, 2026-12-03
+
+**Prompt:** Collect a set of real IMU motions first, then recognize those motions to control the simulation.
+
+**Summary:** Inspected the existing threshold classifier and unlabeled CSV recorder. Prepared a guided labeled recording, template recognition, held-out validation and confidence-gated gameplay plan. Unknown motions will not hit the ball. Physical collection requires owner-performed motions after the recording interface is implemented.
+
+**Files:** `docs/plans/M1-P2-recorded-motion-recognition.md`, `PROMPT_LOG.md`.
+
+**Tests:** Documentation-only proposal: all 52 unit tests passed; docs_check reported 0 problems. Code implementation awaits approval under AGENTS.md.
+
+
+## Gesture controls implementation, 2026-12-03
+
+**Prompt:** Owner approved replacing absolute paddle motion with Wii Sports-style forehand/backhand/smash/dink/slice gestures.
+
+**Summary:** Implemented bounded calibrated-frame motion classification, gentle candidates, deduplication and recovery gates. Gameplay uses assisted strokes with shared contact/trajectory solving; keyboard 1-5 selects strokes and H switches handedness. Physical classification accuracy remains unmeasured; richer sequence features await labeled data.
+
+**Files:** desktop gestures, sources, paddle, config, app, render and game modules; run_demo.bat; tests/test_gestures.py and test_input.py; README, active plan/status/phase/milestone and session log.
+
+**Tests:** 52 unit tests and 600-frame headless smoke passed. Initial runs exposed an old peak-only test requiring motion history and a test import relying on a removed source side effect; both updated. Screenshot inspected. No firmware copied and no dependencies installed.
+
+
+## Gesture controls proposal, 2026-12-03
+
+**Prompt:** Replace continuous paddle pose control with recognition of forehand, backhand, smash, dink, and slice gestures.
+
+**Summary:** Reviewed the on-board peak detector and live sample path. Proposed relative-motion classification, an additional gentle-stroke candidate detector for dinks, event deduplication, stroke profiles, assisted animations, and labeled physical tuning. The existing 250 dps trigger could omit gentle dinks.
+
+**Files:** `docs/plans/M1-P2-gesture-controls.md`, `PROMPT_LOG.md`.
+
+**Tests:** Existing 46 tests and documentation validation passed. Gesture recognition is awaiting plan approval and implementation.
+
+## Grip pivot and input response, 2026-12-03
+
+**Prompt:** Rotate from the bottom of the grip, increase the useful hit arc, and fix the apparent one-third-second IMU animation delay.
+
+**Summary:** Added a shared grip-pivot transform for face rendering and contact placement. Hit reach now uses the face dimensions in its local plane. Removed the 350 ms frozen post-hit display pose and reduced orientation filtering from 45 ms to 12 ms. Adjusted camera framing for the larger arc.
+
+**Files:** `desktop/config.py`, `desktop/paddle.py`, `desktop/render.py`, `desktop/game/match.py`, `tests/test_contact.py`, hardware reference, playability plan, status, and this log.
+
+**Tests:** 46 unit tests passed. The first geometry run found low-pose clipping with the larger arc, corrected by reframing the camera. COM20 delivered 396 observed samples in four seconds with 10 ms median and 16 ms maximum arrival spacing, and zero missed Pico samples. Physical motion-to-screen latency remains unmeasured.
+
+## Playability redesign proposal, 2026-12-03
+
+**Prompt:** Move the court upward to leave bottom space, soften IMU-driven hits, and redesign graphics and interaction. Resume the interrupted task.
+
+**Summary:** Recorded measured camera clipping and minimum-power flight behavior in a concrete redesign plan. Proposed camera framing, gentler shot power, aim smoothing, a clearer HUD, and clickable controls for owner approval under AGENTS.md.
+
+**Files:** `docs/plans/M1-P2-playability-redesign.md`, `PROMPT_LOG.md`.
+
+**Test status:** All 39 unit tests and the docs check passed. Implementation awaits plan approval.
+
+## Reconstruct contact and hitting animation, 2026-12-03
+
+**Prompt:** The ball path and hitting animation do not match the paddle location. Reconstruct the simulation for more natural motion.
+
+**Summary:** Confirmed independent paddle projection fitting, immediate hit-position snapping, and a display/shot orientation mismatch. Expanded the pending redesign plan with shared world-space contact, synchronized approach and recovery, consistent orientation, and contact-frame checks.
+
+**Files:** `docs/plans/M1-P2-playability-redesign.md`, `PROMPT_LOG.md`.
+
+**Test status:** All 39 unit tests and the docs check passed. Reconstruction awaits approval of the expanded plan.
 
 Each entry records the date, the prompt, a summary of the answer, files changed and test status.
 AI assistants: Claude Code (Claude Opus 5.5) as main assistant; OpenAI GPT via Codex CLI for read-only design consult and code review.
@@ -25,3 +197,157 @@ Earlier AI-assisted work (2026-11-12 to 2026-12-02, M0 prototype and handle CAD)
 **Review:** GPT read-only code review found 8 issues; 7 fixed, 1 deferred to hardware tuning (see docs/phases/M1-P1-game-rewrite.md).
 
 **Test status:** 34 unit tests pass; headless 30 s autoplay smoke test passes. Not yet run on the real paddle (next phase M1-P2).
+
+## 2. Resume hardware bring-up on COM19
+
+**Date:** 2026-12-03
+
+**Prompt (summary):** Read project status and continue the build with the Pico connected on COM19.
+
+**Result:** Windows enumerated COM19. The port opened at 115200 baud, but a seven-second passive read yielded no protocol packets. Requested owner approval to copy the two firmware files and reset the Pico.
+
+**Files:** This log only.
+
+**Test status:** 34 unit tests passed using system Python. The project virtual environment was unavailable and system Python lacks pygame. Real-paddle sampling rate, swing detection, and gameplay remain unverified.
+
+## 3. Try the live game after the UART swap
+
+**Date:** 2026-12-03
+
+**Prompt (summary):** Resume from project status and run with the RP2350 on COM19. Hardware now uses UART0 for the IMU and UART1 for the debugger.
+
+**Result:** The desktop launch stopped at `import pygame`. Windows enumerated the RP2350 on COM19, but an eight-second passive read and a separate newline probe each returned only a NUL byte. The checked-in firmware reads the MPU-6050 over I2C0 on GP8/GP9 and does not configure either UART. No firmware or pin settings were changed.
+
+**Files:** This log only.
+
+**Test status:** System Python passed all 34 unit tests and the docs check. Live play and hardware timing remain unverified.
+
+## 4. Prepare firmware for the swapped headers
+
+**Date:** 2026-12-03
+
+**Prompt (summary):** Switch the IMU connection in software after moving the MPU-6050 to the UART0 header and the debugger to UART1, then try the game.
+
+**Result:** Updated local firmware and the IMU scanner to use I2C0 with SDA on GP0 and SCL on GP1, as confirmed by the owner. The owner requested that the firmware changes stay local and approved the desktop setup. Created `.venv`, installed the pinned dependencies, and launched the game on COM19. The game window reported a serial connection without IMU data.
+
+**Files:** `firmware/main.py`, `firmware/scan_imu.py`, `README.md`, `docs/ref/hardware.md`, `docs/STATUS.md`, and this log.
+
+**Test status:** Mock I2C0 initialization checked the new GPIOs. All 34 unit tests, the 600-frame demo smoke test, and the docs check passed. Real-paddle gameplay remains unverified.
+
+## 5. Flash firmware and read the IMU
+
+**Date:** 2026-12-03
+
+**Prompt (summary):** Flash the updated firmware and read the IMU.
+
+**Result:** Identified COM19 as the Debug Probe UART and found the target RP2350 in BOOTSEL mode. Flashed the official Pico 2 MicroPython v1.29.0 UF2, then uploaded and verified both project files using the target's COM20 USB REPL. Soft reset started the IMU stream. Reopened the game on COM20 after observing 774 valid samples.
+
+**Files:** Pico flash and `main.py` / `swing.py`; repository `AGENTS.md`, the hardware reference, M1 milestone and phase, status, session log, and this log.
+
+**Test status:** 200 Hz median sensor rate, 99.8 Hz USB stream, 1343 us maximum busy time, zero missed samples across seven stats intervals. All 34 unit tests and the docs check passed. Axis, swing, and rally checks are pending.
+
+## 6. Find the axes after remounting the IMU
+
+**Date:** 2026-12-03
+
+**Prompt (summary):** Use the demo or extend its GUI to identify the game axes after remounting the IMU.
+
+**Result:** Added raw signed accelerometer values in sensor coordinates to the game debug panel and added a `--debug` launch option. Ran the live game on COM20 and confirmed the readings were visible. Documented the two physical poses used to determine the face normal and handle-to-head direction. Requested readings for both poses before changing the mounting vectors.
+
+**Files:** `desktop/app.py`, `desktop/sources.py`, `desktop/render.py`, `docs/ref/hardware.md`, and this log.
+
+**Test status:** All 34 unit tests, the 600-frame debug demo smoke test, and the docs check passed. Signed mounting vectors are pending physical measurements.
+
+## 7. Apply the measured paddle axes
+
+**Date:** 2026-12-03
+
+**Prompt (summary):** Use the attached face-up and head-up readings to resolve the new IMU mounting.
+
+**Result:** Interpreted face-up (+0.06, -0.02, +0.87) g as +Z and head-up (-0.94, -0.07, -0.05) g as -X. Retained the face normal and updated the handle-to-head vector. Updated the existing synthetic pose and swing checks for the new mapping and restarted the live game on COM20 with diagnostics enabled.
+
+**Files:** `desktop/config.py`, `tests/test_input.py`, `docs/ref/hardware.md`, `docs/phases/M1-P2-hardware-bringup.md`, `docs/STATUS.md`, and this log.
+
+**Test status:** All 34 unit tests and the docs check passed. Physical left-turn, tilt-up, and forward swing checks are pending.
+
+## 8. Update paddle animation, keyboard controls, and demo launcher
+
+**Date:** 2026-12-03
+
+**Prompt (summary):** Keep the simulated paddle on screen, make its animation match the physical orientation, add keyboard controls for play, calibration, and reset, and update `run_demo.bat` for orientation checks.
+
+**Result:** Confirmed that a near-side contact can project the paddle below the viewport and that the renderer used the face normal after it had been flipped for gameplay aim. After plan approval, implemented screen-space paddle fitting, drawing from the signed face and head vectors, keyboard aim and roll, a simulated swing, and keyboard match reset. Updated `run_demo.bat` to open diagnostics in keyboard mode with an explicit live option. Automatic port selection skips the Debug Probe and prefers MicroPython.
+
+**Files:** `desktop/app.py`, `desktop/config.py`, `desktop/paddle.py`, `desktop/render.py`, `desktop/sources.py`, `run_demo.bat`, `tests/test_game.py`, `tests/test_input.py`, `README.md`, `docs/STATUS.md`, `docs/phases/M1-P2-hardware-bringup.md`, `docs/plans/M1-P2-paddle-animation-controls.md`, `docs/ref/hardware.md`, and this log.
+
+**Test status:** All 38 unit tests, the 600-frame demo batch-launch smoke test, and the docs check passed. A scripted game loop exercised keyboard and mouse controls, and the live batch launch showed a ready paddle on COM20. Deliberate physical orientation and deep-rally checks are pending.
+
+## 9. Investigate inverted paddle motion
+
+**Date:** 2026-12-03
+
+**Prompt (summary):** The paddle axes appear inverted.
+
+**Result:** Checked the full simulated path from signed body-frame gyro and gravity through the live fusion, recentered aim, and camera projection. Left yaw produced negative AIM and leftward face motion, upward pitch produced positive LOFT and upward face motion, and right roll moved the head right. Equivalent keyboard-demo poses projected in the same directions. Requested the affected mode and the signs observed during physical left and up movements to locate the mismatch.
+
+**Files:** This log only.
+
+**Test status:** All 38 unit tests and the docs check passed. The reported inversion remains unresolved on hardware.
+
+## 10. Correct live paddle animation direction
+
+**Date:** 2026-12-03
+
+**Prompt (summary):** The live animation shows the opposite direction on all three IMU axes.
+
+**Result:** Changed only the live display to use the inverse of the measured rotation about the recentered pose. The recentered orientation, keyboard demo, raw IMU readings, game aim, and swing filtering retain their mappings. The F1 panel labels the displayed face and head separately from the raw sensor readings. Reopened the live demo on COM20.
+
+**Files:** `desktop/paddle.py`, `desktop/sources.py`, `desktop/render.py`, `tests/test_input.py`, `docs/ref/hardware.md`, `docs/STATUS.md`, and this log.
+
+**Test status:** All 39 unit tests, the 600-frame demo smoke test, and the docs check passed. The animation directions were checked for both signs across all three axes with synthetic poses. Physical confirmation remains pending.
+
+## 11. Check live IMU alignment with ball physics
+
+**Date:** 2026-12-03
+
+**Prompt (summary):** Verify that the updated live IMU path aligns with the simulation physics.
+
+**Result:** Ran synthetic protocol v2 IMU samples and swing events through live calibration, recentering, swing-peak aim selection, match contact, and first bounce. Shot direction and loft followed measured aim and the preview at matching power. The live animation reverses those rotations, so its visible face points opposite the shot direction for left/right aim and loft. At neutral aim, soft and hard shots landed 2.97 m and 6.36 m past the net. No game logic changed.
+
+**Files:** This log only.
+
+**Test status:** Six synthetic IMU-to-bounce cases, 39 unit tests, and the docs check passed. First bounces were within 0.04 m of the matching-power preview. Physical paddle-to-shot alignment remains to be confirmed on court.
+
+## 9. Assess a second paddle IMU
+
+**Date:** 2026-12-03
+
+**Prompt (summary):** What would a second IMU add to PICOL-ball?
+
+**Result:** Compared redundant gyro measurements with a handle-to-head accelerometer baseline that could provide an additional swing-classification signal. A second IMU leaves absolute position unobserved. Recommended evaluating the existing paddle's swing captures and rally performance before adding hardware.
+
+**Files:** `PROMPT_LOG.md`.
+
+**Test status:** All 38 unit tests and the docs check passed. Dual-IMU performance has not been measured.
+
+
+## Implement the approved simulation reconstruction, 2026-12-03
+
+**Prompt:** Approve the plan to reconstruct natural ball-paddle contact, reframe the court, soften shots, and improve the game interface.
+
+**Summary:** Replaced independent paddle projection fitting with shared world coordinates and centered face contact. Accepted swings are resolved at a reachable intercept and held through impact before recovery. Added gentler power response, filtered live orientation, consistent corrected aim and backswing classification, a higher court, clickable controls, pause/resume, and simplified graphics. The demo launcher opens the redesigned interface with diagnostics available on F1.
+
+**Files:** Desktop config, paddle, sources, app, renderer, game match and shots; demo launcher; contact/input/game tests; README; hardware reference; status; phase; playability plan; session log; this log.
+
+**Tests:** 45 unit tests passed. The 3600-frame demo smoke run completed. The real game event loop passed Start, pause/resume, reset, recenter, and clickable Start checks. The first test run exposed an old linear-power assertion, updated for the approved response curve. Physical direction and soft-hit feel require the owner play test.
+
+
+## Save reproducible M1-P2 checkpoint, 2026-12-03
+
+**Prompt:** Commit and checkpoint, document changes/steps/phase, save a prompt for the next chat, and explain remaining work.
+
+**Summary:** Owner explicitly authorized this checkpoint commit. Consolidated the active P2 phase while preserving earlier notes in the session log, documented current behavior and outstanding physical acceptance, added a planned P3 phase and saved NEXT_CHAT.md. Preserved 33 accepted training recordings as versioned seeds with hashes; the application merges local overrides by trial ID so a clean checkout can reproduce the four-action database. Existing captures remain unchanged. Commit and local checkpoint tag only; no push, flash or dependency installation.
+
+**Files:** Current approved PICOL-ball implementation, launchers, firmware wiring changes, plans and tests; data/motion-training; desktop/training.py and app.py; synthetic seed-loading test; README, PLAN, STATUS, milestone/phase/checkpoint/handoff/reference and session documentation.
+
+**Tests:** 79 synthetic unit tests passed; 600-frame demo smoke passed (headless renderer warning only); docs_check reported zero problems; whitespace check passed. Clean-checkout bootstrap produced 33 templates across four actions, and all seed hashes matched untouched original captures. Physical acceptance, independent recognition accuracy and latency remain pending.

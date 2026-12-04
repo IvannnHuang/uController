@@ -1,19 +1,32 @@
 # M1-P2 Hardware bring-up and tuning
 
-> **Summary:** First run of the M1 firmware and game on the real paddle.
-> **Status:** not started  **Parent:** [M1](../milestones/M1-game-demo.md)
-> **Next:** owner copies the firmware to the Pico.
+> **Summary:** Hardware and gameplay implementation checkpointed; physical acceptance remains open.
+> **Status:** in progress (software checkpoint ready). **Parent:** [M1](../milestones/M1-game-demo.md).
+> **Next:** Execute the physical checklist below, then move to [P3](M1-P3-demo-readiness.md).
 
-## Tasks
-- [ ] T1 Copy firmware, read `stats` (rate, busy, missed); fall back to 100 Hz if needed
-- [ ] T2 Axis check ([ref/hardware.md](../ref/hardware.md))
-- [ ] T3 Record swings with `F2` (forehand, backhand, backswing, wrist twist) into `logs/`
-- [ ] T4 Tune `firmware/swing.py` thresholds, `config.HIT_EARLY/LATE`, `SWING_LATENCY`, `POWER_*`
-- [ ] T5 Unplug/replug test during a rally
-- [ ] T6 Two new players: 10 balls each, count returns
+## Results at 2026-12-03 checkpoint
+- Pico USB COM20 streams fresh IMU data; GP0/GP1 firmware previously verified at 200 Hz with zero missed samples in the short bring-up capture.
+- Four-action database uses 33 accepted owner recordings, now versioned under data/motion-training. Latest training cross-validation: 33/33 primary motions, three recovery triggers. Independent accuracy is unmeasured.
+- Full-pose recenter, natural wrist orientation, assisted face contact, stationary forehand/backhand serves, forgiving timing and active-rally difficulty ramp are implemented.
+- 79 synthetic tests plus headless smoke are the checkpoint checks; physical latency, sustained play and new-player acceptance still need measurement.
 
-## Progress
--
+## Completed implementation
+- [x] T1 Firmware bring-up on I2C0 GP0/GP1 and USB COM20.
+- [x] T2 Owner-provided axes mapped: +X down, +Y right, +Z toward viewer; hitting face -Z, head -X. Signed rotations and recenter tested in software.
+- [x] T3 Collect/use forehand (9), backhand (8), smash (8), dink (8) training examples; snapshot dataset for clean checkout.
+- [x] T4 Implement recorded motion matching, unknown rejection, recording GUI and practice activation; tune timing/ball speed and CPU progression.
 
-## Hardware test / results
--
+## Remaining physical acceptance (do in order)
+1. Launch run_game.bat --port COM20. Calibrate still, hold head up/face toward screen, R recenter. Check all rotation signs and five-minute pose stability.
+2. Fresh test set: at least 10 attempts per supported action, plus 10 preparation/recovery/unrelated movements. Keep validation separate from training. Record confusion, unknowns and false hits; prioritize the known recovery triggers.
+3. Verify both stationary serve gestures, then hold at least three returns. Try a long rally: heat starts after 5 s, caps at 45 s, resets each point. Check ball/face alignment and pause behavior.
+4. Unplug/replug during a rally and during recording. Confirm pause, safe recenter/recovery and no stale shot or incomplete accepted trial.
+5. Measure recognition-to-contact latency and gyro/stream timing during sustained motion. The original <50 ms target is unproven; current causal windows and contact blend add delay. Record measured limits honestly rather than declaring this target met.
+6. Two new players, ten balls each: record returns, recognition failures and whether each reaches a three-return rally. Check printed handle fit and secure mounting.
+
+P2 is complete only after the physical results satisfy the milestone or the owner explicitly revises the criteria. Then add 3-5 result lines here, mark its milestone row done and switch STATUS to P3. No need to reflash firmware for these checks.
+
+## References
+- [Checkpoint and exact settings](../checkpoints/2026-12-03-M1-P2.md)
+- [Motion Lab](../ref/motion-training.md), [hardware](../ref/hardware.md), [rally ramp](../plans/M1-P2-rally-difficulty.md)
+- [Preserved earlier phase notes](../log/2026-12-03-M1-P2-progress.md)

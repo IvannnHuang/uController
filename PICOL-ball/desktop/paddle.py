@@ -1,7 +1,7 @@
 """Paddle model: fused orientation -> aim in the court frame, swing events -> shots.
 
 No position is measured. The court frame is fixed at recenter: its forward axis is
-the horizontal direction of the paddle face normal in the ready pose.
+the hitting face in the ready pose. The full reference frame also zeros roll and tilt.
 """
 import math
 from dataclasses import dataclass
@@ -12,6 +12,18 @@ from .fusion import cross, dot, norm, normalize, rotate_vector
 UP = (0.0, 0.0, 1.0)
 
 
+def paddle_face_center(anchor, head):
+    """Face center when the grip bottom stays below the neutral face anchor."""
+    lever = config.PADDLE_DRAW_HANDLE + config.PADDLE_DRAW_LENGTH / 2
+    return tuple(p + lever * (h - up) for p, h, up in zip(anchor, head, UP))
+
+
+def paddle_anchor(center, head):
+    """Neutral face anchor needed to place the rotated face at center."""
+    offset = paddle_face_center((0, 0, 0), head)
+    return tuple(p - delta for p, delta in zip(center, offset))
+
+
 @dataclass(frozen=True)
 class Swing:
     time: float        # host clock (s) of the swing peak
@@ -20,11 +32,15 @@ class Swing:
     source: str = "pico"
     yaw: float = None  # aim at the swing peak (None = use the current aim)
     loft: float = None
+    pose: tuple = None  # corrected face and head vectors at the swing peak
+    stroke: str = None  # gesture name; None supports diagnostic/legacy aim tests
+    decision_time: float = None
+    confidence: float = None
 
 
 def power_from_peak(peak_dps):
     span = config.POWER_MAX_DPS - config.POWER_MIN_DPS
-    return max(0.0, min(1.0, (peak_dps - config.POWER_MIN_DPS) / span))
+    return max(0.0, min(1.0, (peak_dps - config.POWER_MIN_DPS) / span)) ** config.POWER_EXPONENT
 
 
 def aim_vectors(yaw_deg, loft_deg):
@@ -45,48 +61,74 @@ class PaddleModel:
         self.yaw = 0.0
         self.loft = 0.0
         self.normal, self.head = aim_vectors(0.0, 0.0)
+        self.face_normal = self.normal
+        self.up = UP
         self.message = "Hold the paddle in the ready pose, face toward the screen, and press the button"
 
     def to_court(self, v):
-        return (dot(v, self.right), dot(v, self.forward), v[2])
+        return (dot(v, self.right), dot(v, self.forward), dot(v, self.up))
 
     def recenter(self, q):
-        n = rotate_vector(q, config.BODY_NORMAL)
-        horizontal = (n[0], n[1], 0.0)
-        if norm(horizontal) < 0.5:
-            self.message = "Recenter failed: hold the paddle face toward the screen, not flat"
+        self.centered = False
+        face = normalize(rotate_vector(q, config.BODY_NORMAL))
+        head = normalize(rotate_vector(q, config.BODY_HEAD))
+        if dot(head, UP) < config.RECENTER_MIN_UP:
+            self.message = "Recenter failed: hold head up (-X up), hitting face toward screen (-Z)"
             return False
-        self.forward = normalize(horizontal)
-        self.right = cross(self.forward, UP)
-        self.loft0 = math.degrees(math.asin(max(-1.0, min(1.0, n[2]))))
+        # Owner's ready pose: +X down, +Y screen-right, +Z out of the screen.
+        # Cross(-Z, -X) = +Y, preserving a right-handed frame without mirroring.
+        self.forward = face
+        self.right = normalize(cross(face, head))
+        self.up = normalize(cross(self.right, self.forward))
+        self.loft0 = 0.0
         self.centered = True
-        self.message = "Recentered"
+        self.message = "Recentered: head up, hitting face toward screen"
         self.update(q, (0.0, 0.0, 0.0), 0.0)
         return True
 
+    @property
+    def display_pose(self):
+        """Signed physical pose in the fixed ready frame; never invert the rotation."""
+        return self.face_normal, self.head
+
     def update(self, q, rates_dps, dt):
-        normal = self.to_court(rotate_vector(q, config.BODY_NORMAL))
-        if normal[1] < 0:                      # either face of the paddle may face the net
+        self.face_normal = self.to_court(rotate_vector(q, config.BODY_NORMAL))
+        normal = self.face_normal
+        if normal[1] < 0:  # diagnostic aim can use either face; display stays signed
             normal = tuple(-v for v in normal)
         self.normal = normal
         self.head = self.to_court(rotate_vector(q, config.BODY_HEAD))
         self.yaw = math.degrees(math.atan2(normal[0], normal[1]))
-        self.loft = math.degrees(math.asin(max(-1.0, min(1.0, normal[2])))) - self.loft0
-        if self.centered and dt > 0 and norm(rates_dps) < config.YAW_RECENTER_MAX_DPS:
-            # Slowly rotate the court frame toward the current aim: cancels gyro yaw drift.
-            a = math.radians(self.yaw) * min(1.0, dt / config.YAW_RECENTER_TAU)
-            f = tuple(math.cos(a) * fv + math.sin(a) * rv for fv, rv in zip(self.forward, self.right))
-            self.forward = normalize((f[0], f[1], 0.0))
-            self.right = cross(self.forward, UP)
+        self.loft = math.degrees(math.asin(max(-1.0, min(1.0, normal[2]))))
 
-    def is_forward(self, q, gyro_body_dps):
-        """False only for a confident backswing: the paddle head moving away from the net."""
-        if not config.FORWARD_CHECK:
-            return True
-        omega = rotate_vector(q, tuple(math.radians(g) for g in gyro_body_dps))
-        head = rotate_vector(q, config.BODY_HEAD)
-        velocity = cross(omega, head)          # head tip velocity per metre of lever
-        size = norm(omega)
-        if size < 1e-9:
-            return True
-        return dot(velocity, self.forward) > -0.3 * size
+
+def blend_pose(a, b, weight):
+    """Shortest quaternion interpolation of orthonormal face/head frames, including 180 degrees."""
+    def quaternion(pose):
+        face, head = pose
+        side = cross(face, head)
+        m = list(zip(side, face, head))
+        trace = sum(m[i][i] for i in range(3))
+        if trace > 0:
+            s = math.sqrt(trace+1)*2
+            return (s/4,(m[2][1]-m[1][2])/s,(m[0][2]-m[2][0])/s,(m[1][0]-m[0][1])/s)
+        i = max(range(3),key=lambda k:m[k][k])
+        j,k = (i+1)%3,(i+2)%3
+        s = math.sqrt(max(0,1+m[i][i]-m[j][j]-m[k][k]))*2
+        q = [(m[k][j]-m[j][k])/s,0,0,0]
+        q[i+1] = s/4
+        q[j+1] = (m[j][i]+m[i][j])/s
+        q[k+1] = (m[k][i]+m[i][k])/s
+        return tuple(q)
+    weight = max(0,min(1,weight))
+    qa,qb = quaternion(a),quaternion(b)
+    cosine = dot(qa,qb)
+    if cosine < 0:
+        qb = tuple(-v for v in qb)
+        cosine = -cosine
+    if cosine > 0.9995:
+        q = normalize(tuple(x+(y-x)*weight for x,y in zip(qa,qb)))
+    else:
+        angle = math.acos(max(-1,min(1,cosine)))
+        q = tuple((x*math.sin((1-weight)*angle)+y*math.sin(weight*angle))/math.sin(angle) for x,y in zip(qa,qb))
+    return rotate_vector(q,(0,1,0)),rotate_vector(q,(0,0,1))
