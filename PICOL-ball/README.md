@@ -7,10 +7,10 @@ A pickleball game played with a real paddle. The paddle holds a Raspberry Pi Pic
 ## How it works
 
 ```
-MPU-6050 --I2C 400 kHz--> Pico 2 (MicroPython)            PC (Python, pygame)
-  200 Hz accel + gyro        - DATA_RDY-paced sampling      - orientation fusion (gyro + gravity)
-                             - on-board swing detector  ->  - gesture classification and assisted strokes
-                             - JSON lines over USB          - shot solver, ball physics, rules, CPU
+MPU-6050 --I2C 400 kHz--> Pico 2 (C++ / Pico SDK)       PC (Python, pygame)
+  200 Hz accel + gyro        - calibration and fusion       - render/interpolate snapshots
+                             - recorded gesture matching -> - forward controls
+                             - physics, rules, CPU, score   - record/train in Motion Lab
 ```
 
 - **No position tracking.** An IMU cannot measure position reliably: the M0 experiment drifted by metres within seconds. The game moves the paddle to the ball for you.
@@ -31,7 +31,7 @@ python -m venv .venv
 | `run_game.bat` | Real paddle; the Pico is found by its USB id. Add `--port COM4` to force a port. |
 | `run_demo.bat` | Keyboard and mouse practice with clickable controls. F1 opens diagnostics. Add `--live --port COM20` for the same view with the real paddle. |
 
-The saved four-action database is ready for practice: `run_game.bat` builds from 33 accepted recordings versioned in `data/motion-training`. Local `logs/motion-training` trials override matching IDs, so exclusions survive restart. Slice remains available in keyboard practice. Hold still for calibration, press R in the ready pose, then Enter. T opens Motion Lab. Independent validation is still pending.
+The native firmware embeds the saved right-handed, four-action database with 33 templates. The installed Pico currently uses COM21. Hold still for calibration, press R in the ready pose, then Enter. T opens Motion Lab; Esc returns to the device display. New training requires rebuilding and installing firmware. Independent validation is still pending. See the [native runtime guide](docs/ref/native-runtime.md) for build, deployment and recovery.
 
 Collecting or validating additional motions in [Motion Lab](docs/ref/motion-training.md):
 1. Lay the paddle still for 2 s after it connects (automatic gyro calibration).
@@ -41,18 +41,11 @@ Collecting or validating additional motions in [Motion Lab](docs/ref/motion-trai
 Both modes: `Enter` starts play, `P` pauses or resumes, `Backspace` resets the match, `F1` toggles orientation diagnostics, `F11` toggles fullscreen, and `Esc` quits.
 
 - Keyboard demo: `1` forehand, `2` backhand, `3` smash, `4` dink, `5` slice; `Space` or left click swings. Hold `Shift` with `Space` for a hard swing, or right-click for a soft swing. `R` resets the paddle to neutral.
-- Real paddle: `C` calibrates the gyro while still, `R` recenters, and `F2` records a CSV to `logs/`.
+- Real paddle: `C` calibrates the gyro while still and `R` recenters. T opens Motion Lab, where F2 can record raw CSV to `logs/`. The native image currently uses the right-handed profile.
 
 ## Firmware
 
-The board runs MicroPython v1.29.0. Copy both files, then reset (close Thonny / serial monitors first):
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install mpremote
-.\.venv\Scripts\mpremote.exe cp firmware/main.py :main.py + cp firmware/swing.py :swing.py + reset
-```
-
-The onboard LED blinks every second while streaming. Bring-up helpers: `firmware/scan_imu.py`, `firmware/check_button.py`.
+The board runs standalone C++ firmware from `firmware/sdk/`, built with Pico SDK 2.2.0. The [native runtime guide](docs/ref/native-runtime.md) documents the toolchain, profile export, UF2 installation and original MicroPython recovery. `firmware/main.py` retains hardware constants and the legacy streamer for recovery.
 
 ## Wiring
 
@@ -79,7 +72,7 @@ The smoke run plays 30 s headless with an auto-player and saves `logs/smoke.png`
 
 Start at [docs/STATUS.md](docs/STATUS.md). Checkpoint details: [2026-12-03](docs/checkpoints/2026-12-03-M1-P2.md). Copy [NEXT_CHAT.md](docs/NEXT_CHAT.md) to resume in a new chat. Plan: [docs/PLAN.md](docs/PLAN.md). History of the IMU prototype and the drift experiment: [docs/archive/](docs/archive/2026-11-imu-prototype/project_log.md). Handle CAD: [cad/README.md](cad/README.md).
 
-The paddle approaches the incoming ball automatically. Swing after the bounce when the contact cue appears. Soft swings produce shorter, slower returns. Live wrist rotation remains visible; recognized recorded motions drive assisted contact and shot profiles. T opens Motion Lab. Recognition accuracy needs physical validation; slice changes trajectory without spin physics. Click the bottom controls to start, pause, calibrate, recenter, or reset.
+The paddle approaches the incoming ball automatically. Swing after the bounce when the contact cue appears. Soft swings produce shorter, slower returns. Live wrist rotation remains visible; recognized recorded motions drive assisted contact and shot profiles. T opens Motion Lab. Recognition accuracy needs physical validation; slice changes trajectory without spin physics. Use the bottom controls or keyboard to start, pause, calibrate, recenter, or reset.
 
 Player serve: the ball waits stationary at paddle height. A recognized forehand or backhand launches it without timing the bounce. The HUD shows the active four-action database and latest motion result.
 

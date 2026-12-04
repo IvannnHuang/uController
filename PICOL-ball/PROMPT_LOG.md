@@ -351,3 +351,65 @@ Earlier AI-assisted work (2026-11-12 to 2026-12-02, M0 prototype and handle CAD)
 **Files:** Current approved PICOL-ball implementation, launchers, firmware wiring changes, plans and tests; data/motion-training; desktop/training.py and app.py; synthetic seed-loading test; README, PLAN, STATUS, milestone/phase/checkpoint/handoff/reference and session documentation.
 
 **Tests:** 79 synthetic unit tests passed; 600-frame demo smoke passed (headless renderer warning only); docs_check reported zero problems; whitespace check passed. Clean-checkout bootstrap produced 33 templates across four actions, and all seed hashes matched untouched original captures. Physical acceptance, independent recognition accuracy and latency remain pending.
+
+## Resume M1-P2 physical acceptance, 2026-12-03
+
+**Prompt:** Continue from the previous chat using `docs/NEXT_CHAT.md`.
+
+**Summary:** Confirmed the working tree started clean at `checkpoint/m1-p2-2026-12-03`. Windows listed COM20, and an existing live PICOL-ball window was already launched with that port. Physical rotation and pose stability are the next checks and require someone holding the paddle.
+
+**Files:** `PROMPT_LOG.md`.
+
+**Tests:** All 79 unit tests passed, the seeded 600-frame headless smoke run passed, and the docs and whitespace checks passed. Physical acceptance remains pending.
+
+## Implement and benchmark Pico-owned simulation, 2026-12-03
+
+**Prompt:** Approve the full migration, then authorize firmware installation/testing and native implementation/build dependencies.
+
+**Summary:** Built a portable device runtime reusing desktop fusion, recognition and game rules, a v3 display client and C native math/matching kernels. Replaced sample-retaining calibration with running statistics. Installed and tested on COM20 with authorization, preserving original main.py. C matching averaged about 0.43 ms per template versus 54 ms in Python, but combined timing still failed. After two failed timing fixes, restored original v2 firmware and stopped per AGENTS.md. Installed pyelftools 0.33 and downloaded MicroPython v1.29.0 build headers. Full native scheduler and remaining integration are pending.
+
+**Files:** firmware/runtime.py, device_main.py, compat.py, picol_native.c; tools/build_pico.py, build_native.py; desktop/device.py, device_schema.py, app.py, config.py, fusion.py, motion.py, render.py; tests/test_device.py; active plan/status/phase/handoff/session log and this log. Generated packages, backup and hardware probes are in ignored logs.
+
+**Tests:** 85 synthetic tests passed. Existing 600-frame smoke passed earlier in the session. Hardware observations were approximately 142, 171 and 136 Hz in different conditions, with missed samples. No physical rally or independent recognition acceptance claimed. Initial on-device import failures exposed sequence-unpacking and math.hypot incompatibilities, which were corrected. Native numerical parity needs further device tests.
+
+## Reconsider architecture for microcontroller coursework, 2026-12-03
+
+**Prompt:** Challenge the project plan and maximize useful Pico workload for a microcontroller project.
+
+**Summary:** Expanded the proposed device responsibilities through game simulation, scoring and opponent logic. Proposed PC rendering/training, bounded scheduling, measured execution budgets and a staged MicroPython implementation with C SDK as a measured alternative. Course rubric and hardware performance remain unverified.
+
+**Files:** `docs/plans/M1-P2-pico-processing.md`, `docs/PLAN.md`, `PROMPT_LOG.md`.
+
+**Test status:** Documentation proposal only; light tests, docs and whitespace checks run after editing.
+
+## Explore Pico processing, 2026-12-03
+
+**Prompt:** Defer validation and figure out how Pico 2 can carry more workload.
+
+**Summary:** Inspected firmware and desktop processing, verified hardware capacity and MicroPython performance guidance, and proposed staged migration of calibration, fusion, segmentation and inference. Training remains on the PC. Hardware execution timing is unmeasured. Proposal awaits approval.
+
+**Files:** `docs/plans/M1-P2-pico-processing.md`, `docs/STATUS.md`, `docs/NEXT_CHAT.md`, `PROMPT_LOG.md`.
+
+**Test status:** Documentation-only proposal; light tests and docs checks run after editing.
+
+## Advance to independent gesture validation, 2026-12-03
+
+**Prompt:** The game is good to play with no drift. Continue to the next phase or step.
+
+**Summary:** Recorded the owner's playability and stability observations. Moved the fresh Motion Lab validation trials to the top of the active P2 checklist and retained the timed stability and other physical acceptance checks.
+
+**Files:** `docs/STATUS.md`, `docs/phases/M1-P2-hardware-bringup.md`, `docs/NEXT_CHAT.md`, `docs/log/2026-12.md`, `PROMPT_LOG.md`.
+
+**Tests:** 79 unit tests, documentation and whitespace checks passed. Fresh validation trials await physical capture.
+
+## Native Pico runtime after resumed work, 2026-12-03
+
+**Prompt:** Continue the approved migration to maximize useful Pico workload. Existing owner approvals cover native implementation, build dependencies and device installation/testing.
+
+**Summary:** Implemented and installed standalone Pico SDK C++ acquisition, calibration, fusion, segmentation, incremental template inference and authoritative game simulation. PC renders/interpolates snapshots, forwards acknowledged commands and opens Motion Lab through raw mode. Preserved the original firmware and superseded prototype under ignored logs. Added build, UF2 deployment, timing and USB checks. Reused Arm GCC; installed authorized SDK/CMake/Ninja/ziglang/clang-format tools. Updated launcher and current documentation. No commit or push.
+
+**Files:** `firmware/sdk/`, `desktop/device.py`, `desktop/device_schema.py`, desktop app/config/fusion/render, `run_game.bat`, `tools/build_sdk.py`, `tools/deploy_sdk.py`, `tools/monitor_sdk.py`, `tools/check_sdk_link.py`, native/device tests, AGENTS/README and active project/runtime docs. Superseded untracked prototype firmware/build/test files were preserved in logs and removed from active code.
+
+**Test status:** 87 synthetic unit tests pass, including native/reference fusion, recognition, physics and game comparisons. Keyboard and live-device 600-frame smoke checks pass. USB duplicate command handling, heartbeat expiry/recovery and raw mode pass (100 raw samples in the final one-second check). Final 60-second synthetic recognition/autoplay stress measured 200.4166 Hz with zero missed-sample, I2C-error and game-overrun counters; maximum observed scheduler pass 1.731 ms. That monitor discarded one undecodable line; a subsequent ten-second stream check accepted 202 packets with zero invalid lines. Documentation and whitespace checks pass. No owner captures used in synthetic tests; the existing saved inference profile was exported for the installed image. Physical recognition, both serves, rally acceptance, unplug/replug and end-to-end latency still require the owner.
+
+**Implementation choices:** Cooperative single-core scheduling, one template per inference pass, fixed storage, bounded USB, 100 Hz game target, 20 Hz snapshots and 50 ms interpolation buffer. Firmware embeds the right-handed profile and requires rebuilding after training/config changes. Native float32 comparisons allow two 10 ms reference steps around deadline boundaries; opponent randomness uses xorshift. Original MicroPython recovery remains documented.

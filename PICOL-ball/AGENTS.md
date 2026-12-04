@@ -1,6 +1,6 @@
 # PICOL-ball — AGENTS.md
 
-PICOL-ball is an ECE5730 final project: a pickleball game on a Windows PC, played with a physical paddle. The paddle holds a Raspberry Pi Pico 2 (MicroPython) and an MPU-6050 IMU. The Pico samples the IMU at 200 Hz, detects swings on board, and streams data plus swing events over USB. The PC fuses orientation, turns paddle angle + swing into shots, and runs the game in pygame. v1 is done when a new player can hold a rally of at least 3 returns with the real paddle at the final demo (about 2026-12-09).
+PICOL-ball is an ECE5730 final project: a pickleball game on a Windows PC display, played with a physical paddle. The paddle holds a Raspberry Pi Pico 2 and an MPU-6050 IMU. Native Pico SDK C++ firmware now owns 200 Hz acquisition, calibration, orientation fusion, gesture recognition and game simulation. The PC renders device state and provides Motion Lab training. MicroPython and the desktop simulation remain recovery/reference paths. v1 is done when a new player can hold a rally of at least 3 returns with the real paddle at the final demo (about 2026-12-09).
 
 Single source of rules for every agent (`CLAUDE.md` -> `@AGENTS.md`). Read `docs/STATUS.md` first every session, then only the milestone and phase it links. Plan: `docs/PLAN.md`.
 
@@ -37,10 +37,10 @@ Single source of rules for every agent (`CLAUDE.md` -> `@AGENTS.md`). Read `docs
 ## Hardware / platform (source of truth: `docs/ref/hardware.md`)
 | Part | Detail | Notes |
 |---|---|---|
-| MCU | Raspberry Pi Pico 2 (RP2350), MicroPython v1.29.0 | `firmware/main.py` runs at boot |
+| MCU | Raspberry Pi Pico 2 (RP2350), Pico SDK 2.2.0 C++ | `firmware/sdk/`; MicroPython v1.29.0 recovery |
 | IMU | MPU-6050 breakout at 0x68, I2C0 SDA GP0 / SCL GP1 | +/-16 g, +/-2000 dps, 200 Hz |
 | Button | GP15 to GND via series resistor, internal pull-up | short press = recenter, long press = gyro calibration |
-| Link | USB CDC, one JSON object per line, protocol v2 | `docs/ref/protocol.md` |
+| Link | USB CDC, JSON lines v3 state / v2 raw | `docs/ref/native-runtime.md` |
 | PC | Windows, Python 3.13, pygame-ce, pyserial | `.venv` in the project folder |
 
 ## Layout / docs map
@@ -54,7 +54,7 @@ Single source of rules for every agent (`CLAUDE.md` -> `@AGENTS.md`). Read `docs
 | `docs/ref/` | Hardware, protocol, class IMU reference |
 | `docs/log/YYYY-MM.md` | One line per session |
 | `docs/archive/` | Frozen history (Nov 2026 IMU prototype, drift experiment, weekly report) |
-| `firmware/` | MicroPython: `main.py` (streamer + swing detector), bring-up checks |
+| `firmware/` | Native SDK runtime; legacy MicroPython streamer, hardware constants and bring-up checks |
 | `desktop/` | PC game: protocol, fusion, swing, sources, `game/` (physics, shots, match), render, app |
 | `tests/` | unittest suite (no hardware needed) |
 | `cad/` | Paddle handle CAD (build123d source, STEP, STL) |
@@ -64,3 +64,5 @@ Single source of rules for every agent (`CLAUDE.md` -> `@AGENTS.md`). Read `docs
 - 2026-12-02 — Drop position tracking; paddle auto-aligns to the ball; player controls face angle, timing and power — because IMU position drifts (Claude + GPT agreed; owner chose).
 - 2026-12-02 — pygame renderer, single Python process — lowest demo risk in one week (GPT suggested, owner chose over three.js).
 - 2026-12-02 — Pico does 200 Hz sampling + swing detection in MicroPython; PC keeps orientation fusion — real MCU work without rewriting fusion (owner confirmed MicroPython is allowed).
+
+- 2026-12-03 — Owner approved full Pico motion/game ownership, firmware testing and build dependencies. Native SDK implementation installed; see `docs/ref/native-runtime.md`. Physical acceptance remains open.

@@ -54,7 +54,7 @@ def gravity_in_body(q):
 def tilt_quaternion(accel):
     ax, ay, az = accel
     roll = math.atan2(ay, az)
-    pitch = math.atan2(-ax, math.hypot(ay, az))
+    pitch = math.atan2(-ax, math.sqrt(ay * ay + az * az))
     cr, sr = math.cos(roll / 2), math.sin(roll / 2)
     cp, sp = math.cos(pitch / 2), math.sin(pitch / 2)
     return (cr * cp, sr * cp, cr * sp, -sr * sp)
@@ -72,36 +72,42 @@ class Fusion:
         self.reseeded = False      # set when orientation was re-initialised from gravity
         self.message = "Gyro not calibrated"
         self._last_ms = None
-        self._cal = []
-        self._cal_start = None
+        self._reset_calibration()
 
     # ---- calibration ----
     def calibrate(self):
         self.calibrating = True
-        self._cal = []
-        self._cal_start = None
+        self._reset_calibration()
         self.message = "Calibrating: keep the paddle still for 2 s"
+
+    def _reset_calibration(self):
+        self._cal_count = 0
+        self._cal_mean = [0.0] * 6
+        self._cal_m2 = [0.0] * 6
+        self._cal_start = None
 
     def _calibration_step(self, sample):
         rates = [g - b for g, b in zip(sample.gyro, self.bias)]
         if not 0.75 <= norm(sample.accel) <= 1.25 or norm(rates) > 10:
-            self._cal = []
-            self._cal_start = None
+            self._reset_calibration()
             self.message = "Calibrating: motion detected, hold still"
             return
         if self._cal_start is None:
             self._cal_start = sample.t_ms
-        self._cal.append(sample)
+        self._cal_count += 1
+        for i, value in enumerate(tuple(sample.gyro) + tuple(sample.accel)):
+            delta = value - self._cal_mean[i]
+            self._cal_mean[i] += delta / self._cal_count
+            self._cal_m2[i] += delta * (value - self._cal_mean[i])
         if sample.t_ms - self._cal_start < self.CAL_SECONDS * 1000:
             return
-        n = len(self._cal)
-        mean_g = [sum(s.gyro[i] for s in self._cal) / n for i in range(3)]
-        mean_a = [sum(s.accel[i] for s in self._cal) / n for i in range(3)]
-        var_g = max(sum((s.gyro[i] - mean_g[i]) ** 2 for s in self._cal) / n for i in range(3))
-        var_a = max(sum((s.accel[i] - mean_a[i]) ** 2 for s in self._cal) / n for i in range(3))
+        n = self._cal_count
+        mean_g = self._cal_mean[:3]
+        mean_a = self._cal_mean[3:]
+        var_g = max(self._cal_m2[:3]) / n
+        var_a = max(self._cal_m2[3:]) / n
         if n < 80 or var_g > 0.36 or var_a > 0.003:
-            self._cal = []
-            self._cal_start = None
+            self._reset_calibration()
             self.message = "Calibrating: unstable, hold still"
             return
         self.bias = tuple(mean_g)
@@ -110,7 +116,7 @@ class Fusion:
         self.calibrating = False
         self.calibrated = True
         self.reseeded = True
-        self._cal = []
+        self._reset_calibration()
         self.message = "Gyro calibrated (rest {:.2f} g)".format(self.gravity_ref)
 
     # ---- update ----

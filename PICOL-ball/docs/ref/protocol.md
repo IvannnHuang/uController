@@ -1,5 +1,7 @@
 # USB protocol v2
 
+Current native gameplay uses [protocol v3](native-runtime.md#protocol-v3). This page documents the legacy streamer and the v2 raw samples emitted by native recording mode.
+
 > **Summary:** One JSON object per line over USB CDC, Pico -> PC only. The PC never sends bytes.
 > **Status:** implemented in `firmware/main.py` and `desktop/protocol.py`; the two are checked against each other in `tests/test_firmware.py`.
 

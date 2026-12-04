@@ -21,15 +21,18 @@
 - Paddle head CAD (handle CAD exists in `cad/`).
 
 ## Tech plan
+
+2026-12-03: Owner approved [Pico processing and authoritative simulation](plans/M1-P2-pico-processing.md), device testing and native build tools. Standalone SDK firmware is installed and sustained timing passes. Physical acceptance remains pending.
+
 | Layer | Where | What |
 |---|---|---|
-| Sampling | Pico, `firmware/main.py` | MPU-6050 at 200 Hz (SMPLRT_DIV 4, DLPF 2), I2C 400 kHz, DATA_RDY polling |
-| Swing detection | Pico | Gyro-magnitude state machine; event at the rate peak with peak dps + gyro vector |
-| Transport | USB CDC | JSON lines v2: `imu` at 100 Hz, `swing` immediately, `stats` 1 Hz |
-| Fusion | PC, `desktop/fusion.py` | Mahony-style quaternion filter; gravity feedback paused during swings |
-| Paddle model | PC, `desktop/paddle.py` | Neutral frame and live wrist orientation; `desktop/motion.py` matches recorded sequences, `desktop/training.py` manages datasets; Pico swing events are diagnostic and cannot bypass recognition |
-| Game | PC, `desktop/game/` | Ball physics (gravity, bounce, net), shot solver (target + apex), match rules, AI |
-| Render | PC, `desktop/render.py` | pygame, fixed third-person perspective, HUD |
+| Sampling | Pico, `firmware/sdk/main.cpp` | MPU-6050 DATA_RDY at 200 Hz, unchanged pins/ranges, bounded I2C |
+| Motion | Pico, `firmware/sdk/motion.cpp` | Calibration, fusion, ready pose, segmentation, incremental template matching |
+| Game | Pico, `firmware/sdk/game.cpp` | Shot solver, contact/ball physics, opponent, rules, score and difficulty at 100 Hz |
+| Transport | USB CDC | v3 snapshots at 20 Hz; acknowledged commands and heartbeat; v2 raw training mode |
+| Display | PC, `desktop/device.py` | Render authoritative state with 50 ms interpolation buffer; forward controls |
+| Training | PC, Motion Lab | Record/train/evaluate; rebuild firmware to install an updated profile |
+| Reference/demo | PC, original engine | Synthetic differential tests and keyboard practice |
 
 ## Decisions
 - 2026-12-02 — No position tracking; auto-align paddle (C1). Claude + GPT agreed; owner chose.
@@ -46,3 +49,5 @@
 - 2026-12-03: Owner approved [gesture controls](plans/M1-P2-gesture-controls.md). Stroke choice, timing and strength replace continuous face-angle control. Physical gesture labels require validation.
 
 - 2026-12-03: Recorded templates supersede threshold-only stroke labels. Live wrist orientation remains visual; recognized motion authorizes a hit. See [Motion Lab](ref/motion-training.md).
+
+- 2026-12-03: Native SDK C++ replaces the hybrid runtime after MicroPython timing failed. One-template scheduling meets the measured sensor budget; physical response latency remains unmeasured.

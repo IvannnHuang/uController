@@ -300,6 +300,8 @@ class Renderer:
             pygame.draw.rect(self.screen, BORDER, rect, 1, border_radius=8)
             self.text(label, rect.center, self.small, TEXT, "center")
         hint = "1 Forehand  2 Backhand  3 Smash  4 Dink  5 Slice | Space swing" if paddle.label == "DEMO" else "T motion training | R ready pose | C calibrate | H handedness | F2 record"
+        if paddle.label == 'PICO GAME':
+            hint = 'Enter start | P pause | Backspace reset | R ready pose | C calibrate | T Motion Lab'
         self.text(hint + "    F1 diagnostics    Esc exit", (self.w // 2, self.h - 12),
                   self.small, MUTED, "center")
         if debug:

@@ -14,7 +14,7 @@
 | Phase | Status | File |
 |---|---|---|
 | P1 game + firmware rewrite | done (software only) | [phases/M1-P1-game-rewrite.md](../phases/M1-P1-game-rewrite.md) |
-| P2 hardware bring-up and tuning | software checkpoint; physical acceptance pending | [phases/M1-P2-hardware-bringup.md](../phases/M1-P2-hardware-bringup.md) |
+| P2 hardware bring-up and tuning | native runtime installed; physical acceptance pending | [phases/M1-P2-hardware-bringup.md](../phases/M1-P2-hardware-bringup.md) |
 | P3 polish, demo script, backup video | planned | [P3](../phases/M1-P3-demo-readiness.md) |
 
 ## Milestone decisions
@@ -23,8 +23,10 @@
 - 2026-12-02 — Pico: 200 Hz sampling + swing detection in MicroPython; PC: fusion.
 - 2026-12-02 — Old Tk dashboard and drift experiment removed from code (kept in git history and `docs/archive/`).
 
+- 2026-12-03: Owner approved moving motion and game simulation onto Pico. Native SDK firmware is installed; PC renders and trains. See [runtime guide](../ref/native-runtime.md).
+
 ## Open questions
-- Short captures verified 200 Hz sampling; sustained operation and end-to-end latency remain unmeasured. The original <50 ms target is not established.
+- Native synthetic stress verified approximately 200.4 Hz for 60 seconds with zero missed intervals; sustained physical play and end-to-end latency remain unmeasured. The original <50 ms target is not established.
 - Do fresh physical trials reject recovery motions while accepting all four actions? Training cross-validation still found three recovery triggers.
 
 - 2026-12-03: Owner approved gesture selection, timing and power in place of continuous face-angle steering; see [gesture controls](../plans/M1-P2-gesture-controls.md).

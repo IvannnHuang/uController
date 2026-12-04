@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(prog="python -m desktop", description="PICOL-ball pickleball game")
     parser.add_argument("--demo", action="store_true", help="use mouse/keyboard instead of the paddle")
+    parser.add_argument("--device-game", action="store_true", help="display the game simulated by protocol v3 Pico firmware")
     parser.add_argument("--live", dest="demo", action="store_false", help="select the real paddle")
     parser.add_argument("--recorded-database", action="store_true", help="practice with the saved four-action recordings")
     parser.add_argument("--train", action="store_true", help="open guided motion recording (live paddle)")
@@ -61,6 +62,9 @@ class AutoPlayer:
 
 
 def run(args):
+    if args.device_game:
+        from .device import run as run_device
+        return run_device(args)
     if args.train or args.recorded_database:
         args.demo = False
     if args.smoke:
