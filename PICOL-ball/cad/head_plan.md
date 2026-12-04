@@ -1,6 +1,6 @@
 # Open honeycomb paddle head — plan
 
-December 4, 2026. **Planning only; do not generate or modify CAD yet.**
+December 4, 2026. **Status: superseded by the one-piece paddle below. The bolt-on head files were deleted at the owner's request (2026-12-04).**
 The user reports printing the latest compact handle. Assembly fit and strength
 have not been reported. Preserve that printed handle and design the head to it.
 
@@ -91,5 +91,61 @@ is requested. Keep the small fit coupon as one purposeful artifact, not version
 folders. Revise current files using Git history. Update this plan, project log
 and notebook with computational checks separately from physical observations.
 
-**Next action:** review this plan, then request modeling. No head CAD or coupon
-has been generated in this planning session.
+## Result, 2026-12-04 (computational checks only)
+
+Owner requested modelling without step 1 measurements; nominal handle CAD,
+0.4 mm nozzle and PLA were assumed. Its files (`head.py`, STL, fit coupon,
+STEP, preview) were never committed and have since been deleted.
+
+- Roofed socket chosen over an open fork: printed flat, its 22.6 mm roof bridges
+  between the side walls with no support; an open fork would leave a
+  cantilevered upper cheek.
+- Head plane is centred on the tab (Z −3.3…15.3), 9.2 mm below the grip centre.
+  Centring on the grip would need a cranked neck; not done.
+- Head 150 × 180 × 18.6 mm; 454 through-open hexagons, 6 mm across flats, 1.2 mm
+  ribs, 5 mm border; 26 clipped edge cells under 45% area left solid.
+- Solid geometry 180 cm³ ≈ 224 g PLA. Ribs print solid, so slicer weight is likely
+  similar; not yet sliced.
+- Checks passed: valid single solid, fits bed with 5 mm brim, no collision with
+  tray or cover, M4 path clear through head and tab, watertight STL whose genus
+  equals openings + bolt crossings (every cell open through the full thickness).
+- Hardware: 2 × M4×25 bolts, nuts and washers (head is 18.6 mm thick).
+
+**Next action:** print the 30 × 28.5 × 18.6 mm coupon; check insertion, play,
+shoulder seating and bolt alignment; then adjust `CLEARANCE` and print the head.
+
+## Revision: one-piece paddle with hinged lid, 2026-12-04 (computational checks only)
+
+Owner found the bolt-on head far too large for the compact handle, has no bolts,
+and chose a one-piece paddle. The original cover (no retention, open butt
+cutout), a slide-on lid and a snap-on peg lid were replaced by the owner's
+design: a lid that rotates open on two pegs in holes through the side walls
+near the head end, with slits so the sides squeeze in to fit the pegs. No latch.
+[paddle.py](paddle.py) reuses the handle CAD. Outputs: [paddle.stl](paddle.stl)
+(pre-rotated 45° for the bed), [paddle_lid.stl](paddle_lid.stl) (top face
+down), [paddle.step](paddle.step), [paddle_preview.png](paddle_preview.png).
+
+- Head 100 × 105 mm face, 12 mm thick, 4 mm border; 179 through-open hexagons,
+  6 mm across flats, 1.2 mm ribs. Neck flush with the handle end plus a sloped
+  gusset. Overall 100 × 208.3 × 30.4 mm, ≈122 g solid PLA; not yet sliced.
+- Prints flat, head on the bed; head mid-plane is 9.2 mm below the grip centre.
+- Hinge axis Y=63.6, Z=25.0: Ø4 pegs on skirts under the lid in Ø4.4 wall holes,
+  1.4 mm of wall above each. The lid's head end is rounded about the axis; the
+  nose is raised flush with the closed lid and stops it at 90° open. Lid strips
+  over the wall tops end 3.9 mm behind the axis so they clear the walls while
+  swinging, leaving a 1.8 mm step on each wall top beside the hinge.
+- Owner asked for one slit; a central slit leaves halves too stiff to squeeze,
+  so two 2.5 mm slits free a 40 mm arm per side. Squeeze 2.25 mm per arm to fit
+  or remove the lid (≈1% estimated bending strain).
+- Tray: original compact tray, tab removed, nose raised, two hinge holes. The
+  old cover does not fit. `handle.py` was refactored to expose the outer body
+  and cavity; its tray volume matches the printed STL.
+- Checks passed: valid single solids; closed lid without collision, pegs block a
+  0.5 mm lift, cannot swing below closed, swings 0–90° without collision,
+  squeezed arms lift out; breadboard, Pico and USB clearances; bed fit;
+  watertight STLs with expected genus.
+- Nothing holds the lid shut; in play the hand covers it. A light friction or
+  catch feature is an open owner decision.
+
+**Next action:** slice and print; check hinge friction, peg fit, squeeze effort
+and whether the lid stays shut during swings.

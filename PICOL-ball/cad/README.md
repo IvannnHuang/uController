@@ -9,7 +9,10 @@ are retained. This is a fit prototype; physical fit and strength remain unverifi
 ## Head follow-up
 
 The user reports printing this handle. See the [open honeycomb head plan](head_plan.md)
-for the proposed slip-on receiver and fine through-open lattice. Planning only.
+for the honeycomb lattice. Current design: one-piece tray and head with a
+hinged lid (pegs in side-wall holes) in [paddle.py](paddle.py) ([preview](paddle_preview.png),
+[paddle STL](paddle.stl) pre-rotated 45° for the bed, [lid STL](paddle_lid.stl)).
+The cover below does not fit it.
 
 ## Files
 

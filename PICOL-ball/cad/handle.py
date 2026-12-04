@@ -63,17 +63,26 @@ def pocket_outline():
             (x, RECT_START), (x, CAVITY_END), (-x, CAVITY_END), (-x, RECT_START)]
 
 
-def build():
+def outer_body():
+    """Full-height beveled grip, before the tray/cover split and cavity."""
     w, h, b = WIDTH/2, HEIGHT, BEVEL
     section = [(-w+b, 0), (w-b, 0), (w, b), (w, h-b),
                (w-b, h), (-w+b, h), (-w, h-b), (-w, b)]
     outer = cq.Workplane("XZ").polyline(section).close().extrude(-LENGTH)
-    outer = outer.intersect(cq.Workplane("XY").polyline(outline()).close().extrude(h))
-    tray = outer.intersect(box(-50, 50, -1, LENGTH+1, 0, SPLIT))
+    return outer.intersect(cq.Workplane("XY").polyline(outline()).close().extrude(h))
+
+
+def cavity():
+    """Electronics pocket plus the USB cable opening through the butt wall."""
     pocket = (cq.Workplane("XY").polyline(pocket_outline()).close()
               .extrude(HEIGHT+1).translate((0, 0, FLOOR)))
-    tray = tray.cut(pocket)
-    tray = tray.cut(box(-USB_WIDTH/2, USB_WIDTH/2, -1, 9, FLOOR, HEIGHT+1))
+    return pocket.union(box(-USB_WIDTH/2, USB_WIDTH/2, -1, 9, FLOOR, HEIGHT+1))
+
+
+def build():
+    outer = outer_body()
+    tray = outer.intersect(box(-50, 50, -1, LENGTH+1, 0, SPLIT))
+    tray = tray.cut(cavity())
     # Keep the floor universal: removable insulating spacers let the board sit
     # higher when Dupont housings are below it. Ties/tape provide retention.
     # Slots near the cavity edges allow ties around a compact breadboard.

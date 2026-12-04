@@ -423,3 +423,33 @@ Earlier AI-assisted work (2026-11-12 to 2026-12-02, M0 prototype and handle CAD)
 **Files:** `cad/handle.py`, `cad/handle.step`, `cad/handle_tray.stl`, `cad/handle_cover.stl`, `cad/handle_preview.png`, `cad/README.md`, `cad/head_plan.md`, `docs/PLAN.md`, `PROMPT_LOG.md`.
 
 **Test status:** Copied files are byte-identical to the source clone; tray STL measures 43.2 × 117.3 × 28.6 mm. Docs check passes. No code changed, so unit tests were not run.
+
+## Model the open honeycomb paddle head, 2026-12-04
+
+**Prompt:** Proceed to generating the paddle head as requested in `cad/head_plan.md`.
+
+**Summary:** Added parametric `cad/head.py` (reuses handle CAD constants and geometry). Roofed socket over the existing tab with lead-in and two M4 holes; head plane centred on the tab, 9.2 mm below grip centre. 150 × 180 × 18.6 mm rounded head with 5 mm border and 454 explicit through-open hexagons (6 mm across flats, 1.2 mm ribs). Also exports a socket-only fit coupon. Step 1 measurements were not supplied; nominal CAD, 0.4 mm nozzle and PLA assumed. No commit or push.
+
+**Files:** `cad/head.py`, `cad/head.stl`, `cad/head_fit_coupon.stl`, `cad/head.step`, `cad/head_preview.png`, `cad/head_plan.md`, `cad/README.md`, `PROMPT_LOG.md`.
+
+**Test status:** Script checks pass: valid single solids, bed fit with brim, no tray/cover collision, M4 bolt paths clear, watertight STL meshes, mesh genus equals openings plus bolt crossings (all cells through-open). Not sliced or printed; fit, strength and weight need physical checks. No code under `desktop/` or `firmware/` changed, so unit tests were not run.
+
+## One-piece honeycomb paddle, 2026-12-04
+
+**Prompt:** The bolt-on head is far too big for the handle and I have no bolts; make a one-piece paddle instead and start modelling it now.
+
+**Summary:** Added `cad/paddle.py`, reusing the handle CAD: removes the bolt tab and adds a flush neck, sloped gusset and a 100 × 105 × 12 mm honeycomb head (179 through-open 6 mm hexagons, 1.2 mm ribs, 4 mm border). Prints flat in one piece, rotated 45° to fit the 192 mm bed; the existing cover still fits. Marked the bolt-on head as superseded; its files are kept pending the owner's decision. No commit or push.
+
+**Files:** `cad/paddle.py`, `cad/paddle.stl`, `cad/paddle.step`, `cad/paddle_preview.png`, `cad/head_plan.md`, `cad/README.md`, `PROMPT_LOG.md`.
+
+**Test status:** Script checks pass: valid single solid, handle region unchanged, no cover collision, 179.9 mm rotated footprint fits the bed with 5 mm brim, watertight STL with genus = 6 handle slots + 179 openings. Not sliced or printed. No desktop/firmware code changed, so unit tests were not run.
+
+## Lid redesigns for the one-piece paddle, 2026-12-04
+
+**Prompt:** The current cover doesn't make sense and doesn't close; come up with another mechanism. Owner first chose a slide-on lid, then asked for a lid with two pegs in side-wall holes toward the head end and a slit to squeeze the sides in; clarified that the lid rotates open on the pegs (a hinge), not a click snap.
+
+**Summary:** Refactored `cad/handle.py` to expose the outer body and cavity (printed tray volume unchanged). A slide-on dovetail lid and a snap-on peg lid were modelled and replaced by the requested hinged lid: Ø4 pegs on skirts rotate in Ø4.4 side-wall holes near the head end; the lid's head end is rounded about the axis and the raised nose stops it at 90°. Two 2.5 mm slits free one 40 mm arm per side for squeezing the pegs in (a single central slit would be too stiff). USB opening is enclosed; no latch. No commit or push.
+
+**Files:** `cad/handle.py`, `cad/paddle.py`, `cad/paddle.stl`, `cad/paddle_lid.stl`, `cad/paddle.step`, `cad/paddle_preview.png`, `cad/head_plan.md`, `cad/README.md`, `PROMPT_LOG.md`.
+
+**Test status:** Script checks pass: lid closes without collision, pegs hold, swings 0–90° without collision, squeezed arms lift out; component clearances; cavity unchanged below the holes; bed fit; watertight STLs with expected genus. Refactored handle tray volume equals the printed STL (46.048 cm³). Not sliced or printed. No desktop/firmware code changed, so unit tests were not run.
