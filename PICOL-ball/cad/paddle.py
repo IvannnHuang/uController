@@ -4,17 +4,20 @@
 # ///
 """One-piece PICOL-ball paddle with a hinged lid, millimetres.
 
-The compact handle tray is kept and an open honeycomb head replaces the bolt
-tab. A lid covers the handle top and swings open about two pegs that sit in
-holes through the side walls near the head end. Slits free a springy arm on
-each side so the pegs can be squeezed in once at assembly. The lid's head end
-is rounded about the hinge axis so it clears the raised nose while opening;
-the nose stops it at about 90 degrees. There is no latch.
+A slim, fully rounded grip sized around the Pico 2 + MPU-6050 stack (hot-glued
+to the floor) merges into an open honeycomb head; both print flat as one piece.
+A lid covers the grip and swings open on two pegs moulded on the lid, which pass
+through holes in the side walls near the head end and stand slightly proud.
+The lid has no slits: to fit or remove it, squeeze its sides so the skirts flex
+inward and the pegs slide down grooves in the side walls. The side walls rise
+to full height beside the hinge. The lid's head end is
+rounded about the hinge axis and the raised nose stops it at about 90 degrees.
+There is no latch.
 
 Run from the repository root: uv run PICOL-ball/cad/paddle.py
 Overwrites paddle.stl, paddle_lid.stl, paddle.step and paddle_preview.png.
-Handle CAD frame: X across grip, Y butt -> head, Z floor -> lid. paddle.stl is
-rotated about Z to fit the bed; the STEP keeps the CAD frame.
+CAD frame: X across grip, Y butt -> head, Z floor -> lid. paddle.stl is rotated
+about Z to fit the bed; the STEP keeps the CAD frame.
 Nominal CAD only: fit, hinge feel and strength still need physical checks.
 """
 from pathlib import Path
@@ -23,45 +26,61 @@ import numpy as np
 import trimesh
 import matplotlib.pyplot as plt
 from matplotlib.collections import PolyCollection
+from matplotlib.patches import Rectangle
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
-from handle import (box, outer_body, build as build_handle, LENGTH, WIDTH, HEIGHT,
-                    FLOOR, SPLIT, CAVITY_WIDTH, CAVITY_END, NECK_HALF_WIDTH, BED,
-                    BREADBOARD_WIDTH, BREADBOARD_LENGTH, BREADBOARD_HEIGHT,
-                    BREADBOARD_START, PICO_WIDTH, PICO_LENGTH, PICO_START)
+from handle import box, LENGTH, BED
 
 OUT = Path(__file__).resolve().parent
 
-# Hinged lid. A = inner face of each side wall. The hinge axis runs along X
-# through both pegs. Lid points within HINGE_R of the axis may lie on its head
-# side; everything else lies on the butt side, so the lid can swing open.
-A = CAVITY_WIDTH/2
+# Electronics stack (owner measurement): Pico 51 mm long, 25 mm wide where the
+# IMU overhangs, 8-9 mm tall, hot-glued to the floor with USB toward the butt.
+STACK_L, STACK_W, STACK_H, GLUE = 51.0, 25.0, 9.0, 0.5
+SIDE_GAP, TOP_GAP = 1.0, 1.5         # wire and placement room
+WALL, FLOOR, LID_T = 2.0, 1.6, 1.8
+A = STACK_W/2+SIDE_GAP               # inner face of each side wall
+WIDTH = 2*(A+WALL)
+SPLIT = FLOOR+GLUE+STACK_H+TOP_GAP   # wall top / lid underside
+HEIGHT = SPLIT+LID_T
+STACK_Y0 = WALL+SIDE_GAP
+STACK_Y1 = STACK_Y0+STACK_L
+USB_W = 13.0                         # cable plug opening through the butt wall
+# Comfort rounding: plan-view butt corners, long top and bottom edges.
+BUTT_R, TOP_R, BOTTOM_R = 5.0, 3.0, 2.5
+
+# Hinged lid. The hinge axis runs along X through both pegs. Lid points within
+# HINGE_R of the axis may lie on its head side; everything else lies on the
+# butt side, so the lid can swing open. The hinge zone sits beyond the
+# electronics so the skirts never sweep through them.
 CLEAR = 0.3                          # running clearance
-SKIRT_T, PEG_D, HOLE_D, PEG_TIP = 1.6, 4.0, 4.4, 0.5
-PEG_Z = 25.0                         # 1.4 mm of wall stays above each hole
-HINGE_R = HEIGHT-PEG_Z               # lid top surface radius about the axis
-PEG_Y = CAVITY_END-HINGE_R-CLEAR     # open lid clears the nose by CLEAR
-SKIRT_BOTTOM, SKIRT_START = PEG_Z-3.0, PEG_Y-6.0
-PEG_OUT = WIDTH/2-0.3                # peg tip just inside the outer wall face
+SKIRT_T, SKIRT_HALF = 1.0, 2.6       # skirt around each peg
+PEG_D, HOLE_D, PEG_TIP, PEG_PROUD = 4.0, 4.4, 0.5, 2.0
+PEG_Z = SPLIT-1.4-HOLE_D/2           # wall above each hole (raised to full height)
+HINGE_R = HEIGHT-PEG_Z
+PEG_Y = STACK_Y1+0.5+np.hypot(SKIRT_HALF, SKIRT_HALF)
+CAVITY_END = PEG_Y+HINGE_R+CLEAR     # open lid clears the nose by CLEAR
 SKIRT_OUT = A-CLEAR
-# Lid strips over the wall tops must stay this far behind the axis, or they
-# would swing down into the walls.
-OVER_WALL_END = PEG_Y-(SPLIT-PEG_Z)-CLEAR
-# Assembly arms: slits free X=ARM_INNER..edge from ARM_ROOT to the hinge end.
-ARM_INNER, SLIT, ARM_LENGTH = 17.0, 2.5, 40.0
+PEG_OUT = WIDTH/2+PEG_PROUD          # pegs pass through the wall and stand proud
+# Beside the hinge the side walls rise to full height from ARM_ROOT; the lid's
+# strips over the walls end WALL_GAP before them. No slits (owner decision):
+# fitting relies on the lid and skirts flexing.
+ARM_INNER, ARM_LENGTH, WALL_GAP = SKIRT_OUT-SKIRT_T, 16.0, 1.0
 ARM_ROOT = PEG_Y-ARM_LENGTH
-RELEASE = PEG_OUT-A+CLEAR            # squeeze needed for a peg tip to clear
+# A groove in each wall's inner face runs from the top down to the hole, so a
+# peg only has to retract to the groove floor to drop in or lift out. The outer
+# WALL-GROOVE skin above the hole keeps the peg captured.
+GROOVE = 1.4
+RELEASE = PEG_OUT-(A+GROOVE)+CLEAR   # squeeze needed for a peg tip to clear
 
 # Head lies on the bed in the tray floor plane, so it prints flat without
 # support. Its mid-plane is therefore below the grip centre.
-THICKNESS = 12.0
+THICKNESS = HEIGHT                   # head and neck flush with the grip
 FACE_WIDTH, FACE_LENGTH, NECK_EXPOSED = 100.0, 105.0, 10.0
 FACE_Y0 = LENGTH+NECK_EXPOSED
 FACE_Y1 = FACE_Y0+FACE_LENGTH
 TOP_RADIUS, BOTTOM_RADIUS, BORDER, NECK_FILLET = 35.0, 20.0, 4.0, 5.0
-NECK_HALF = NECK_HALF_WIDTH          # flush with the handle end face
-THROAT = [(-NECK_HALF, LENGTH-1), (NECK_HALF, LENGTH-1), (NECK_HALF, FACE_Y0+2),
+NECK_HALF = WIDTH/2                  # neck continues the grip section
+THROAT = [(-NECK_HALF, LENGTH-6), (NECK_HALF, LENGTH-6), (NECK_HALF, FACE_Y0+2),
           (24.0, FACE_Y0+12), (-24.0, FACE_Y0+12), (-NECK_HALF, FACE_Y0+2)]
-GUSSET_HEIGHT, GUSSET_LENGTH = 20.0, 16.0
 
 # Honeycomb: explicit through-openings, no face skins. 1.2 mm ribs are three
 # 0.4 mm nozzle lines. Clipped edge cells below the fraction stay solid.
@@ -90,28 +109,45 @@ def x_rod(radius, y, z, x0, x1):
             .circle(radius).extrude(abs(x1-x0)))
 
 
-def build_tray(original):
-    """Original tray, bolt tab removed, nose raised flush with the closed lid,
-    and a hinge hole through each side wall."""
-    tray = original.cut(box(-50, 50, LENGTH, LENGTH+60, -1, HEIGHT+1))
-    tray = tray.union(outer_body().intersect(box(-50, 50, CAVITY_END, LENGTH,
-                                                 SPLIT-0.01, HEIGHT)))
+def outer_body():
+    """Grip, neck and head outline as one flush body, every outer edge rounded."""
+    w = WIDTH/2
+    grip = box(-w, w, 0, FACE_Y0+12, 0, HEIGHT).edges("|Z and <Y").fillet(BUTT_R)
+    face = rounded_rect(FACE_WIDTH, FACE_Y0, FACE_Y1, BOTTOM_RADIUS, TOP_RADIUS,
+                        0, HEIGHT)
+    body = grip.union(face)
+    for x in (-w, w):
+        corner = cq.selectors.BoxSelector((x-0.5, FACE_Y0-0.5, -1),
+                                          (x+0.5, FACE_Y0+0.5, HEIGHT+1))
+        body = body.edges(corner).fillet(NECK_FILLET)
+    body = body.faces(">Z").edges().fillet(TOP_R)
+    return body.faces("<Z").edges().fillet(BOTTOM_R)
+
+
+def build_tray(body):
+    """Grip below the lid, electronics pocket, USB opening and hinge holes.
+    The nose beyond the pocket stays full height, flush with the closed lid."""
+    tray = body.cut(box(-50, 50, -1, CAVITY_END, SPLIT, HEIGHT+1))
+    pocket = box(-A, A, WALL, CAVITY_END, FLOOR, HEIGHT+1)
+    tray = tray.cut(pocket.edges("|Z and <Y").fillet(BUTT_R-WALL))
+    tray = tray.cut(box(-USB_W/2, USB_W/2, -1, WALL+1, FLOOR, HEIGHT+1))
+    for side in (-1, 1):
+        raised = box(*sorted((side*A, side*50)), ARM_ROOT, CAVITY_END, SPLIT-0.01, HEIGHT)
+        tray = tray.union(body.intersect(raised))
     for side in (-1, 1):
         tray = tray.cut(x_rod(HOLE_D/2, PEG_Y, PEG_Z, side*(A-0.5), side*(WIDTH/2+1)))
+        tray = tray.cut(box(*sorted((side*(A-0.5), side*(A+GROOVE))),
+                            PEG_Y-HOLE_D/2, PEG_Y+HOLE_D/2, PEG_Z, HEIGHT+1))
     return tray
 
 
 def arm_parts(side):
-    """One arm's skirt and hinge peg."""
-    x_skirt = sorted((side*(SKIRT_OUT-SKIRT_T), side*SKIRT_OUT))
-    skirt = box(*x_skirt, SKIRT_START, PEG_Y+HINGE_R, SKIRT_BOTTOM, SPLIT+0.01)
+    """One arm's skirt and moulded hinge peg."""
+    skirt = box(*sorted((side*ARM_INNER, side*SKIRT_OUT)), PEG_Y-SKIRT_HALF,
+                PEG_Y+SKIRT_HALF, PEG_Z-SKIRT_HALF, SPLIT+0.01)
     peg = x_rod(PEG_D/2, PEG_Y, PEG_Z, side*(SKIRT_OUT-0.5), side*PEG_OUT)
     peg = peg.faces(">X" if side > 0 else "<X").chamfer(PEG_TIP)
     return skirt.union(peg)
-
-
-def arm_strip(side):
-    return box(*sorted((side*ARM_INNER, side*30)), ARM_ROOT, LENGTH+1, 0, HEIGHT+1)
 
 
 def swing_envelope():
@@ -119,22 +155,20 @@ def swing_envelope():
     return box(-50, 50, -5, PEG_Y, 0, 40).union(x_rod(HINGE_R, PEG_Y, PEG_Z, -30, 30))
 
 
-def build_lid(squeeze=0.0):
-    """Closed lid. squeeze>0 moves both arms inward rigidly, approximating the
-    squeezed assembly state for clearance checks only."""
-    cap = outer_body().intersect(box(-50, 50, -1, LENGTH+1, SPLIT, HEIGHT))
+def build_lid(body, squeeze=0.0):
+    """Closed lid. squeeze>0 moves both skirts and pegs inward rigidly,
+    approximating the squeezed fitting state for clearance checks only."""
+    cap = body.intersect(box(-50, 50, -1, CAVITY_END, SPLIT, HEIGHT+1))
     for side in (-1, 1):
-        cap = cap.cut(box(*sorted((side*(ARM_INNER-SLIT), side*ARM_INNER)),
-                          ARM_ROOT, LENGTH+1, SPLIT-1, HEIGHT+1))
-        cap = cap.cut(box(*sorted((side*SKIRT_OUT, side*30)), OVER_WALL_END,
+        cap = cap.cut(box(*sorted((side*SKIRT_OUT, side*30)), ARM_ROOT-WALL_GAP,
                           LENGTH+1, SPLIT-0.01, HEIGHT+1))
     envelope = swing_envelope()
     if not squeeze:
         return cap.union(arm_parts(-1)).union(arm_parts(1)).intersect(envelope)
-    parts = [cap.cut(arm_strip(-1)).cut(arm_strip(1)).intersect(envelope).val()]
+    parts = [cap.intersect(envelope).val()]
     for side in (-1, 1):
-        arm = cap.intersect(arm_strip(side)).union(arm_parts(side)).intersect(envelope)
-        parts.append(arm.translate((-side*squeeze, 0, 0)).val())
+        parts.append(arm_parts(side).intersect(envelope)
+                     .translate((-side*squeeze, 0, 0)).val())
     return cq.Workplane("XY").add(cq.Compound.makeCompound(parts))
 
 
@@ -151,20 +185,8 @@ def cell_centres():
             for i in range(-columns, columns+1) for y in rows]
 
 
-def build_head():
-    face = rounded_rect(FACE_WIDTH, FACE_Y0, FACE_Y1, BOTTOM_RADIUS, TOP_RADIUS,
-                        0, THICKNESS)
-    head = face.union(prism(THROAT))
-    for x in (-NECK_HALF, NECK_HALF):
-        corner = cq.selectors.BoxSelector((x-0.5, FACE_Y0-0.5, -1),
-                                          (x+0.5, FACE_Y0+0.5, THICKNESS+1))
-        head = head.edges(corner).fillet(NECK_FILLET)
-    gusset = (cq.Workplane("YZ").polyline([
-        (LENGTH-1, 0), (LENGTH-1, GUSSET_HEIGHT),
-        (LENGTH+GUSSET_LENGTH, THICKNESS), (LENGTH+GUSSET_LENGTH, 0)]).close()
-        .extrude(NECK_HALF, both=True))
-    head = head.union(gusset)
-
+def honeycomb():
+    """Through-open hex cells inside the face border, clear of the throat."""
     inner = rounded_rect(FACE_WIDTH-2*BORDER, FACE_Y0+BORDER, FACE_Y1-BORDER,
                          BOTTOM_RADIUS-BORDER, TOP_RADIUS-BORDER, -1, THICKNESS+1)
     region = inner.cut(prism(THROAT, -2, THICKNESS+2))
@@ -173,15 +195,15 @@ def build_head():
     clipped = cells.intersect(region).solids().vals()
     openings = [s for s in clipped
                 if s.Volume() >= MIN_CELL_FRACTION*CELL_AREA*(THICKNESS+2)]
-    head = head.cut(cq.Compound.makeCompound(openings))
-    return head, openings, len(clipped)-len(openings)
+    return openings, len(clipped)-len(openings)
 
 
 def build():
-    original, _, _ = build_handle()
-    tray = build_tray(original)
-    head, openings, dropped = build_head()
-    return tray.union(head), tray, original, build_lid(), openings, dropped
+    body = outer_body()
+    tray = build_tray(body)
+    openings, dropped = honeycomb()
+    paddle = tray.cut(cq.Compound.makeCompound(openings))
+    return paddle, tray, body, build_lid(body), openings, dropped
 
 
 def footprint(shape):
@@ -203,36 +225,34 @@ def overlap(a, b):
     return a.intersect(b).val().Volume()
 
 
-def validate(paddle, original, lid, openings, dropped):
+def stack_envelope():
+    return box(-STACK_W/2, STACK_W/2, STACK_Y0, STACK_Y1, FLOOR, FLOOR+GLUE+STACK_H)
+
+
+def validate(paddle, body, lid, openings, dropped):
     for name, shape in (("paddle", paddle), ("lid", lid)):
         assert shape.val().isValid(), f"Invalid BREP: {name}"
         assert len(shape.solids().vals()) == 1, f"Disconnected {name}"
-    # Below the hinge holes the original compact handle is unchanged.
-    keep = box(-50, 50, -1, LENGTH-1, -1, PEG_Z-HOLE_D/2-0.1)
-    assert abs(overlap(paddle, keep)-overlap(original, keep)) < 1e-3, "Cavity changed"
-    # Hinge: seats closed, pegs stop it lifting off, cannot swing past closed,
-    # swings open freely to the nose stop; squeezed arms let it lift out.
+    # Hinge: closes, pegs stop it lifting, cannot swing past closed, swings
+    # open to the nose stop without touching the electronics; with the skirts
+    # squeezed in it lifts out along the wall grooves.
+    hinged = lid
     assert overlap(paddle, lid) < 1e-6, "Lid collides when closed"
     assert overlap(paddle, lid.translate((0, 0, 0.5))) > 1e-3, "Pegs do not hold"
     assert overlap(paddle, swing(lid, -1)) > 1e-3, "Lid swings below closed"
+    stack = stack_envelope()
+    usb = box(-USB_W/2+1, USB_W/2-1, -20, STACK_Y0, FLOOR+1, SPLIT-1)
+    for part, label in ((paddle, "paddle"), (hinged, "lid")):
+        assert overlap(part, stack) < 1e-6, f"{label} hits the electronics"
+        assert overlap(part, usb) < 1e-6, f"{label} blocks the USB plug"
     opening = 0
-    while opening < 150 and overlap(paddle, swing(lid, opening+5)) < 1e-6:
+    while opening < 150 and overlap(paddle, swing(hinged, opening+5)) < 1e-6:
         opening += 5
+        assert overlap(stack, swing(hinged, opening)) < 1e-6, f"Lid hits stack at {opening}°"
     assert opening >= 85, f"Lid only opens {opening}°"
-    squeezed = build_lid(squeeze=RELEASE)
+    squeezed = build_lid(body, squeeze=RELEASE)
     for dz in (0, 2, 6, 15):
         assert overlap(paddle, squeezed.translate((0, 0, dz))) < 1e-6, f"Jams at {dz} mm"
-    envelopes = {
-        "breadboard": box(-BREADBOARD_WIDTH/2, BREADBOARD_WIDTH/2, BREADBOARD_START,
-                          BREADBOARD_START+BREADBOARD_LENGTH, FLOOR+0.5,
-                          FLOOR+0.5+BREADBOARD_HEIGHT),
-        "Pico": box(-PICO_WIDTH/2, PICO_WIDTH/2, PICO_START, PICO_START+PICO_LENGTH,
-                    FLOOR+0.5+BREADBOARD_HEIGHT, 26.7),
-        "USB corridor": box(-8, 8, -20, 4, 8, 26.7),
-    }
-    for name, envelope in envelopes.items():
-        for part in (paddle, lid):
-            assert overlap(part, envelope) < 1e-6, f"{name} clearance"
     bb = paddle.val().BoundingBox()
     angle, extent = best_rotation(footprint(paddle))
     assert extent.max()+2*BRIM <= BED and bb.zlen < BED, "Does not fit the bed"
@@ -248,15 +268,19 @@ def validate(paddle, original, lid, openings, dropped):
     print(f"Honeycomb: {len(openings)} through-openings ({CELL:.1f} mm across flats, "
           f"{RIB:.1f} mm ribs); smallest clipped opening {smallest:.1f} mm^2; "
           f"{dropped} edge slivers left solid.")
-    print(f"Head plane Z 0..{THICKNESS:.1f}; centre {HEIGHT/2-THICKNESS/2:.1f} mm "
-          "below grip centre.")
-    strain = 1.5*(WIDTH/2-ARM_INNER)*RELEASE/ARM_LENGTH**2
+    print(f"Grip: {WIDTH:.1f} x {HEIGHT:.1f} mm section, {LENGTH:.1f} mm long; "
+          f"inner box {2*A:.1f} wide x {SPLIT-FLOOR:.1f} deep x {CAVITY_END-WALL:.1f} long "
+          f"(stack {STACK_L:.0f} x {STACK_W:.0f} x {STACK_H:.0f}).")
+    print(f"Neck and head flush with the grip: {WIDTH:.0f} mm wide neck, "
+          f"{THICKNESS:.1f} mm thick throughout.")
     print(f"Hinge: axis Y={PEG_Y:.1f}, Z={PEG_Z:.1f}; lid swings open {opening}° "
-          f"(next 5° hits the nose stop). Assembly squeeze {RELEASE:.2f} mm per arm, "
-          f"bending strain ≈ {strain*100:.1f}% (estimate).")
-    print("Checks passed: valid single solids, cavity unchanged below the hinge holes, "
-          "lid closes/held by pegs/swings open/lifts out when squeezed, component "
-          "clearances, bed fit.")
+          f"(next 5° hits the nose stop). Ø{PEG_D:.0f} pegs through Ø{HOLE_D} wall holes, "
+          f"{PEG_PROUD} mm proud.")
+    print(f"Fitting: no slits; each skirt must flex {RELEASE:.1f} mm inward for its peg to "
+          "drop down the wall groove (flex not verified).")
+    print("Checks passed: valid single solids; lid closes, pegs hold, swings open "
+          "without touching the electronics, lifts out when squeezed; stack and USB "
+          "clearances; bed fit.")
     return angle, opening
 
 
@@ -264,17 +288,17 @@ def genus(path):
     return (2-trimesh.load_mesh(path).euler_number)//2
 
 
-def export_stl(shape, name, expected_genus=None):
+def export_stl(shape, name, expected_genus=None, bodies=1):
     path = OUT / f"{name}.stl"
     cq.exporters.export(shape, str(path), tolerance=0.05, angularTolerance=0.1)
     mesh = trimesh.load_mesh(path)
     assert mesh.is_watertight and mesh.is_winding_consistent and mesh.volume > 0
-    assert len(mesh.split()) == 1
+    assert len(mesh.split()) == bodies
     assert max(mesh.extents[:2])+2*BRIM <= BED
     if expected_genus is not None:
         assert genus(path) == expected_genus, f"{name}: genus {genus(path)}"
-    print(f"{path.name}: closed single mesh, {len(mesh.faces)} triangles, "
-          f"genus {genus(path)}")
+    topology = f"genus {genus(path)}" if bodies == 1 else f"{bodies} separate bodies"
+    print(f"{path.name}: closed mesh, {len(mesh.faces)} triangles, {topology}")
     return path
 
 
@@ -306,7 +330,7 @@ def preview(paddle, lid, openings, angle, opening):
     ax.set_box_aspect((140, FACE_Y1+10, 90), zoom=1.3)
     ax.view_init(elev=38, azim=-62)
     ax.set_axis_off()
-    ax.set_title(f"LID SWUNG OPEN 70° OF {opening}° ABOUT THE HINGE PEGS", fontsize=11,
+    ax.set_title(f"LID SWUNG OPEN 70° OF {opening}° ON ITS PEGS", fontsize=11,
                  loc="left", color=ink)
 
     top = fig.add_subplot(grid[0, 1])
@@ -326,13 +350,15 @@ def preview(paddle, lid, openings, angle, opening):
         top.annotate("", xy=start, xytext=end, arrowprops={"arrowstyle": "<->", "color": ink})
         top.text(*pos, label, rotation=rot, ha="center", va="center", color=ink, fontsize=9)
     for xy, text in [((FACE_WIDTH/2-10, FACE_Y1-35), f"{len(openings)} open hexagons\n"
-                      f"{CELL:.0f} mm, {RIB} mm ribs, {THICKNESS:.0f} mm thick"),
-                     ((NECK_HALF, LENGTH+5), "Solid neck + gusset\nno bolts"),
-                     ((WIDTH/2, PEG_Y), "Hinge pegs in side-wall\nholes; lid swings up"),
-                     ((ARM_INNER-SLIT/2, ARM_ROOT+10), "Slits: squeeze sides to\nfit pegs at assembly"),
-                     ((0, 15), "Lid covers top;\nUSB hole enclosed")]:
+                      f"{CELL:.0f} mm, {RIB} mm ribs, {THICKNESS:.1f} mm thick"),
+                     ((NECK_HALF, LENGTH+5), "Neck flush with grip\nsame section, no bolts"),
+                     ((PEG_OUT, PEG_Y), f"Lid pegs {PEG_PROUD:.0f} mm proud;\nlid swings up"),
+                     ((SKIRT_OUT, ARM_ROOT+2), "No slits: squeeze lid\nsides to fit the pegs"),
+                     ((0, 15), f"Stack {STACK_L:.0f}×{STACK_W:.0f}×{STACK_H:.0f} mm\nhot-glued (dashed)")]:
         top.annotate(text, xy=xy, xytext=(FACE_WIDTH/2+18, xy[1]), fontsize=9, color=ink,
                      va="center", arrowprops={"arrowstyle": "-", "color": "#66827a"})
+    top.add_patch(Rectangle((-STACK_W/2, STACK_Y0), STACK_W, STACK_L, facecolor="none",
+                            edgecolor="white", linestyle="--", linewidth=1.2))
     top.set(xlim=(-FACE_WIDTH/2-22, FACE_WIDTH/2+80), ylim=(-5, FACE_Y1+18), aspect="equal")
     top.set_axis_off()
     top.set_title("TOP VIEW, LID CLOSED", fontsize=11, loc="left", color=ink)
@@ -343,13 +369,13 @@ def preview(paddle, lid, openings, angle, opening):
     for shape, color in ((paddle, orange), (lid, slate)):
         cut.add_collection(PolyCollection(section_triangles(shape, y), facecolors=color,
                                           edgecolors=color, linewidths=0.2))
-    cut.text(WIDTH/2+6, HEIGHT-1, f"{SLIT} mm slits free the arms", fontsize=8,
+    cut.text(WIDTH/2+6, HEIGHT-1, f"{SKIRT_T} mm skirt, no slit", fontsize=8,
              color=ink, va="center")
-    cut.text(WIDTH/2+6, PEG_Z, f"Ø{PEG_D:.0f} hinge peg in Ø{HOLE_D} hole", fontsize=8,
+    cut.text(WIDTH/2+6, PEG_Z, f"Ø{PEG_D:.0f} peg through Ø{HOLE_D} hole", fontsize=8,
              color=ink, va="center")
-    cut.text(WIDTH/2+6, 10, f"cavity {CAVITY_WIDTH:.1f} mm wide,\nunchanged", fontsize=8,
+    cut.text(WIDTH/2+6, 3, f"grip {WIDTH:.0f} × {HEIGHT:.1f} mm, rounded", fontsize=8,
              color=soft, va="center")
-    cut.set(xlim=(-WIDTH/2-3, WIDTH/2+55), ylim=(-2, HEIGHT+2), aspect="equal")
+    cut.set(xlim=(-WIDTH/2-3, WIDTH/2+45), ylim=(-2, HEIGHT+2), aspect="equal")
     cut.set_axis_off()
     cut.set_title(f"CROSS-SECTION AT Y = {y:.0f} mm", fontsize=11, loc="left", color=ink)
 
@@ -365,9 +391,9 @@ def preview(paddle, lid, openings, angle, opening):
 
 
 def main():
-    paddle, tray, original, lid, openings, dropped = build()
-    angle, opening = validate(paddle, original, lid, openings, dropped)
-    reference = export_stl(tray, "_tray_genus")
+    paddle, tray, body, lid, openings, dropped = build()
+    angle, opening = validate(paddle, body, lid, openings, dropped)
+    reference = export_stl(tray.rotate((0, 0, 0), (0, 0, 1), angle), "_tray_genus")
     base = genus(reference)
     reference.unlink()
     export_stl(paddle.rotate((0, 0, 0), (0, 0, 1), angle), "paddle", base+len(openings))

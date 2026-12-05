@@ -789,3 +789,63 @@ Earlier AI-assisted work (2026-11-12 to 2026-12-02, M0 prototype and handle CAD)
 **Files:** audio/*.m4a (sources), desktop/assets/*.wav, desktop/audio.py, desktop/app.py, desktop/device.py, desktop/duel.py and the session log.
 
 **Checks:** Four stroke clips and the generic fallback loaded and each played once in a synthetic sequence. Demo smoke passed. Physical speaker and paddle check pending.
+
+## Slim grip around the electronics, 2026-12-04
+
+**Prompt:** Pico board is 51 × 21 mm, 25 mm wide with the IMU attached, 8–9 mm tall stacked; it will be hot-glued to the floor. Significantly reduce the handle to the components' size while keeping the total handle length; shorter lid slits, longer pegs that go all the way through the holes; round off all edges for comfort.
+
+**Summary:** Rewrote the grip in `cad/paddle.py` as a self-contained rounded body sized to the stack (31 × 14.4 mm section, inner box 27 × 11 × 61.9 mm, same 93.3 mm length). Pegs now pass flush through the walls; slits shortened to 26 mm; hinge zone placed beyond the stack. Head perimeter rounded; gusset dropped. Not committed.
+
+**Files:** `cad/paddle.py`, `cad/paddle.stl`, `cad/paddle_lid.stl`, `cad/paddle.step`, `cad/paddle_preview.png`, `cad/head_plan.md`, `PROMPT_LOG.md`.
+
+**Test status:** Script checks pass (lid closes/holds/swings clear of the stack/lifts out when squeezed, stack and USB clearances, bed fit, watertight STLs with expected genus). Estimated assembly bending strain ≈1.9%, near PLA's limit. Not sliced or printed. No desktop/firmware code changed, so unit tests were not run.
+
+## Push-in hinge pins, 2026-12-04
+
+**Prompt:** Make the cover slits even shorter and the pegs longer outwards. (After a warning that this would crack PLA, owner said to do whatever is best.)
+
+**Summary:** Replaced the moulded pegs and squeeze arms with two separate push-in hinge pins (Ø4 shaft, Ø7 × 1.5 mm head proud of the grip) through the wall holes into holes in the lid skirts. The lid has no slits. Added `paddle_pins.stl`. Not committed.
+
+**Files:** `cad/paddle.py`, `cad/paddle.stl`, `cad/paddle_lid.stl`, `cad/paddle_pins.stl`, `cad/paddle.step`, `cad/paddle_preview.png`, `cad/head_plan.md`, `PROMPT_LOG.md`.
+
+**Test status:** Script checks pass (lid and pins close without collision, pins fit and hold, lid swings 0–90° clear of the stack, lifts out with pins pulled, stack and USB clearances, bed fit, watertight STLs). Not sliced or printed. No desktop/firmware code changed, so unit tests were not run.
+
+## Flush neck, 2026-12-04
+
+**Prompt:** Make the neck flush with the handle.
+
+**Summary:** `cad/paddle.py` now builds grip, neck and head as one outline extruded to 14.4 mm and rounded once; the neck keeps the 31 mm grip width and the head matches the grip thickness. Not committed.
+
+**Files:** `cad/paddle.py`, `cad/paddle.stl`, `cad/paddle_lid.stl`, `cad/paddle_pins.stl`, `cad/paddle.step`, `cad/paddle_preview.png`, `cad/head_plan.md`, `PROMPT_LOG.md`.
+
+**Test status:** Script checks pass (lid/pins/hinge, stack and USB clearances, bed fit, watertight STLs with expected genus). Not sliced or printed. No desktop/firmware code changed, so unit tests were not run.
+
+## Moulded lid pegs with short slits, 2026-12-04
+
+**Prompt:** No separate pins; use pegs on the cover lid.
+
+**Summary:** Restored moulded Ø4 pegs on the lid skirts, 1.0 mm proud of the grip. Arms narrowed to the 1.4 mm skirt strip with 20 mm slits; side walls raised to full height beside the arms. Removed the pin part and `paddle_pins.stl`. Not committed.
+
+**Files:** `cad/paddle.py`, `cad/paddle.stl`, `cad/paddle_lid.stl`, `cad/paddle.step`, `cad/paddle_preview.png`, `cad/head_plan.md`, `PROMPT_LOG.md`.
+
+**Test status:** Script checks pass (lid closes, pegs hold, swings 0–90° clear, lifts out when squeezed, stack and USB clearances, bed fit, watertight STLs). Estimated assembly strain ≈1.7%. Not sliced or printed. No desktop/firmware code changed, so unit tests were not run.
+
+## Shorter slits, longer pegs, 2026-12-04
+
+**Prompt:** Make the slits shorter and the pegs longer; follow the instruction.
+
+**Summary:** Slits 20 → 16 mm; pegs 1.0 → 2.0 mm proud. Added a 1.4 mm inner-wall groove from the top down to each hinge hole and thinned the arms to 1.0 mm so the 2.9 mm squeeze stays near 1.7% estimated strain. Not committed.
+
+**Files:** `cad/paddle.py`, `cad/paddle.stl`, `cad/paddle_lid.stl`, `cad/paddle.step`, `cad/paddle_preview.png`, `cad/head_plan.md`, `PROMPT_LOG.md`.
+
+**Test status:** Script checks pass (lid closes, pegs hold, swings 0–90° clear, lifts out when squeezed, stack and USB clearances, bed fit, watertight STLs). Not sliced or printed. No desktop/firmware code changed, so unit tests were not run.
+
+## Remove lid slits, 2026-12-04
+
+**Prompt:** Fill the slits; we don't need them since the material bends easily.
+
+**Summary:** Removed the slits from the lid; pegs, grooves and raised walls unchanged. Fitting now relies on the lid sides flexing 2.9 mm per skirt (unverified). Owner asked to pull, commit and push all paddle changes since `8c039c1`.
+
+**Files:** `cad/paddle.py`, `cad/paddle.stl`, `cad/paddle_lid.stl`, `cad/paddle.step`, `cad/paddle_preview.png`, `cad/head_plan.md`, `PROMPT_LOG.md`.
+
+**Test status:** Script checks pass (lid closes, pegs hold, swings 0–90° clear, lifts out with skirts moved in, stack and USB clearances, bed fit, watertight STLs). Flex needed to fit the lid is not verified. No desktop/firmware code changed, so unit tests were not run.

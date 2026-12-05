@@ -149,3 +149,80 @@ down), [paddle.step](paddle.step), [paddle_preview.png](paddle_preview.png).
 
 **Next action:** slice and print; check hinge friction, peg fit, squeeze effort
 and whether the lid stays shut during swings.
+
+### Slim grip sized to the electronics, 2026-12-04
+
+Owner measured the Pico 2 + MPU-6050 stack at 51 × 25 × 8–9 mm (25 mm where the
+IMU overhangs), to be hot-glued to the floor, and asked for a much smaller grip
+around it, the same total length, rounded edges, shorter lid slits and pegs
+that pass all the way through the wall holes. `paddle.py` no longer reuses the
+bolt-on handle geometry.
+
+- Grip 31 × 14.4 mm (was 43.2 × 30.4), 93.3 mm long, all handled edges rounded
+  (plan butt corners r5, top edges r3, bottom r2.5); head perimeter r2/r1.
+  Head mid-plane now 1.2 mm below the grip centre.
+- Inner box 27 wide × 11 deep × 61.9 long: 1 mm side clearance, 0.5 mm glue,
+  1.5 mm wire room above the stack; the hinge zone sits beyond the stack so the
+  opening lid never sweeps through it. USB opening 13 mm wide at the butt.
+- Hinge axis Y=58.2, Z=9.0; pegs Ø4 run flush through 2 mm walls into Ø4.4 holes.
+  Slits 26 mm (was 40). Assembly squeeze 2.3 mm per arm, estimated bending
+  strain ≈1.9%: near PLA's limit, so fit the lid gently; PETG is safer.
+- Overall 100 × 208.3 × 14.4 mm, ≈90 g solid PLA; lid 4 g. Rotated footprint
+  177 mm. Checks: lid closes, pegs hold, swings 0–90° clear of the stack, lifts
+  out when squeezed; stack and USB clearances; bed fit; watertight STLs.
+
+### Push-in hinge pins instead of squeeze arms, 2026-12-04
+
+Owner asked for even shorter slits and pegs that stick out further. Together
+those would need about 8% bending strain in the lid arms (PLA cracks at about
+2–3%), so with the owner's go-ahead the moulded pegs became two separate pins.
+A snap-down wall slot was rejected because removing the lid would slide its
+skirts into the 25 mm stack.
+
+- No slits: the lid never flexes. Skirts under the lid edges carry Ø4.0 holes.
+- Pins (`paddle_pins.stl`, print head down): Ø4 shaft through the Ø4.4 wall hole
+  into the skirt hole, Ø7 × 1.5 mm rounded head proud of the grip. They push in
+  from outside; pull them to remove the lid. Printed skirt holes run slightly
+  small, so the pins should be snug in the lid and turn in the wall.
+- Checks: lid and pins close without collision, pins fit the skirt holes and
+  hold the lid down, lid swings 0–90° clear of the stack, lifts straight out
+  once the pins are pulled; STEP holds paddle, lid and both pins.
+
+### Flush neck, 2026-12-04
+
+Owner asked for the neck to be flush with the handle. Grip, neck and head are
+now one outline extruded to the grip height and rounded once (top r3, bottom
+r2.5): the neck keeps the full 31 mm grip width with no taper, and the head is
+14.4 mm thick like the grip, so top and bottom surfaces run flush end to end.
+Solid geometry ≈105 g PLA (was ≈90 g). All script checks still pass.
+
+### Moulded lid pegs again, 2026-12-04
+
+Owner rejected the separate pins and asked for pegs on the lid. To keep short
+slits with pegs standing proud, each assembly arm is now only the 1.4 mm skirt
+strip and the side walls rise to full height beside it (lid strips over the
+walls end 1 mm before the raised section).
+
+- Ø4 pegs moulded on the lid skirts pass through the Ø4.4 wall holes and stand
+  1.0 mm proud of the grip. No separate parts; `paddle_pins.stl` removed.
+- Slits 20 mm long, 3.6 mm wide. Squeeze 3.3 mm per arm to fit; estimated
+  bending strain ≈1.7% (1.4 mm arms). Fit gently; PETG is safer than PLA.
+- Checks: lid closes, pegs hold, swings 0–90° clear of the stack and the raised
+  walls, lifts out when squeezed; stack and USB clearances; bed fit;
+  watertight STLs.
+
+### Shorter slits, longer pegs, 2026-12-04
+
+Owner asked again for shorter slits and longer pegs. Slits 16 mm (was 20); pegs
+2.0 mm proud of the grip (was 1.0). To keep the squeeze within PLA's range, a
+1.4 mm-deep groove in each wall's inner face runs from the top down to the
+hole (a 0.6 mm outer skin still captures the peg), and the arms are 1.0 mm
+wide. Squeeze 2.9 mm per arm; estimated strain ≈1.7%. All script checks pass.
+
+### No slits, 2026-12-04
+
+Owner removed the slits ("material can bend easily"). The lid is now solid; to
+fit or remove it, the sides are squeezed so each skirt flexes 2.9 mm inward and
+its peg drops down the wall groove. That flex is not verified computationally;
+check it on the first print. All other script checks pass.
+
