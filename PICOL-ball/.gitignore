@@ -4,3 +4,6 @@ __pycache__/
 .venv/
 .env
 logs/
+
+# Raw phone photos/videos (about 680 MB, some files over 100 MB). Web copies live in report/web/.
+photos/

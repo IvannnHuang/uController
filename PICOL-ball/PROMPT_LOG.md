@@ -849,3 +849,72 @@ Earlier AI-assisted work (2026-11-12 to 2026-12-02, M0 prototype and handle CAD)
 **Files:** `cad/paddle.py`, `cad/paddle.stl`, `cad/paddle_lid.stl`, `cad/paddle.step`, `cad/paddle_preview.png`, `cad/head_plan.md`, `PROMPT_LOG.md`.
 
 **Test status:** Script checks pass (lid closes, pegs hold, swings 0–90° clear, lifts out with skirts moved in, stack and USB clearances, bed fit, watertight STLs). Flex needed to fit the lid is not verified. No desktop/firmware code changed, so unit tests were not run.
+
+## Final report draft site and 3D paddle viewer, 2026-12-04
+
+**Prompt:** Start the HTML report page; add an interactive 3D rendering of the paddle; store the final report requirements in the repo; group approves both website and YouTube inclusion; the page must render on most computers and follow the course submission rules; use the scroll-driven philosophy from the zkarim28.github.io portfolio.
+
+**Summary:** Added `docs/ref/final-report-requirements.md`, with the requirements, the permission decisions and the submission procedure. Added `report/web/`: a self-contained draft report covering every required section, with seven scroll-driven stories and Appendix A (both approvals). It has a dependency-free WebGL paddle viewer with a working lid hinge and a static-image fallback. `tools/report_assets.py` exports the CAD meshes and real recorded stroke traces. `tools/package_report.py` checks filenames, link case, relative links and external loads, then builds the netid-named ZIP. TODO markers flag content that is not yet known (netids, latency, scope traces, new-player results, photos, member AI notes, task split). Not committed.
+
+**Files:** `docs/ref/final-report-requirements.md`, `report/README.md`, `report/web/*`, `tools/report_assets.py`, `tools/package_report.py`, `PROMPT_LOG.md`, `docs/log/2026-12.md`.
+
+**Test status:** Headless Chrome (SwiftShader WebGL) screenshots of each story phase at 1280×800 and 500 px wide; first-frame viewer bug found and fixed. Packaging check passed on the real site and caught bad names, case mismatches, absolute links and CDN loads in a negative test. Not yet checked in Safari, Firefox or Windows browsers. No game or firmware code changed, so unit tests were not run.
+
+## Report site: 3D scenes, MathML, video hero, AI disclosure, 2026-12-04
+
+**Prompt:**
+- Make the page less verbose, with 3D animations even for simple graphs.
+- Typeset the math properly.
+- State at the bottom that AI helped design the site.
+- Add a large tennis or pickleball emoji next to the title.
+- Use the provided photos and videos for a hero like the zkarim28.github.io index page.
+
+**Summary:**
+- Trimmed the text throughout.
+- Added `report/web/scene3d.js`, a dependency-free WebGL engine with tubes, ribbons, spheres, grids, labels and lazy context management. It replaces `viewer.js`.
+- Rebuilt every story as a scroll-driven 3D scene: a swinging paddle, a pipeline packet, drift away from the real paddle, a recorded-stroke waterfall with DTW links, a timing track, benchmark bars, plus the paddle story and the free viewer.
+- Wrote the equations in native MathML.
+- Added a full-screen lab video hero with a large 🏓 and a photo/video opener collage.
+- Added `tools/report_media.py`, which converts the HEIC/HEVC originals to JPEG and H.264 MP4 with underscore names (the originals are untouched).
+- Added the AI disclosure to the footer.
+- Not committed.
+
+**Files:** `report/web/*` (`viewer.js` and `game_screen.png` removed), `report/README.md`, `tools/report_media.py`, `PROMPT_LOG.md`.
+
+**Test status:**
+- Headless Chrome (SwiftShader) screenshots of every scene at 1280×800 and 500 px wide, with no script errors.
+- Fixed a test-harness lazy-build issue, the swing camera and DTW equation overlap.
+- `tools/package_report.py` passes.
+- Not yet checked in Safari, Firefox or on Windows.
+- Unit tests were not run (no game code changed).
+
+
+## Report site: print clip, phone pass, portfolio page, 2026-12-05
+
+**Prompt:**
+- Show a short bit of the newest 3D-print video.
+- Make the site phone friendly.
+- Make a separate quick-view page, `picolball.html`, for the zkarim28.github.io repo.
+- Write a session note.
+- Commit and push.
+
+**Summary:**
+- Added `IMG_5284.MOV` as `clip_print.mp4` (4.7 s, 0.37 MB) in a new "Off the printer" section.
+- Phone fixes:
+  - Camera clip planes now scale with the portrait back-off; whole scenes were clipped on phones.
+  - The back-off covers the full horizontal field of view.
+  - The swing scene recentres on tall screens.
+  - Equation cards are full width and tag labels smaller on phones.
+  - A timer backs up `requestAnimationFrame`.
+  - Hidden sections no longer build scenes.
+- Built the portfolio page from the same engine and model.
+- Git-ignored the raw `photos/` folder, which has files over 100 MB.
+- Wrote `docs/checkpoints/2026-12-05-report-site.md`.
+
+**Files:** `report/web/{index.html,report.css,report.js,scene3d.js,clip_print*}`, `tools/report_media.py`, `.gitignore`, `docs/checkpoints/2026-12-05-report-site.md`, `docs/log/2026-12.md`, `PROMPT_LOG.md`. Portfolio repo: `picolball.html`, `assets/picolball/`.
+
+**Test status:**
+- Headless Chrome screenshots of every scene at a true 390 px (iframe) and at 500 px, plus the portfolio page at 390 and 1280 px.
+- No script errors.
+- Not yet checked on a real phone, in Safari or Firefox, or on Windows.
+- Unit tests were not run (no game code changed).

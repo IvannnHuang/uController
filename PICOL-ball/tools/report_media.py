@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+"""Convert the raw phone media in photos/ into small web files for report/web/.
+
+iPhone HEIC photos and HEVC .MOV videos do not play in every browser, and their
+names break the course filename rules. This writes JPEG photos and silent H.264
+MP4 clips (with JPEG posters) using only letters, digits and underscores.
+The originals in photos/ are never modified. Needs ffmpeg and macOS sips.
+
+Run from PICOL-ball/: python3 tools/report_media.py
+"""
+import subprocess
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SRC, OUT = ROOT / "photos", ROOT / "report" / "web"
+
+PHOTOS = {  # source -> web name
+    "IMG_5268.HEIC": "photo_board", "IMG_5269.HEIC": "photo_duel",
+    "IMG_5270.HEIC": "photo_screen", "IMG_5275 2.HEIC": "photo_lab",
+}
+# source, web name, start s, length s, output width x height
+CLIPS = [
+    ("IMG_5276.MOV", "hero_wide", 2.0, 10.0, "1280:720"),
+    ("IMG_5273.MOV", "hero_tall", 1.0, 8.0, "720:1280"),
+    ("IMG_5272.MOV", "clip_screen", 1.0, 8.0, "540:960"),
+    ("IMG_5274.MOV", "clip_room", 2.0, 8.0, "960:540"),
+    ("IMG_5284.MOV", "clip_print", 0.0, 4.7, "540:960"),
+]
+
+
+def run(*cmd):
+    subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def main():
+    for src, name in PHOTOS.items():
+        run("sips", "-s", "format", "jpeg", "-s", "formatOptions", "78", "-Z", "1600",
+            str(SRC / src), "--out", str(OUT / f"{name}.jpg"))
+    for src, name, start, length, size in CLIPS:
+        w, h = size.split(":")
+        fit = f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},fps=30"
+        run("ffmpeg", "-y", "-ss", str(start), "-t", str(length), "-i", str(SRC / src), "-an", "-vf", fit,
+            "-c:v", "libx264", "-profile:v", "high", "-preset", "slow", "-crf", "27", "-pix_fmt", "yuv420p",
+            "-movflags", "+faststart", str(OUT / f"{name}.mp4"))
+        run("ffmpeg", "-y", "-ss", str(start + 0.5), "-i", str(SRC / src), "-frames:v", "1", "-vf", fit,
+            "-q:v", "4", str(OUT / f"{name}_poster.jpg"))
+    for p in sorted(OUT.glob("photo_*.jpg")) + sorted(OUT.glob("*.mp4")) + sorted(OUT.glob("*_poster.jpg")):
+        print(f"{p.name}: {p.stat().st_size / 1e6:.2f} MB")
+
+
+if __name__ == "__main__":
+    main()
