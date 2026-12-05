@@ -771,3 +771,21 @@ Earlier AI-assisted work (2026-11-12 to 2026-12-02, M0 prototype and handle CAD)
 **Files:** README.md, docs/STATUS.md, docs/NEXT_CHAT.md, docs/milestones/M1-game-demo.md, docs/phases/M1-P2-hardware-bringup.md, docs/plans/M1-P2-two-player.md, docs/checkpoints/2026-12-04-two-player.md, docs/log/2026-12.md, PROMPT_LOG.md and ignored local benchmark reports.
 
 **Test status:** 99 unit tests, keyboard and live 600-frame smoke checks, and two-board pose relay passed. See the checkpoint for workload differences and physical checks still pending.
+
+## 2026-12-04 - Paddle hit sound
+**Prompt:** Use the pickleball recording to play one sound each time the ball is hit.
+
+**Summary:** Trimmed one 130 ms impact from the supplied recording. Desktop playback follows serve and return contacts in native solo, split-screen and demo play.
+
+**Files:** desktop/audio.py, desktop/assets/pickleball-hit.wav, desktop/app.py, desktop/device.py, desktop/duel.py, PROMPT_LOG.md, docs/log/2026-12.md.
+
+**Tests:** 99 unit tests and 600-frame demo smoke passed. A synthetic sequence produced four sounds for four contacts. Speaker playback during physical play remains unchecked.
+
+## 2026-12-04 - Stroke-specific contact sounds
+**Prompt:** Use the new recordings in the audio folder for each swing.
+
+**Summary:** Extracted one impact each for forehand, backhand, smash (Slam) and dink. The desktop selects the recorded swing on successful contact in solo, split-screen and demo play. CPU shots use the generic impact.
+
+**Files:** audio/*.m4a (sources), desktop/assets/*.wav, desktop/audio.py, desktop/app.py, desktop/device.py, desktop/duel.py and the session log.
+
+**Checks:** Four stroke clips and the generic fallback loaded and each played once in a synthetic sequence. Demo smoke passed. Physical speaker and paddle check pending.

@@ -122,9 +122,11 @@ def _run_display(args):
     import pygame
     import serial
     from .render import Renderer
+    from .audio import HitSound, recorded_stroke
     from .sources import find_pico_port
 
     pygame.init()
+    hit_sound = HitSound()
     screen = pygame.display.set_mode((C.WIDTH, C.HEIGHT), pygame.SCALED | (pygame.FULLSCREEN if args.fullscreen else 0))
     pygame.display.set_caption('PICOL-ball — Pico simulation')
     renderer = Renderer(screen)
@@ -211,6 +213,9 @@ def _run_display(args):
                         commands = [command for command in commands if command['seq'] > packet['ack']]
                         previous_match, previous_now = match, now
                         match, now = candidate, packet['now']
+                        if previous_match is not None:
+                            stroke = recorded_stroke(packet) if match.receiver == 'ai' else None
+                            hit_sound.update(previous_match.state, previous_match.rally, match, stroke)
                         paddle.ready = paddle.game_ready = packet['ready']
                         paddle.display_pose = packet['pose']
                         paddle.rate_dps = packet['rate']

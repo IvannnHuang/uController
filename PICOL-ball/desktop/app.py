@@ -75,10 +75,12 @@ def run(args):
 
     from . import config as C
     from .game.match import Match
+    from .audio import HitSound
     from .render import Renderer
     from .sources import DemoPaddle, LivePaddle
 
     pygame.init()
+    hit_sound = HitSound()
     flags = pygame.SCALED | (pygame.FULLSCREEN if args.fullscreen else 0)
     screen = pygame.display.set_mode((C.WIDTH, C.HEIGHT), flags)
     pygame.display.set_caption("PICOL-ball")
@@ -219,7 +221,9 @@ def run(args):
                     match.cancel_motion()
                     swings = []
             match.set_aim(0, 0)
+            old_state, old_rally = match.state, match.rally
             match.update(now, dt, swings, ready=(paddle.game_ready and not training_open) if trainer else paddle.ready)
+            hit_sound.update(old_state, old_rally, match, match.stroke if match.receiver == "ai" else None)
             if training_open:
                 renderer.training_screen(trainer,paddle,now)
             else:

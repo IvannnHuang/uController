@@ -11,6 +11,7 @@ import serial
 from serial.tools import list_ports
 
 from . import config as C
+from .audio import HitSound, recorded_stroke
 from .device import decode, interpolate
 from .device_schema import config_id
 from .render import Renderer, TEXT, GREEN, BORDER, BALL
@@ -88,6 +89,7 @@ class Endpoint:
         self.clear()
 
     def clear(self):
+        self.peer_stroke = None
         self.buffer = b''
         self.packet = self.match = self.previous_match = None
         self.opportunities = deque(maxlen=32)
@@ -112,7 +114,7 @@ class Endpoint:
             self.sequence += 1
             self.commands.append(dict(session=self.session, seq=self.sequence, action=action, **fields))
 
-    def receive(self, now):
+    def receive(self, now, hit_sound=None):
         self.buffer += self.link.read(min(self.link.in_waiting, C.DEVICE_LINE_LIMIT))
         while b'\n' in self.buffer:
             line, self.buffer = self.buffer.split(b'\n', 1)
@@ -145,6 +147,11 @@ class Endpoint:
                     self.packet.get('near') == packet.get('near')):
                 self.previous_match, self.previous_time = self.match, self.packet['now']
             if self.role == 'host':
+                if (hit_sound and self.packet and self.packet['session'] == self.session
+                        and self.packet.get('role') == packet.get('role') == 'host'):
+                    # After contact, the host turns the court toward the receiver.
+                    stroke = self.peer_stroke if packet['near'] == 1 else recorded_stroke(packet)
+                    hit_sound.update(self.match.state, self.match.rally, match, stroke)
                 if self.packet is None or self.packet['session'] != self.session or match.state == 'ready':
                     self.opportunities.clear()
                     self.grades.clear()
@@ -324,6 +331,7 @@ def draw_score(screen, views, host):
     screen.blit(text, rect)
 
 def multiplayer(screen, args):
+    hit_sound = HitSound()
     host, remote = slots = [Endpoint('host'), Endpoint('controller')]
     clock = pygame.time.Clock()
     last_scan = 0
@@ -341,7 +349,7 @@ def multiplayer(screen, args):
             for slot in slots:
                 if slot.link:
                     try:
-                        slot.receive(now)
+                        slot.receive(now, hit_sound)
                     except (OSError, serial.SerialException):
                         slot.close()
             pair = tuple(s.session for s in slots)
@@ -366,6 +374,8 @@ def multiplayer(screen, args):
                     values = [int(both_ready), *pkt['pose'][0], *pkt['pose'][1],
                               label if fresh else -1, timestamp+remote.offset-host.offset if fresh else 0, power]
                     host.queue('peer', data=' '.join(f'{value:.7g}' for value in values))
+                    if fresh and 0 <= label < len(C.MOTION_ACTIONS):
+                        host.peer_stroke = C.MOTION_ACTIONS[label]
                     last_event, last_sample = event, pkt['seq']
             elif ready_before:
                 host.queue('peer', data='0 0 1 0 0 0 1 -1 0 0')
