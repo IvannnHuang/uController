@@ -918,3 +918,17 @@ Earlier AI-assisted work (2026-11-12 to 2026-12-02, M0 prototype and handle CAD)
 - No script errors.
 - Not yet checked on a real phone, in Safari or Firefox, or on Windows.
 - Unit tests were not run (no game code changed).
+
+## Full report on the portfolio page, 2026-12-05
+
+**Prompt:** Push the entire PICOL-ball site, unconfirmed parts included, to the picolball.html page.
+
+**Summary:**
+- Added `tools/publish_portfolio.py`. It copies `report/web/` into the portfolio's `assets/picolball/` and writes `picolball.html` with prefixed links, version-stamped CSS/JS and a back arrow to the portfolio.
+- `picolball.html` is now the full draft report, which replaces the quick-view page; its CSS/JS were removed.
+
+**Files:** `tools/publish_portfolio.py`, `docs/checkpoints/2026-12-05-report-site.md`, `docs/log/2026-12.md`, `PROMPT_LOG.md`. Portfolio repo: `picolball.html`, `assets/picolball/`.
+
+**Test status:**
+- Headless Chrome screenshots of the portfolio copy (hero, collage, print clip, 3D viewer) at 390 px and 1280 px.
+- No script errors, and every link rewritten.

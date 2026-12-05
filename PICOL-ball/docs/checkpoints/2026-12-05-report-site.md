@@ -34,10 +34,11 @@ The camera backs off on portrait canvases, but its clip planes did not move with
 
 All of this was checked at a true 390 px width (iframe harness) and at 500 px. Hidden sections no longer build WebGL scenes.
 
-## Portfolio quick-view page
+## Portfolio page
 
-- `zkarim28.github.io/picolball.html` with assets in `assets/picolball/` (commit a30d236 in that repo). It has the video hero, glance tiles, a scroll story where the 3D paddle turns, opens and swings, a five-step flow, a drag viewer, lab media and an AI disclosure.
-- It reuses `scene3d.js` and `paddle_model.js` from `report/web/`. Copy them again if they change.
+- `zkarim28.github.io/picolball.html` is now the **full draft report**, TODO boxes included, at the owner's request. It replaced the first quick-view page (commit a30d236 in that repo).
+- Files are in `assets/picolball/`, with a back arrow to the portfolio home in the header.
+- After any change to `report/web/`, republish with `python3 -I tools/publish_portfolio.py`. It copies the files, prefixes the links, version-stamps CSS/JS and commits nothing.
 - It is not linked from the portfolio home page yet.
 
 ## Testing method and limits
