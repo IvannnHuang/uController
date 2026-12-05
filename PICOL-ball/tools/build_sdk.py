@@ -69,15 +69,17 @@ def main():
     parser.add_argument('--sdk', type=Path, required=True)
     parser.add_argument('--toolchain', type=Path, required=True)
     parser.add_argument('--profile', type=Path, required=True)
-    parser.add_argument('--output', type=Path, default=ROOT / 'logs' / 'sdk-build')
+    parser.add_argument('--board', choices=('pico_w', 'pico2', 'pico2_w'), default='pico_w')
+    parser.add_argument('--output', type=Path)
     args = parser.parse_args()
-    output = args.output.resolve()
+    output = (args.output or ROOT / 'logs' / ('sdk-build-' + args.board)).resolve()
+    family = 0xE48BFF56 if args.board == 'pico_w' else 0xE48BFF59
     headers(output / 'generated', args.profile)
     env = dict(os.environ, PICO_SDK_PATH=str(args.sdk.resolve()), PICO_TOOLCHAIN_PATH=str(args.toolchain.resolve()))
     env['PATH'] = str(ROOT / '.venv' / 'Scripts') + os.pathsep + env['PATH']
     cmake = str(ROOT / '.venv' / 'Scripts' / 'cmake.exe')
     subprocess.run([cmake, '-S', str(ROOT / 'firmware' / 'sdk'), '-B', str(output), '-G', 'Ninja',
-                    '-DPICO_BOARD=pico2', '-DPICO_NO_PICOTOOL=1', '-DCMAKE_BUILD_TYPE=Release'], env=env, check=True)
+                    f'-DPICO_BOARD={args.board}', '-DPICO_NO_PICOTOOL=1', '-DCMAKE_BUILD_TYPE=Release'], env=env, check=True)
     subprocess.run([cmake, '--build', str(output)], env=env, check=True)
     binary = (output / 'picol_game.bin').read_bytes()
     count = (len(binary) + 255) // 256
@@ -85,7 +87,7 @@ def main():
         for block in range(count):
             payload = binary[block * 256:(block + 1) * 256].ljust(476, b'\0')
             uf2.write(struct.pack('<8I', 0x0A324655, 0x9E5D5157, 0x2000,
-                                  0x10000000 + block * 256, 256, block, count, 0xE48BFF59))
+                                  0x10000000 + block * 256, 256, block, count, family))
             uf2.write(payload)
             uf2.write(struct.pack('<I', 0x0AB16F30))
 

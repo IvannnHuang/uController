@@ -111,3 +111,56 @@ class SdkTests(unittest.TestCase):
             if positions and int(actual[0]) not in (0, 1):
                 self.assertTrue(any(max(abs(a - b) for a, b in zip(actual[5:], position)) < .05
                                     for position in positions), i)
+
+    def test_native_serve_drop_and_pause_cancellation(self):
+        for row in self.probe('serve'):
+            height, half_hits, early_hits, reset_height, reset_hits, end_height, hits = row
+            self.assertGreater(height, C.CONTACT_Z)
+            self.assertLess(height, C.CONTACT_Z+C.SERVE_DROP_HEIGHT)
+            self.assertEqual((half_hits, early_hits, reset_hits), (0, 0, 0))
+            self.assertAlmostEqual(reset_height, C.CONTACT_Z+C.SERVE_DROP_HEIGHT, places=5)
+            self.assertAlmostEqual(end_height, C.CONTACT_Z, places=5)
+            self.assertEqual(hits, 1)
+
+    def test_native_miss_rate_starts_at_five_percent_and_ramps(self):
+        expected = (.05, .05, .1625, .275, .3875, .50, .50)
+        for row, chance in zip(self.probe('miss_rates'), expected):
+            seconds, actual, misses = row
+            self.assertAlmostEqual(actual, chance, places=6)
+            self.assertAlmostEqual(misses/100000, chance, delta=.005)
+
+    def test_native_out_ball_tracking_preserves_out_scoring(self):
+        rows = self.probe('tracking')
+        self.assertEqual(rows[0][0], 1)
+        self.assertGreater(rows[0][1], 0)
+        for row, sign in zip(rows[1:], (1,-1,1)):
+            legal, paddle_x, target_x, target_y, player, ai, hits, tracking = row
+            self.assertEqual(legal, 0)
+            self.assertGreater(paddle_x*sign, 0)
+            self.assertLessEqual(abs(target_x), C.COURT_W/2+.00001)
+            self.assertGreaterEqual(target_y, -abs(C.CONTACT_MAX_Y)-.00001)
+            self.assertEqual((player,ai,hits,tracking), (1,0,0,0))
+
+    def test_two_humans_exchange_returns_and_alternate_service(self):
+        best, servers, hitters, points = self.probe('duel')[0]
+        self.assertGreaterEqual(best, 5)
+        self.assertEqual((servers, hitters, points), (3, 3, 2))
+
+    def test_native_late_return_with_recognition_delay(self):
+        self.assertEqual(self.probe('late_return'), [[1, 1], [0, 0]])
+
+    def test_timing_steers_good_and_mistimed_returns_from_both_ends(self):
+        from desktop.game.match import Match
+        from desktop.paddle import Swing
+        rows = self.probe('direction')
+        errors = [-.3, -.15, .02, .15, .3] * 2
+        self.assertEqual(len(rows), len(errors))
+        for (hits, x, vx), error in zip(rows, errors):
+            m = Match()
+            m.ball = Ball((0, C.PLAYER_Y, C.CONTACT_Z))
+            m._player_hit(Swing(1+error,.5,500,stroke='forehand'), error, 1.4)
+            expected = 0 if abs(error) <= C.PERFECT_WINDOW else error*C.STROKE_TIMING_PULL
+            self.assertEqual(hits, 1)
+            self.assertAlmostEqual(x, expected, places=5)
+            self.assertAlmostEqual(m.last_shot[0][0], x, places=5)
+            self.assertAlmostEqual(m.ball.vel[0], vx, places=5)

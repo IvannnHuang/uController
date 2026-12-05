@@ -70,10 +70,20 @@ class Camera:
 
 
 class Renderer:
-    def __init__(self, screen):
+    fit_viewport = False
+
+    def __init__(self, screen, *, fit_viewport=False):
         self.screen = screen
         self.w, self.h = screen.get_size()
         self.cam = Camera(self.w, self.h)
+        self.fit_viewport = fit_viewport
+        self.min_ball_radius = 4
+        if fit_viewport:
+            # Fit the near baseline to this pane, leaving room above and below for the HUD.
+            right, bottom, _ = self.cam.project((C.COURT_W / 2, -C.HALF_L, 0))
+            self.cam.f *= min(.45 * self.w / (right - self.cam.cx),
+                              .32 * self.h / (bottom - self.cam.cy))
+            self.min_ball_radius = max(5, round(min(self.w, self.h) / 90))
         self.font = pygame.font.SysFont("segoeui", 20)
         self.small = pygame.font.SysFont("segoeui", 16)
         self.big = pygame.font.SysFont("segoeui", 46, bold=True)
@@ -171,7 +181,7 @@ class Renderer:
         self.shadow(ball.pos, C.BALL_R * 1.6)
         p = self.cam.scale(ball.pos, C.BALL_R * 1.8)      # drawn larger than life so it reads far away
         if p:
-            r = max(4, p[2])
+            r = max(self.min_ball_radius, p[2])
             if highlight:
                 pygame.draw.circle(self.screen, GREEN, p[:2], r + 7, 2)
             pygame.draw.circle(self.screen, BALL, p[:2], r)
@@ -187,8 +197,15 @@ class Renderer:
         vertices.extend(((0, 0, 0), (0, -C.PADDLE_DRAW_HANDLE, 0), (0, length * 0.5, depth),
                          (0, length * 0.5, C.PADDLE_DRAW_NORMAL_LENGTH)))
 
+        scale = 1.0
+        if self.fit_viewport:
+            projected_width = self.cam.scale(pos, 2 * hw)
+            if projected_width:
+                ball_radius = max(self.min_ball_radius, self.cam.scale(pos, C.BALL_R * 1.8)[2])
+                scale = max(1.15, 2.5 * ball_radius / projected_width[2])
+
         def project_at(anchor):
-            return [self.cam.project(tuple(p + u * s + (v - C.PADDLE_DRAW_CONTACT_OFFSET) * h + w * n
+            return [self.cam.project(tuple(p + scale * (u * s + (v - C.PADDLE_DRAW_CONTACT_OFFSET) * h + w * n)
                                            for p, s, h, n in zip(anchor, side, head, normal)))
                     for u, v, w in vertices]
 

@@ -17,8 +17,8 @@ class GestureTests(unittest.TestCase):
                 match.contact = (1.0, (0,-6,0.9))
                 match.ball = Ball((0,-6,0.9), (0,-2,-0.1))
                 match.paddle_pos = [0,-6.05,0.9]
-                match._player_swing(Swing(0.9,0.3,500,stroke=stroke),0.9)
-                match._animate_stroke(0.95)
+                match._player_swing(Swing(0.97,0.3,500,stroke=stroke),0.97)
+                match._animate_stroke(0.98)
                 self.assertNotEqual(match.display_pose, ((0,1,0),(0,0,1)))
                 match._animate_stroke(1.0)
                 match._resolve_contact(1.0)

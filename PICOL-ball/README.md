@@ -1,13 +1,13 @@
 # PICOL-ball
 
-A pickleball game played with a real paddle. The paddle holds a Raspberry Pi Pico 2 and an MPU-6050 IMU. Swing to select forehand, backhand, smash or dink; the game positions and animates the paddle. Swing timing and speed decide how good and how fast the shot is. ECE5730 final project.
+A pickleball game played with a real paddle. The paddle holds a Raspberry Pi Pico W (RP2040) and an MPU-6050 IMU. Swing to select forehand, backhand, smash or dink; the game positions and animates the paddle. Swing timing and speed decide how good and how fast the shot is. ECE5730 final project.
 
 ![Game screen](docs/ref/game-screen.png)
 
 ## How it works
 
 ```
-MPU-6050 --I2C 400 kHz--> Pico 2 (C++ / Pico SDK)       PC (Python, pygame)
+MPU-6050 --I2C 400 kHz--> Pico W (C++ / Pico SDK)       PC (Python, pygame)
   200 Hz accel + gyro        - calibration and fusion       - render/interpolate snapshots
                              - recorded gesture matching -> - forward controls
                              - physics, rules, CPU, score   - record/train in Motion Lab
@@ -28,10 +28,10 @@ python -m venv .venv
 
 | Launcher | What |
 |---|---|
-| `run_game.bat` | Real paddle; the Pico is found by its USB id. Add `--port COM4` to force a port. |
+| `run_game.bat` | Choose solo vs CPU or two-player split screen. Boards are discovered by USB identity. Use `--port COM5 --port2 COM6` for the current paddles. |
 | `run_demo.bat` | Keyboard and mouse practice with clickable controls. F1 opens diagnostics. Add `--live --port COM20` for the same view with the real paddle. |
 
-The native firmware embeds the saved right-handed, four-action database with 33 templates. The installed Pico currently uses COM21. Hold still for calibration, press R in the ready pose, then Enter. T opens Motion Lab; Esc returns to the device display. New training requires rebuilding and installing firmware. Independent validation is still pending. See the [native runtime guide](docs/ref/native-runtime.md) for build, deployment and recovery.
+The native firmware embeds the saved right-handed, four-action database with 33 templates. Player 1 hosts the shared match on COM5. Player 2 sends motion events on COM6. Hold still for calibration, press R in the ready pose, then Enter. T opens Motion Lab; Esc returns to the device display. New training requires rebuilding and installing firmware. Independent validation is still pending. See the [native runtime guide](docs/ref/native-runtime.md) for build, deployment and recovery.
 
 Collecting or validating additional motions in [Motion Lab](docs/ref/motion-training.md):
 1. Lay the paddle still for 2 s after it connects (automatic gyro calibration).

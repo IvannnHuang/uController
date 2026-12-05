@@ -1,6 +1,6 @@
 # PICOL-ball — AGENTS.md
 
-PICOL-ball is an ECE5730 final project: a pickleball game on a Windows PC display, played with a physical paddle. The paddle holds a Raspberry Pi Pico 2 and an MPU-6050 IMU. Native Pico SDK C++ firmware now owns 200 Hz acquisition, calibration, orientation fusion, gesture recognition and game simulation. The PC renders device state and provides Motion Lab training. MicroPython and the desktop simulation remain recovery/reference paths. v1 is done when a new player can hold a rally of at least 3 returns with the real paddle at the final demo (about 2026-12-09).
+PICOL-ball is an ECE5730 final project: a pickleball game on a Windows PC display, played with a physical paddle. The paddle holds a Raspberry Pi Pico W (RP2040) and an MPU-6050 IMU. Native Pico SDK C++ firmware now owns 200 Hz acquisition, calibration, orientation fusion, gesture recognition and game simulation. The PC renders device state and provides Motion Lab training. MicroPython and the desktop simulation remain recovery/reference paths. v1 is done when a new player can hold a rally of at least 3 returns with the real paddle at the final demo (about 2026-12-09).
 
 Single source of rules for every agent (`CLAUDE.md` -> `@AGENTS.md`). Read `docs/STATUS.md` first every session, then only the milestone and phase it links. Plan: `docs/PLAN.md`.
 
@@ -37,7 +37,7 @@ Single source of rules for every agent (`CLAUDE.md` -> `@AGENTS.md`). Read `docs
 ## Hardware / platform (source of truth: `docs/ref/hardware.md`)
 | Part | Detail | Notes |
 |---|---|---|
-| MCU | Raspberry Pi Pico 2 (RP2350), Pico SDK 2.2.0 C++ | `firmware/sdk/`; MicroPython v1.29.0 recovery |
+| MCU | Raspberry Pi Pico W (RP2040), Pico SDK 2.2.0 C++ | `firmware/sdk/`; MicroPython v1.29.0 recovery |
 | IMU | MPU-6050 breakout at 0x68, I2C0 SDA GP0 / SCL GP1 | +/-16 g, +/-2000 dps, 200 Hz |
 | Button | GP15 to GND via series resistor, internal pull-up | short press = recenter, long press = gyro calibration |
 | Link | USB CDC, JSON lines v3 state / v2 raw | `docs/ref/native-runtime.md` |

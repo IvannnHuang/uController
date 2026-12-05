@@ -85,12 +85,13 @@ class ContactTests(unittest.TestCase):
         match.live_pose=aim_vectors(80,45)
         match.update(10,0,[Swing(10,.5,600,'template',stroke='forehand')])
         self.assertEqual(match.hits,0)
-        match.update(10+C.MOTION_CONTACT_BLEND_S+.01,0,[])
+        match.update(10+C.SERVE_DROP_S+.01,0,[])
         self.assertEqual(match.hits,1)
+        self.assertEqual(match.perfects, 0)
         self.assertFalse(match.waiting_serve)
         self.assertEqual(match.receiver,'ai')
         self.assertTrue(match.is_serve)
-        self.assertEqual(match.ball.pos,original)
+        self.assertEqual(match.ball.pos,(0, C.PLAYER_Y, C.CONTACT_Z))
         self.assertGreater(match.last_shot[0][1],C.KITCHEN)
         face=paddle_face_center(match.paddle_pos,match.display_pose[1])
         for actual,want in zip((p+(C.BALL_R+C.PADDLE_DRAW_HALF_DEPTH)*n for p,n in zip(face,match.display_pose[0])),match.ball.pos):
@@ -103,7 +104,7 @@ class ContactTests(unittest.TestCase):
         match.update(5,0,[swing,swing])
         self.assertEqual(match.stroke,'backhand')
         self.assertEqual(match.hits,0)
-        match.update(5+C.MOTION_CONTACT_BLEND_S+.01,0,[])
+        match.update(5+C.SERVE_DROP_S+.01,0,[])
         self.assertEqual(match.hits,1)
         self.assertTrue(match.is_serve)
         self.assertGreater(match.last_shot[0][1],C.KITCHEN)
@@ -149,7 +150,7 @@ class ContactTests(unittest.TestCase):
         self.assertEqual(match.hits,1)
         expired=self.incoming()
         expired._player_swing(swing,1.4)
-        expired._resolve_contact(1.8)
+        expired._resolve_contact(1 + C.HIT_LATE + C.HIT_DECISION_GRACE + .01)
         self.assertEqual(expired.hits,0)
 
     def test_extra_early_and_late_gestures_are_accepted(self):
@@ -215,3 +216,80 @@ class ContactTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ServeDropTests(unittest.TestCase):
+    def test_drop_and_cancel_for_both_strokes(self):
+        for label in ('forehand', 'backhand'):
+            with self.subTest(label=label):
+                match = Match(8)
+                match.start(0)
+                top = match.ball.pos[2]
+                match.update(1, 0, [Swing(1,.5,600,stroke=label)])
+                match.update(1+C.SERVE_DROP_S/2, 0, [])
+                self.assertLess(match.ball.pos[2], top)
+                self.assertGreater(match.ball.pos[2], C.CONTACT_Z)
+                self.assertEqual(match.hits, 0)
+                match.update(1+C.SERVE_DROP_S*.9, 0, [])
+                self.assertEqual(match.hits, 0)
+                match.cancel_motion()
+                self.assertEqual(match.ball.pos[2], top)
+                match.update(2, 0, [])
+                self.assertEqual(match.hits, 0)
+                match.update(3, 0, [Swing(3,.5,600,stroke=label)])
+                match.update(3+C.SERVE_DROP_S+.001, 0, [])
+                self.assertEqual(match.hits, 1)
+                self.assertEqual(match.ball.pos[2], C.CONTACT_Z)
+
+
+class OutBallTrackingTests(unittest.TestCase):
+    def test_in_and_out_balls_move_paddle_but_out_balls_cannot_be_hit(self):
+        from desktop.game.shots import solve_launch
+        for x, y, outside in ((1.5,-5,False),(3.2,-5,True),(-3.2,-5,True),(1.5,-8,True)):
+            with self.subTest(target=(x,y)):
+                m = Match(8)
+                m.state = 'rally'
+                m.is_serve = False
+                origin = (0,6,.9)
+                m._launch('ai', origin, solve_launch(origin,(x,y),2.5), 0)
+                self.assertEqual(m.contact is None, outside)
+                m.update(.05,.05,[])
+                self.assertGreater(m.paddle_pos[0]*x, 0)
+                if not outside:
+                    continue
+                self.assertLessEqual(abs(m.tracking_target[0]), C.COURT_W/2)
+                self.assertGreaterEqual(m.tracking_target[1], -abs(C.CONTACT_MAX_Y))
+                for i in range(2,1000):
+                    now = i*.01
+                    m.update(now,.01,[Swing(now,.5,500,stroke='forehand')])
+                    if m.state == 'point':
+                        break
+                self.assertEqual(m.score, {'player':1,'ai':0})
+                self.assertEqual(m.hits, 0)
+                self.assertIsNone(m.tracking_target)
+                before = abs(m.paddle_pos[0])
+                m.update(now+.01,.01,[])
+                self.assertLess(abs(m.paddle_pos[0]), before)
+
+class LateMovingBallTests(unittest.TestCase):
+    def test_late_peak_and_recognition_delay_can_return_a_moving_ball(self):
+        from desktop.game.shots import solve_launch
+        m = Match(8)
+        m.state = 'rally'
+        m.is_serve = False
+        origin = (0,6,.9)
+        m._launch('ai', origin, solve_launch(origin,(1,-4.5),2.5), 0)
+        ideal = m.contact[0]
+        peak = ideal + .53
+        sent = False
+        for tick in range(1, 600):
+            now = tick * .01
+            swings = []
+            if not sent and now >= peak + .13:
+                swings = [Swing(peak,.5,500,stroke='backhand',decision_time=now)]
+                sent = True
+            m.update(now,.01,swings)
+            if m.hits or m.state == 'point':
+                break
+        self.assertEqual(m.hits, 1)
+        self.assertIn('LATE', m.feedback[0])

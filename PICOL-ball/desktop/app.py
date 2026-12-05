@@ -24,6 +24,7 @@ def parse_args(argv=None):
     parser.add_argument("--recorded-database", action="store_true", help="practice with the saved four-action recordings")
     parser.add_argument("--train", action="store_true", help="open guided motion recording (live paddle)")
     parser.add_argument("--port", help="serial port (default: find the Pico by USB id)")
+    parser.add_argument("--port2", help="optional second Pico USB port for two players")
     parser.add_argument("--pc-swing", action="store_true", help="detect swings on the PC instead of the Pico")
     parser.add_argument("--autoplay", action="store_true", help="demo source swings by itself (for tests and attract mode)")
     parser.add_argument("--smoke", type=int, metavar="FRAMES", help="run headless for FRAMES frames, save a screenshot, exit")

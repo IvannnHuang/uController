@@ -453,3 +453,321 @@ Earlier AI-assisted work (2026-11-12 to 2026-12-02, M0 prototype and handle CAD)
 **Files:** `cad/handle.py`, `cad/paddle.py`, `cad/paddle.stl`, `cad/paddle_lid.stl`, `cad/paddle.step`, `cad/paddle_preview.png`, `cad/head_plan.md`, `cad/README.md`, `PROMPT_LOG.md`.
 
 **Test status:** Script checks pass: lid closes without collision, pegs hold, swings 0–90° without collision, squeezed arms lift out; component clearances; cavity unchanged below the holes; bed fit; watertight STLs with expected genus. Refactored handle tray volume equals the printed STL (46.048 cm³). Not sliced or printed. No desktop/firmware code changed, so unit tests were not run.
+
+## Runtime ownership review, 2026-12-04
+
+**Prompt:** Read status and logs; explain RP2350 versus Python ownership and programming without the Pico extension.
+
+**Summary:** Reviewed current milestone, phase, session log, native runtime guide, CMake project and build/deploy scripts. Explained native C++ ownership and USB UF2 deployment; no hardware actions.
+
+**Files:** PROMPT_LOG.md only.
+
+**Test status:** Project .venv Python unavailable; no application changes. Attempted documentation check and light tests with available Python; see session output.
+
+
+## Launcher and C port review, 2026-12-04
+
+**Prompt:** Explain run_demo.bat versus run_game.bat and the effort to switch C++ firmware to C.
+
+**Summary:** Inspected launch arguments and native types/operations. Explained keyboard desktop simulation versus device-owned game and scoped a C port without implementation.
+
+**Files:** PROMPT_LOG.md only.
+
+**Test status:** Documentation check and light tests run with system Python because project .venv is absent.
+
+
+## Restore environment and launch native game, 2026-12-04
+
+**Prompt:** Install pygame in a venv and try running the game on the Pico.
+
+**Summary:** Created .venv and installed pinned pygame-ce/pyserial requirements with owner authorization. Confirmed native v3 SDK telemetry on COM3. Created missing logs directory after smoke screenshot save failed; repeat 600-frame device smoke passed. Launched interactive device display on COM3. No firmware changes or flashing.
+
+**Files:** PROMPT_LOG.md; local .venv and logs artifacts.
+
+**Test status:** 87 tests OK (5 skipped); live device smoke 600 frames passed. Physical play awaits owner.
+
+
+## Brief serve drop proposal, 2026-12-04
+
+**Prompt:** Add a brief dropping-ball animation so forehand/backhand serve contact happens partway through the swing.
+
+**Summary:** Inspected native and desktop serve timing; proposed a 200 ms drop replacing the stationary 80 ms contact wait. Awaiting plan approval as required by AGENTS.md; no gameplay changes.
+
+**Files:** docs/plans/M1-P2-serve-drop.md, PROMPT_LOG.md.
+
+**Test status:** Light tests and documentation checks run for this documentation change.
+
+
+## Approved serve drop implementation, 2026-12-04
+
+**Prompt:** Approve the brief serve-drop plan and firmware installation.
+
+**Summary:** Added shared 200 ms / 0.20 m serve-drop settings, native and desktop animation, and cancellation recovery. Restored CMake/Ninja/ziglang and SDK 2.2.0; rebuilt the existing 33-template profile and installed firmware on COM3. Reopened the game. No commits or pushes.
+
+**Files:** desktop/config.py, desktop/game/match.py, firmware/sdk/game.cpp, tests/test_contact.py, tests/test_sdk.py, tests/native_probe.cpp, docs/plans/M1-P2-serve-drop.md, docs/STATUS.md, docs/log/2026-12.md, PROMPT_LOG.md; ignored build artifacts.
+
+**Test status:** All 89 synthetic tests pass, including native parity and cancellation; desktop and live-device 600-frame smoke pass; docs check passes. Physical timing awaits owner testing of both serves and pause mid-drop.
+
+
+## CPU opening misses fix, 2026-12-04
+
+**Prompt:** Investigate the CPU moving aside on the first two serves and verify its 5% increasing miss rate.
+
+**Summary:** Reproduced fixed seed 1 producing two opening draws below 5%. Native startup/reset/benchmark now seed from SDK get_rand_32 with zero rejected. Retained the approved per-rally ramp: 5% through 5 active seconds, linear to 45% at 45 seconds, reset each point. Added native probability checks (100000 draws at each of seven levels). Built and installed on COM3; reopened the display.
+
+**Files:** firmware/sdk/main.cpp, tests/native_probe.cpp, tests/test_sdk.py, docs/STATUS.md, docs/log/2026-12.md, PROMPT_LOG.md.
+
+**Test status:** 90 tests pass; native build and live 600-frame smoke pass. Owner should try repeated opening serves and a long rally; random early misses remain possible. Separate out-shot and reach errors are not included in the planned miss probability.
+
+
+## Incoming out-ball movement review, 2026-12-04
+
+**Prompt:** Keep the player's paddle moving for out-balls and explain contact prediction and early/good/late timing. Owner clarified their on-screen paddle.
+
+**Summary:** Identified invalid legal contact prediction as the cause of early return-to-rest movement. Proposed separate movement-only tracking for incoming out-balls, preserving scoring and legal hit rules. Explained native prediction, timing grades and shot solving. Awaiting plan approval under AGENTS.md.
+
+**Files:** docs/plans/M1-P2-out-ball-tracking.md, PROMPT_LOG.md.
+
+**Test status:** Light tests and docs checks run; no gameplay changes.
+
+## Approved incoming out-ball tracking, 2026-12-04
+
+**Prompt:** Approve movement-only tracking for the human player's paddle on incoming out-balls.
+
+**Summary:** Added bounded first-landing tracking separate from legal contact prediction in native and desktop games. Preserved hit eligibility/scoring and cleared tracking after points. Native build ready, but COM3 access denied on two deployment attempts, including after stopping game processes. Stopped retries per repository rule; owner reconnect needed. No firmware installed.
+
+**Files:** desktop/game/physics.py, desktop/game/match.py, firmware/sdk/game.hpp, firmware/sdk/game.cpp, tests/test_contact.py, tests/native_probe.cpp, tests/test_sdk.py, docs/plans/M1-P2-out-ball-tracking.md, docs/log/2026-12.md, PROMPT_LOG.md.
+
+**Test status:** 92 tests pass, including synthetic wide/long movement, no illegal return, out scoring, recovery and native checks. Native build and desktop smoke pass. Live smoke failed without device state because COM3 was unavailable. Physical checks pending deployment: track an incoming out-ball and confirm unchanged scoring.
+
+## Debug probe dependency review, 2026-12-04
+
+**Prompt:** Does the Pico need the UART1 debugger attached to run or flash?
+
+**Summary:** Verified USB stdio enabled, UART stdio disabled, USB UF2 deployment independent of probe; explained UART versus SWD. Probe can be removed with power off while retaining Pico USB and sensor/button wiring. Pending out-ball firmware deployment remains blocked awaiting reconnect.
+
+**Files:** PROMPT_LOG.md only.
+
+**Test status:** Light tests and docs checks run; no firmware/hardware changes. Manual check: reconnect Pico USB without probe and verify game connection.
+
+## Retry out-ball tracking deployment, 2026-12-04
+
+**Prompt:** COM port should now be available; retry installation.
+
+**Summary:** Confirmed Pico on COM3 with no game process holding the port. Installed the previously tested out-ball tracking UF2 successfully; device reconnected and live display smoke passed. Reopened interactive game. No debug probe connected.
+
+**Files:** docs/plans/M1-P2-out-ball-tracking.md, docs/STATUS.md, docs/log/2026-12.md, PROMPT_LOG.md; Pico firmware updated.
+
+**Test status:** Live device 600-frame smoke passed; light tests and docs checks run. Owner should check both serves and paddle tracking of out-balls with normal scoring.
+
+## Demo improvement review, 2026-12-04
+
+**Prompt:** What else could improve the project?
+
+**Summary:** Reviewed P2 acceptance and gameplay cues. Suggested beginner playtesting, practice-only predictive cues, bounce/contact audio, and separate measurement of serve and rally response.
+
+**Files:** PROMPT_LOG.md only.
+
+**Test status:** Light suite and documentation checks run.
+
+
+## Two-player mode proposal, 2026-12-04
+
+**Prompt:** Add a startup solo/2-player menu, split screen and firmware support for a second Pico.
+
+**Summary:** Reviewed device protocol, game ownership and camera. Proposed two USB paddles running one firmware image, with Player 1 hosting the match. Only COM3 presently enumerates as a Pico. Plan awaits owner approval.
+
+**Files:** docs/plans/M1-P2-two-player.md, PROMPT_LOG.md.
+
+**Test status:** Existing light suite and docs checks run. Implementation and two-board playtesting pending.
+
+
+## Two-player implementation, 2026-12-04
+
+**Prompt:** Approve startup mode selection, a split-screen two-player match and firmware for the second Pico.
+
+**Summary:** Added role negotiation, sequenced motion relay with clock translation, per-receiver court rotation, identity binding and side-by-side perspectives. Single UF2 supports both paddles. Only one board enumerated. Windows denied COM3 access after closing the game, so live installation and physical acceptance remain pending.
+
+**Files:** desktop/app.py, desktop/device.py, desktop/duel.py, firmware/sdk/game.cpp, firmware/sdk/game.hpp, firmware/sdk/main.cpp, tests/test_duel.py, tests/test_sdk.py, tests/native_probe.cpp, docs/ref/native-runtime.md, docs/plans/M1-P2-two-player.md, docs/STATUS.md, docs/log/2026-12.md, PROMPT_LOG.md.
+
+**Test status:** Native build and synthetic checks including a two-human rally and two simulated serial devices. Live two-board latency, sampling and play acceptance require both boards.
+
+## Main menu court background, 2026-12-04
+
+**Prompt:** Add a pickleball-related background to the main menu.
+
+**Summary:** Reused the night court and net and drew a foreground perforated pickleball. The menu caches the scene at each window size.
+
+**Files:** desktop/duel.py, PROMPT_LOG.md.
+
+**Test status:** Light suite and docs check run. Manual check: open run_game.bat and resize the menu.
+
+## Menu artwork revision, 2026-12-04
+
+**Prompt:** Draw circular ball holes, add a paddle in the top left and raise the menu title above the court.
+
+**Summary:** Updated cached pygame artwork and title placement. Rendered the menu at 1280x720 and 800x450.
+
+**Files:** desktop/duel.py, PROMPT_LOG.md.
+
+**Test status:** Menu rendering and keyboard selection checked at both sizes. Light suite and documentation checks run.
+
+## Replacement paddle USB identification, 2026-12-04
+
+**Prompt:** Check wired COM compatibility after switching to a Pico 2 W.
+
+**Summary:** Windows listed only COM1 and a D: RPI-RP2 boot volume with USB ID 2E8A:0003, identifying an RP2040 in BOOTSEL. The current native image targets RP2350. Requested physical board marking before any installation.
+
+**Files:** PROMPT_LOG.md only.
+
+**Test status:** USB enumeration and bootloader metadata inspected. No game serial endpoint available. No flash performed.
+
+## Pico 2 W programming request, 2026-12-04
+
+**Prompt:** Program the replacement Pico 2 W RP2350.
+
+**Summary:** Added a Pico 2 W SDK board option and built the game in logs/sdk-build-pico2-w. Windows enumerated only the RP2040 bootloader 2E8A:0003 and system COM1. Target unavailable for flashing or live verification.
+
+**Files:** tools/build_sdk.py, PROMPT_LOG.md, ignored firmware build.
+
+**Test status:** Pico 2 W build passed. Light suite and docs check run.
+
+## RP2040 Pico W migration, 2026-12-04
+
+**Prompt:** Switch the project to the Pico W RP2040 after requesting board programming.
+
+**Summary:** Defaulted the SDK build to pico_w, packaged its RP2040 UF2 family ID, and added family-matched BOOTSEL drive deployment. Preserved explicit Pico 2 targets. Installed the multiplayer firmware on the connected board and verified COM5.
+
+**Files:** tools/build_sdk.py, tools/deploy_sdk.py, README.md, AGENTS.md, docs/ref/hardware.md, docs/ref/native-runtime.md, docs/STATUS.md, docs/log/2026-12.md, PROMPT_LOG.md.
+
+**Test status:** 95 unit tests passed. Verified all 479 UF2 blocks. Live link, raw recording and 600-frame smoke passed. The 60-second synthetic benchmark reported 199.74 Hz, one missed interval, zero I2C errors and zero game overruns. Real swings and two-board play remain physical checks.
+
+## Faster CPU miss progression and gesture review, 2026-12-04
+
+**Prompt:** Increase CPU misses a bit faster and explain intermittent backhands classified as forehands.
+
+**Summary:** Set a separate 37-second CPU miss cap in native and desktop simulations. Reviewed nearest-template scoring, acceptance margin, and Motion Lab training versus validation. Installed updated image on COM5.
+
+**Files:** desktop/config.py, desktop/game/match.py, firmware/sdk/game.hpp, tests/test_sdk.py, tests/test_difficulty.py, docs/STATUS.md, docs/log/2026-12.md, PROMPT_LOG.md.
+
+**Test status:** 95 synthetic tests passed. Physical classification needs fresh labeled swings.
+
+## CPU miss cap, 2026-12-04
+
+**Prompt:** Cap CPU misses at 50% after 45 seconds.
+
+**Summary:** Adjusted the shared miss cap and duration and installed the Pico W image on COM5.
+
+**Files:** desktop/config.py, tests/test_difficulty.py, tests/test_sdk.py, docs/STATUS.md, docs/log/2026-12.md, PROMPT_LOG.md.
+
+**Test status:** 95 tests and 600-frame live smoke passed.
+
+## Stroke shape tolerance, 2026-12-04
+
+**Prompt:** Explain IMU swing detection and widen correct-swing detection tolerance.
+
+**Summary:** Increased distance padding to 1.98. Regenerated the profile and verified identical templates and exactly 10% wider limits for all four actions. Preserved the 0.015 runner-up gap. Flashed COM5.
+
+**Files:** desktop/config.py, docs/log/2026-12.md, PROMPT_LOG.md, ignored generated profile and UF2.
+
+**Test status:** 95 tests and 600-frame live device smoke passed. Physical accuracy and recovery triggers need fresh trials.
+
+## Split-screen court overlap, 2026-12-04
+
+**Prompt:** Fix the overlapping courts visible in the two-player screenshot.
+
+**Summary:** Fit each camera before building its cached court and net. Removed the second draw over the original court.
+
+**Files:** desktop/render.py, desktop/duel.py, PROMPT_LOG.md.
+
+**Test status:** Checked both viewports at 1280x720 and 961x540 against the projected far baseline. Ran light suite and docs check.
+
+## Flash second paddle, 2026-12-04
+
+**Prompt:** Flash the other connected Pico W and check its COM port.
+
+**Summary:** Flashed the RP2040 BOOTSEL volume while the first paddle remained on COM5. Closed the game to release COM6, verified 61 state frames in three seconds and confirmed both multiplayer roles simultaneously. One partial line was discarded on opening the stream.
+
+**Files:** docs/STATUS.md, docs/log/2026-12.md, PROMPT_LOG.md, ignored serial report. Second board firmware updated.
+
+**Test status:** About 200.5 Hz, zero missed samples or I2C errors during the check. Physical rally pending.
+
+## Two-player court and HUD sizing, 2026-12-04
+
+**Prompt:** Enlarge court, paddles and ball, center the score, indicate the server on their view, and show timing and stroke in the bottom corners.
+
+**Summary:** Fit each camera to court bounds, increased ball visibility, and drew one shared scoreboard. Mapped serve, detected stroke, and host timing feedback to physical players across court turns.
+
+**Files:** desktop/duel.py, desktop/render.py, PROMPT_LOG.md.
+
+**Test status:** Synthetic HUD renders at 1280x720 and 961x540. Verified grade attribution after court reversal. Light suite and docs checks run.
+
+## Two-player swing feedback and controls, 2026-12-04
+
+**Prompt:** Enlarge the paddle relative to the ball, put timing below stroke analysis, and keep commands centered at the bottom.
+
+**Summary:** Increased split-screen paddle rendering around the face center, added timing for detected swings using the host contact window when no hit grade exists, and placed shared commands in a persistent footer.
+
+**Files:** desktop/duel.py, desktop/render.py, tests/test_duel.py, PROMPT_LOG.md.
+
+**Test status:** Added synthetic coverage for all four grades and out-of-turn swings. Ran light suite and documentation check.
+
+## Late rally contact tuning, 2026-12-04
+
+**Prompt:** Shift the return window to make late swings playable.
+
+**Summary:** Drafted an earlier human contact cue, post-contact ball tracking, and a 600 ms late limit. Added a moving-ball regression with a peak 530 ms late and 130 ms recognition delay. Stopped after two failed verification runs per AGENTS.md. Compiler diagnostics show a leading 2 on line 1 and a missing closing parenthesis in the contact predictor. Neither board flashed.
+
+**Files:** desktop/config.py, desktop/game/match.py, desktop/game/physics.py, firmware/sdk/game.cpp, tests/test_contact.py, PROMPT_LOG.md.
+
+**Test status:** Python moving-ball regression passed. Native test setup failed to compile. Physical checks pending.
+
+## Complete late-return deployment, 2026-12-04
+
+**Prompt:** Go ahead with the native fixes, verification and flashing both paddles.
+
+**Summary:** Corrected the two C++ syntax errors. Added a native moving-ball test for 530 ms late with 130 ms recognition delay, and rejection at 650 ms late. Installed on COM5 and COM6.
+
+**Files:** firmware/sdk/game.cpp, tests/native_probe.cpp, tests/test_sdk.py, docs/log/2026-12.md, PROMPT_LOG.md.
+
+**Test status:** 98 tests passed, both boards acknowledged multiplayer roles and the 600-frame COM5 live smoke passed. Physical timing needs a play check.
+
+## Narrow rally timing and simplify idle timing feedback, 2026-12-04
+
+**Prompt:** Slightly narrow the hit window, reduce Perfect grades, and use a dash when receiving without a contact window.
+
+**Summary:** Set acceptance to 610 ms early and 560 ms late and Perfect to +/-45 ms. Untimed assisted serves no longer count as Perfect. Missing timing displays a dash. Installed both paddles.
+
+**Files:** desktop/config.py, desktop/duel.py, desktop/game/match.py, firmware/sdk/game.cpp, tests/test_contact.py, tests/test_duel.py, docs/log/2026-12.md, PROMPT_LOG.md.
+
+**Test status:** 98 tests passed, including late moving-ball returns, HUD grading and serve accounting. Physical play check pending.
+
+## Restore timing-based shot angles, 2026-12-04
+
+**Prompt:** Restore early and late shot angles for non-perfect returns that mostly go down the center.
+
+**Summary:** Narrowed the directional dead zone to the Perfect window in both engines. Good shots now inherit the signed timing offset, using the existing four metres per second landing-target coefficient. Installed both paddles.
+
+**Files:** firmware/sdk/game.cpp, desktop/game/match.py, tests/native_probe.cpp, tests/test_sdk.py, tests/test_gestures.py, docs/log/2026-12.md, PROMPT_LOG.md.
+
+**Test status:** 99 tests passed including mirrored launch direction and target placement at five timings from both ends. Physical rally feel remains to check.
+
+## Two-player rally speed and IMU controls, 2026-12-04
+
+**Prompt:** Does two-player ball speed rise and could IMU data add angle or speed?
+
+**Summary:** Traced both players through the shared native shot solver and explained current gyro-power and timing controls. Proposed bounded peak-face aim and independent per-shot pace.
+
+**Files:** docs/plans/M1-P2-face-aim-pace.md, PROMPT_LOG.md.
+
+**Test status:** Documentation-only proposal. Light suite and docs checks run.
+
+## Two-player benchmark and Git checkpoint, 2026-12-04
+
+**Prompt:** Benchmark the project, update today's Markdown handoff and push the changes with the commit message "added two player mode".
+
+**Summary:** Benchmarked both Pico W boards concurrently, checked the live relay, and refreshed current documentation. Preserved prior checkpoints and raw captures. Owner explicitly authorized this commit and push.
+
+**Files:** README.md, docs/STATUS.md, docs/NEXT_CHAT.md, docs/milestones/M1-game-demo.md, docs/phases/M1-P2-hardware-bringup.md, docs/plans/M1-P2-two-player.md, docs/checkpoints/2026-12-04-two-player.md, docs/log/2026-12.md, PROMPT_LOG.md and ignored local benchmark reports.
+
+**Test status:** 99 unit tests, keyboard and live 600-frame smoke checks, and two-board pose relay passed. See the checkpoint for workload differences and physical checks still pending.

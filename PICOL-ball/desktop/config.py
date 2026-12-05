@@ -25,9 +25,9 @@ PHYSICS_DT = 1 / 240
 PLAYER_Y = -6.2           # where the auto-aligned paddle waits
 CONTACT_Z = 0.9           # ideal contact height on the way down after the bounce
 CONTACT_MAX_Y = -7.6      # beyond this the ball is out of reach
-HIT_EARLY = 0.65          # s before the ideal moment a swing still counts (tune)
-HIT_LATE = 0.50           # s after (tune)
-PERFECT_WINDOW = 0.09
+HIT_EARLY = 0.61          # s before the ideal moment a swing still counts (tune)
+HIT_LATE = 0.56           # s after (tune)
+PERFECT_WINDOW = 0.045
 GOOD_WINDOW = 0.20
 TIMING_PULL_DEG_PER_S = 45.0   # off-timing turns the shot by this much per second of error
 SWING_LATENCY = 0.03      # event arrives ~one detector drop after the peak (tune)
@@ -71,12 +71,15 @@ AI_Y = 6.0
 AI_SPEED = 3.6
 AI_REACH = 0.9
 AI_MISS_BASE = 0.05
-AI_MISS_MAX = 0.45            # planned return miss chance at maximum rally intensity
+AI_MISS_CAP_S = 45.0         # active rally seconds until planned misses reach the cap
+AI_MISS_MAX = 0.50            # planned return miss chance at maximum rally intensity
 AI_OUT_CHANCE = 0.05
 
 # ---- match ----
 POINTS_TO_WIN = 11
 SERVE_DELAY = 1.2
+SERVE_DROP_S = 0.20
+SERVE_DROP_HEIGHT = 0.20
 POINT_PAUSE = 1.6
 
 # ---- window / timing ----
@@ -139,7 +142,7 @@ MOTION_AMPLITUDE_WEIGHT = 0.05
 MOTION_DURATION_WEIGHT = 0.05
 MOTION_DISTANCE_MIN = 0.24
 MOTION_DISTANCE_MAX = 0.80
-MOTION_DISTANCE_PADDING = 1.8
+MOTION_DISTANCE_PADDING = 1.98  # allow 10% more shape variation than the original 1.8 padding
 MOTION_MARGIN = 0.015
 MOTION_TRAIN_COUNT = 8
 MOTION_NEGATIVE_COUNT = 4

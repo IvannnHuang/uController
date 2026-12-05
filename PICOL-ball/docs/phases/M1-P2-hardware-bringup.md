@@ -2,7 +2,11 @@
 
 > **Summary:** Hardware and gameplay implementation checkpointed; physical acceptance remains open.
 > **Status:** in progress (software checkpoint ready). **Parent:** [M1](../milestones/M1-game-demo.md).
-> **Next:** Check physical play on the [native runtime](../ref/native-runtime.md), now installed on COM21. Fresh classification validation remains deferred by the owner.
+> **Next:** Check physical play on the [native runtime](../ref/native-runtime.md), now installed on COM5 and COM6. Fresh classification validation remains deferred by the owner.
+
+## December 4 two-player checkpoint
+
+Both RP2040 paddles run the shared firmware. Solo and split-screen play, serve drop, shot direction and timing grades are implemented. See the [benchmark and current tuning](../checkpoints/2026-12-04-two-player.md). Physical rally, latency and stability checks remain open.
 
 ## Results at 2026-12-03 checkpoint
 - Pico USB COM20 streams fresh IMU data; GP0/GP1 firmware previously verified at 200 Hz with zero missed samples in the short bring-up capture.

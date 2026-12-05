@@ -75,6 +75,7 @@ def plan_contact(ball, side, drop_serve=False, horizon=None):
     sim = ball.copy()
     t = 0.0
     bounce = None
+    latest_ideal = float("inf")
     dt = C.PHYSICS_DT
     sign = -1 if side == "player" else 1
     while t < horizon:
@@ -92,11 +93,28 @@ def plan_contact(ball, side, drop_serve=False, horizon=None):
                 if not in_court(a, b):
                     return None
                 bounce = (a, b)
+                if side == "player":
+                    airborne = 2 * sim.vel[2] / sim.gravity
+                    latest_ideal = t + max(dt, airborne - C.HIT_LATE - C.HIT_DECISION_GRACE)
         if bounce is None:
             continue
         x, y, z = sim.pos
-        if sim.vel[2] <= 0 and z <= C.CONTACT_Z:      # coming down, or a low apex
+        if t >= latest_ideal or (sim.vel[2] <= 0 and z <= C.CONTACT_Z):      # coming down, or a low apex
             return t, sim.pos, bounce
         if sign * y > abs(C.CONTACT_MAX_Y):
             return t, sim.pos, bounce
     return None
+
+
+def plan_player_tracking(ball):
+    """Movement-only landing projection; never grants a legal contact."""
+    x, y, z = ball.pos
+    vx, vy, vz = ball.vel
+    if vy >= 0 or ball.gravity <= 0:
+        return None
+    time = (vz + (vz*vz + 2*ball.gravity*max(0, z-C.BALL_R))**0.5)/ball.gravity
+    landing_y = y + vy*time
+    if time <= 0 or time > C.CONTACT_PREDICTION_S or landing_y >= 0:
+        return None
+    return (max(-C.COURT_W/2, min(C.COURT_W/2, x+vx*time)),
+            max(-abs(C.CONTACT_MAX_Y), min(-C.KITCHEN, landing_y)), C.CONTACT_Z)

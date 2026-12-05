@@ -1,12 +1,12 @@
 # Hardware reference
 
-> **Summary:** Pico 2 + MPU-6050 paddle: pins, sensor settings, mounting axes, axis check.
-> **Status:** Native SDK runtime verified at approximately 200 Hz on GP0/GP1, 2026-12-03. Native USB is COM21; legacy MicroPython was COM20. [Runtime guide](native-runtime.md).
+> **Summary:** Pico W + MPU-6050 paddle: pins, sensor settings, mounting axes, axis check.
+> **Status:** Native SDK runtime verified at approximately 200 Hz on GP0/GP1, 2026-12-03. This measurement used the earlier Pico 2. Current Pico W native USB is COM5; legacy MicroPython was COM20. [Runtime guide](native-runtime.md).
 
 ## Parts
 | Part | Detail | Source |
 |---|---|---|
-| MCU | Raspberry Pi Pico 2 (RP2350), native C++ with Pico SDK 2.2.0; MicroPython v1.29.0 recovery image retained | Approved Pico migration |
+| MCU | Raspberry Pi Pico W (RP2040), native C++ with Pico SDK 2.2.0; original Pico 2 recovery image applies only to RP2350 | Approved Pico migration |
 | IMU | MPU-6050 breakout, WHO_AM_I 0x68 at address 0x68 | M0 log entry 05 |
 | Button | GP15 to GND through a series resistor (value unknown), internal pull-up, pressed = 0 | M0 log entry 01 |
 

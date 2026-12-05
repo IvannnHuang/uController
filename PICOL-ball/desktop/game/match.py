@@ -1,7 +1,7 @@
 """Rally rules, scoring, the auto-aligned player paddle and the opponent AI.
 
 Simplified pickleball: every shot is hit after one bounce, player serves with a
-stationary assisted serve, serves must land beyond the kitchen, rally scoring to 11 (win by 2),
+brief assisted drop serve, serves must land beyond the kitchen, rally scoring to 11 (win by 2),
 serve changes every two points. `now` is one clock shared with the swing times.
 """
 import math
@@ -10,7 +10,7 @@ import random
 from .. import config as C
 from ..paddle import aim_vectors, paddle_face_center, paddle_anchor, blend_pose
 from ..fusion import cross, dot
-from .physics import Ball, in_court, plan_contact, side_of
+from .physics import Ball, in_court, plan_contact, plan_player_tracking, side_of
 from .shots import ai_shot, player_shot
 
 
@@ -67,7 +67,8 @@ class Match:
 
     @property
     def cpu_miss_chance(self):
-        return C.AI_MISS_BASE + self.rally_intensity * (C.AI_MISS_MAX-C.AI_MISS_BASE)
+        progress = (self.rally_seconds - C.RALLY_WARMUP_S) / (C.AI_MISS_CAP_S - C.RALLY_WARMUP_S)
+        return C.AI_MISS_BASE + max(0.0, min(1.0, progress)) * (C.AI_MISS_MAX - C.AI_MISS_BASE)
 
     def say(self, text, kind, now, seconds=1.4):
         self.feedback = (text, kind, now + seconds)
@@ -86,6 +87,7 @@ class Match:
         self.flight_speed_scale = C.BALL_SPEED_SCALE
         self._pending_swing = None
         self._stroke_contact = None
+        self.tracking_target = None
         self.contact = None             # (ideal time, position) for the receiver
         self.ai_will_miss = False
         self._serve_by = server
@@ -111,6 +113,7 @@ class Match:
         self.score[winner] += 1
         self.best_rally = max(self.best_rally, self.rally)
         self.say(text, "good" if winner == "player" else "bad", now, C.POINT_PAUSE)
+        self.tracking_target = None
         self.state = "point"
         self.timer = now + C.POINT_PAUSE
         self.contact = None
@@ -127,6 +130,8 @@ class Match:
         self._pending_swing = None
         plan = plan_contact(self.ball, self.receiver)
         self.contact = None if plan is None else (now + plan[0], plan[1])
+        self.tracking_target = (plan_player_tracking(self.ball)
+                                if self.receiver == "player" and self.contact is None else None)
         if self.receiver == "ai" and self.contact is not None:
             self.ai_will_miss = self.rng.random() < self.cpu_miss_chance
 
@@ -142,20 +147,20 @@ class Match:
             vel, _, _ = ai_shot(pos, self.rng, serve=True, gravity=gravity)
             self._launch("ai", pos, vel, now, gravity=gravity)
         else:
-            self._stationary_serve(now)
+            self._drop_serve(now)
 
-    def _stationary_serve(self, now):
+    def _drop_serve(self, now):
         """Assisted player serve waits indefinitely for a recognized forehand or backhand."""
         self.state = "serve_wait"
         self.waiting_serve = True
         self.hitter = None
         self.receiver = "player"
         self.bounced = 0
-        self.ball = Ball((0, C.PLAYER_Y, C.CONTACT_Z))
+        self.ball = Ball((0, C.PLAYER_Y, C.CONTACT_Z+C.SERVE_DROP_HEIGHT))
         normal, head = aim_vectors(0,0)
         center = tuple(p-(C.BALL_R+C.PADDLE_DRAW_HALF_DEPTH)*n for p,n in zip(self.ball.pos,normal))
         self.paddle_pos = list(paddle_anchor(center,head))
-        self.contact = (now,self.ball.pos)
+        self.contact = (now,(0, C.PLAYER_Y, C.CONTACT_Z))
 
     # ---- per frame ----
     def update(self, now, dt, swings, ready=True):
@@ -180,6 +185,9 @@ class Match:
             self._player_swing(swing, now)
         self._animate_stroke(now)
         self._move_players(dt, now)
+        if self.waiting_serve and self._pending_swing is not None:
+            progress = max(0.0, min(1.0, (now-self._stroke_started)/C.SERVE_DROP_S))
+            self.ball.pos = (0, C.PLAYER_Y, C.CONTACT_Z+C.SERVE_DROP_HEIGHT*(1-progress*progress))
         self._resolve_contact(now)
         if self.ball is not None and not self.waiting_serve:
             self._physics(now, dt)
@@ -197,9 +205,9 @@ class Match:
                 self.stroke = swing.stroke
                 self._gesture_animation = True
                 self._stroke_started = now
-                self._stroke_contact = now+C.MOTION_CONTACT_BLEND_S
+                self._stroke_contact = now+C.SERVE_DROP_S
                 self._blend_start_pose = self.display_pose
-                self.contact = (self._stroke_contact,self.ball.pos)
+                self.contact = (self._stroke_contact,(0, C.PLAYER_Y, C.CONTACT_Z))
             return
         if self.state in ("ready", "over"):
             return
@@ -261,12 +269,14 @@ class Match:
         self.state = "rally"
 
     def _player_hit(self, swing, error, now):
-        if abs(error) <= C.PERFECT_WINDOW:
+        if self.waiting_serve:
+            grade, kind, pull = "SERVE", "good", 0.0
+        elif abs(error) <= C.PERFECT_WINDOW:
             grade, kind = "PERFECT", "good"
             self.perfects += 1
             pull = 0.0
         elif abs(error) <= C.GOOD_WINDOW:
-            grade, kind, pull = "GOOD", "good", 0.0
+            grade, kind, pull = "GOOD", "good", error
         else:
             grade, kind, pull = ("EARLY" if error < 0 else "LATE"), "warn", error
         contact = self.ball.pos
@@ -290,6 +300,8 @@ class Match:
         self._aim = (yaw, loft)
 
     def cancel_motion(self):
+        if self.waiting_serve and self.ball is not None:
+            self.ball.pos = (0, C.PLAYER_Y, C.CONTACT_Z+C.SERVE_DROP_HEIGHT)
         self._pending_swing = None
         self._stroke_contact = None
         self.contact_flash = 0.0
@@ -332,10 +344,13 @@ class Match:
         if self.receiver == "player" and self.contact is not None:
             normal, _ = aim_vectors(0, 0) if self._gesture_animation else aim_vectors(*self._aim)
             target = self.contact[1]
-            if self._pending_swing is not None and now >= self.contact[0]:
+            if not self.waiting_serve and self.bounced == 1 and now >= self.contact[0]:
                 target = self.ball.pos
             goal = tuple(p - (C.BALL_R + C.PADDLE_DRAW_HALF_DEPTH) * n
                          for p, n in zip(target, normal))
+        elif self.state == "rally" and self.receiver == "player" and self.tracking_target is not None:
+            x, y, z = self.tracking_target
+            goal = (x, y-C.BALL_R-C.PADDLE_DRAW_HALF_DEPTH, z)
         else:
             goal = (self.paddle_pos[0] * 0.98, C.PLAYER_Y, C.CONTACT_Z)
         step = C.PADDLE_FOLLOW_SPEED * dt
@@ -343,6 +358,8 @@ class Match:
             step = 0.0
         for i in range(3):
             self.paddle_pos[i] = _toward(self.paddle_pos[i], goal[i], step)
+        self.tracking_target = (plan_player_tracking(self.ball)
+                                if self.receiver == "player" and self.contact is None else None)
         if self.receiver == "ai" and self.contact is not None:
             gx, gy = self.contact[1][0], self.contact[1][1]
             if self.ai_will_miss:

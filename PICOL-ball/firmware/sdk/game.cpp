@@ -63,6 +63,7 @@ Collision ball_step(Ball &ball, float dt) {
 }
 Contact plan_contact(Ball ball, Side side) {
     bool bounced = false;
+    float latest_ideal = INFINITY;
     float time = 0;
     while (time < C::CONTACT_PREDICTION_S) {
         Vec previous = ball.pos;
@@ -76,12 +77,29 @@ Contact plan_contact(Ball ball, Side side) {
             if (side_of(event.position.y) != side || !in_court(event.position.x, event.position.y))
                 return {};
             bounced = true;
+            if (side == PLAYER) {
+                // Leave flight time for the swing peak, recognition and assisted contact.
+                float airborne = 2 * ball.vel.z / ball.gravity;
+                latest_ideal = time + std::max(C::PHYSICS_DT,
+                    airborne - C::HIT_LATE - C::HIT_DECISION_GRACE);
+            }
         }
-        if (bounced && ((ball.vel.z <= 0 && ball.pos.z <= C::CONTACT_Z) ||
+        if (bounced && (time >= latest_ideal || (ball.vel.z <= 0 && ball.pos.z <= C::CONTACT_Z) ||
                         (side == PLAYER ? -ball.pos.y : ball.pos.y) > std::fabs(C::CONTACT_MAX_Y)))
             return {true, time, ball.pos};
     }
     return {};
+}
+static Contact plan_player_tracking(Ball ball) {
+    if (ball.vel.y >= 0 || ball.gravity <= 0)
+        return {};
+    float time = (ball.vel.z + std::sqrt(ball.vel.z * ball.vel.z +
+                  2 * ball.gravity * std::max(0.0f, ball.pos.z - C::BALL_R))) / ball.gravity;
+    Vec landing = ball.pos + ball.vel * time;
+    if (time <= 0 || time > C::CONTACT_PREDICTION_S || landing.y >= 0)
+        return {};
+    return {true, time, {clamp(landing.x, -C::COURT_W / 2, C::COURT_W / 2),
+                        clamp(landing.y, -std::fabs(C::CONTACT_MAX_Y), -C::KITCHEN), C::CONTACT_Z}};
 }
 Vec solve_launch(Vec pos, Vec target, float apex, float gravity) {
     apex = std::max(apex, pos.z + .05f);
@@ -108,12 +126,31 @@ void Game::say(const char *text, const char *kind, float now, float duration) {
     feedback_until = now + duration;
 }
 void Game::cancel() {
+    if (waiting && has_ball)
+        ball.pos.z = C::CONTACT_Z + C::SERVE_DROP_HEIGHT;
     pending = {};
     stroke_contact = -1;
     flash = 0;
     pose = live_pose;
 }
+static Vec opposite_view(Vec value) {
+    return {-value.x, -value.y, value.z};
+}
+void Game::turn_court() {
+    near_is_p2 = !near_is_p2;
+    std::swap(score[0], score[1]);
+    Vec former_paddle = paddle;
+    paddle = opposite_view(ai);
+    paddle.z = C::CONTACT_Z;
+    ai = opposite_view(former_paddle);
+    flash = 0;
+    stroke_contact = -1;
+}
 void Game::new_point(Side side, float now) {
+    if (versus && side == AI) {
+        turn_court();
+        side = PLAYER;
+    }
     state = SERVE;
     timer = now + C::SERVE_DELAY;
     has_ball = false;
@@ -127,6 +164,7 @@ void Game::new_point(Side side, float now) {
     pending = {};
     stroke_contact = -1;
     contact = {};
+    tracking = {};
     ai_miss = false;
     serve_by = side;
 }
@@ -148,9 +186,16 @@ void Game::end_point(Side winner, const char *text, float now) {
     state = POINT;
     timer = now + C::POINT_PAUSE;
     contact = {};
+    tracking = {};
     pending = {};
 }
 void Game::launch(Side side, Vec pos, Vec vel, float now, float acceleration) {
+    if (versus && side == PLAYER) {
+        turn_court();
+        pos = opposite_view(pos);
+        vel = opposite_view(vel);
+        side = AI;
+    }
     ball = {pos, vel, acceleration, false};
     has_ball = true;
     flight_scale = C::BALL_SPEED_SCALE * std::sqrt(acceleration / C::G);
@@ -160,6 +205,7 @@ void Game::launch(Side side, Vec pos, Vec vel, float now, float acceleration) {
     waiting = false;
     pending = {};
     contact = plan_contact(ball, receiver);
+    tracking = receiver == PLAYER && !contact.valid ? plan_player_tracking(ball) : Contact{};
     if (contact.valid)
         contact.time += now;
     if (receiver == AI && contact.valid)
@@ -196,10 +242,10 @@ void Game::serve(float now) {
         hitter = NONE;
         receiver = PLAYER;
         bounced = 0;
-        ball = {{0, C::PLAYER_Y, C::CONTACT_Z}, {}, C::G, false};
+        ball = {{0, C::PLAYER_Y, C::CONTACT_Z + C::SERVE_DROP_HEIGHT}, {}, C::G, false};
         has_ball = true;
         paddle = ball.pos - Vec{0, C::BALL_R + C::PADDLE_DRAW_HALF_DEPTH, 0};
-        contact = {true, now, ball.pos};
+        contact = {true, now, {0, C::PLAYER_Y, C::CONTACT_Z}};
     }
 }
 void Game::accept(Swing swing, float now) {
@@ -212,7 +258,7 @@ void Game::accept(Swing swing, float now) {
             return;
         }
         error = 0;
-        contact.time = now + C::MOTION_CONTACT_BLEND_S;
+        contact.time = now + C::SERVE_DROP_S;
     } else {
         if (state != RALLY || receiver != PLAYER || !contact.valid)
             return;
@@ -251,8 +297,8 @@ void Game::resolve(float now) {
     impact = ball.pos;
     pose = {};
     stroke_contact = now;
-    float pull = std::fabs(error) <= C::GOOD_WINDOW ? 0 : error;
-    if (std::fabs(error) <= C::PERFECT_WINDOW)
+    float pull = std::fabs(error) <= C::PERFECT_WINDOW ? 0 : error;
+    if (!waiting && std::fabs(error) <= C::PERFECT_WINDOW)
         ++perfects;
     int profile = stroke == 2 && ball.pos.z < C::SMASH_MIN_HEIGHT ? 0 : stroke;
     const float *mapping = C::STROKE_PROFILES[profile];
@@ -272,7 +318,8 @@ void Game::resolve(float now) {
     last_apex = apex;
     last_speed = velocity.norm();
     last_power = pending.power;
-    say(std::fabs(error) <= C::PERFECT_WINDOW ? "PERFECT"
+    say(waiting ? "SERVE"
+        : std::fabs(error) <= C::PERFECT_WINDOW ? "PERFECT"
         : std::fabs(error) <= C::GOOD_WINDOW  ? "GOOD"
         : error < 0                           ? "EARLY"
                                               : "LATE",
@@ -391,8 +438,10 @@ void Game::update(float now, float dt, bool ready, Swing swing) {
     }
     Vec goal{paddle.x * .98f, C::PLAYER_Y, C::CONTACT_Z};
     if (receiver == PLAYER && contact.valid)
-        goal = (pending.valid && now >= contact.time ? ball.pos : contact.pos) -
+        goal = (!waiting && bounced == 1 && now >= contact.time ? ball.pos : contact.pos) -
                Vec{0, C::BALL_R + C::PADDLE_DRAW_HALF_DEPTH, 0};
+    else if (state == RALLY && receiver == PLAYER && tracking.valid)
+        goal = tracking.pos - Vec{0, C::BALL_R + C::PADDLE_DRAW_HALF_DEPTH, 0};
     float step = flash > C::CONTACT_RECOVERY_S ? 0 : C::PADDLE_FOLLOW_SPEED * dt;
     paddle = {toward(paddle.x, goal.x, step), toward(paddle.y, goal.y, step),
               toward(paddle.z, goal.z, step)};
@@ -404,6 +453,10 @@ void Game::update(float now, float dt, bool ready, Swing swing) {
     }
     ai.x = toward(ai.x, ai_goal.x, C::AI_SPEED * dt);
     ai.y = toward(ai.y, ai_goal.y, C::AI_SPEED * dt);
+    if (waiting && pending.valid) {
+        float progress = clamp((now - stroke_started) / C::SERVE_DROP_S, 0, 1);
+        ball.pos.z = C::CONTACT_Z + C::SERVE_DROP_HEIGHT * (1 - progress * progress);
+    }
     resolve(now);
     if (has_ball && !waiting) {
         int steps = std::max(1, static_cast<int>(std::nearbyint(dt / C::PHYSICS_DT)));

@@ -20,13 +20,13 @@ class DifficultyTests(unittest.TestCase):
             self.assertGreaterEqual(current[1],previous[1])
             previous=current
         self.assertAlmostEqual(m.speed_scale,1.10)
-        self.assertAlmostEqual(m.cpu_miss_chance,.45)
+        self.assertAlmostEqual(m.cpu_miss_chance,.50)
         m.rally_seconds=5
         self.assertAlmostEqual(m.speed_scale,.70)
         self.assertAlmostEqual(m.cpu_miss_chance,.05)
         m.rally_seconds=25
         self.assertAlmostEqual(m.speed_scale,.90)
-        self.assertAlmostEqual(m.cpu_miss_chance,.25)
+        self.assertAlmostEqual(m.cpu_miss_chance,.275)
 
     def test_only_active_flight_counts_and_each_point_resets(self):
         m=Match(8)

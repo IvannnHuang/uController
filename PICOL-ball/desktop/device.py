@@ -101,6 +101,10 @@ def interpolate(previous, current, fraction):
 
 
 def run(args):
+    if not args.smoke and not args.train:
+        from .duel import choose_mode
+        if not choose_mode(args):
+            return 0
     while _run_display(args):
         from .app import run as run_training
         training = copy.copy(args)

@@ -18,6 +18,9 @@ struct Contact {
     Vec pos;
 };
 struct Game {
+    // In two-player mode, simulate each incoming flight in its receiver's court frame.
+    bool versus = false, near_is_p2 = false;
+    void turn_court();
     Stage state = READY;
     int score[2]{}, rally = 0, best_rally = 0, hits = 0, perfects = 0, bounced = 0, stroke = 0;
     Side hitter = NONE, receiver = NONE, serve_by = PLAYER;
@@ -26,7 +29,7 @@ struct Game {
     Ball ball;
     Vec paddle{0, C::PLAYER_Y, C::CONTACT_Z}, ai{0, C::AI_Y, 0}, impact;
     Pose pose, live_pose, blend_start;
-    Contact contact;
+    Contact contact, tracking;
     Swing pending;
     float error = 0, timer = 0, rally_seconds = 0, flight_scale = C::BALL_SPEED_SCALE;
     float stroke_started = 0, stroke_contact = -1, flash = 0, last_power = 0, last_apex = 0,
@@ -36,7 +39,8 @@ struct Game {
     float feedback_until = 0;
     uint32_t rng = 1;
     Side server() const {
-        return ((score[0] + score[1]) / 2) % 2 == 0 ? PLAYER : AI;
+        bool p2_serves = ((score[0] + score[1]) / 2) % 2 != 0;
+        return p2_serves == near_is_p2 ? PLAYER : AI;
     }
     float intensity() const {
         return clamp((rally_seconds - C::RALLY_WARMUP_S) /
@@ -50,7 +54,8 @@ struct Game {
         return C::G * ratio * ratio;
     }
     float miss_chance() const {
-        return C::AI_MISS_BASE + intensity() * (C::AI_MISS_MAX - C::AI_MISS_BASE);
+        float progress = (rally_seconds - C::RALLY_WARMUP_S) / (C::AI_MISS_CAP_S - C::RALLY_WARMUP_S);
+        return C::AI_MISS_BASE + clamp(progress, 0, 1) * (C::AI_MISS_MAX - C::AI_MISS_BASE);
     }
     float random();
     float uniform(float low, float high) {

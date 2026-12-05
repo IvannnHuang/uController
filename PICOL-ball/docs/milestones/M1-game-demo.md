@@ -2,7 +2,7 @@
 
 > **Summary:** Turn the IMU prototype into a playable pickleball game for the ECE5730 final demo (~2026-12-09).
 > **Status:** in progress  **Plan:** [plans/M1-game-demo-proposal.md](../plans/M1-game-demo-proposal.md)
-> **Next:** P2 physical acceptance; see [checkpoint](../checkpoints/2026-12-03-M1-P2.md).
+> **Next:** P2 physical acceptance; see the [two-player checkpoint](../checkpoints/2026-12-04-two-player.md).
 
 ## Goal and done criteria
 - A new player holds a rally of at least 3 returns with the real paddle.
@@ -14,7 +14,7 @@
 | Phase | Status | File |
 |---|---|---|
 | P1 game + firmware rewrite | done (software only) | [phases/M1-P1-game-rewrite.md](../phases/M1-P1-game-rewrite.md) |
-| P2 hardware bring-up and tuning | native runtime installed; physical acceptance pending | [phases/M1-P2-hardware-bringup.md](../phases/M1-P2-hardware-bringup.md) |
+| P2 hardware bring-up and tuning | two Pico W paddles installed and benchmarked; physical acceptance pending | [phases/M1-P2-hardware-bringup.md](../phases/M1-P2-hardware-bringup.md) |
 | P3 polish, demo script, backup video | planned | [P3](../phases/M1-P3-demo-readiness.md) |
 
 ## Milestone decisions
