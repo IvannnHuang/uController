@@ -7,7 +7,7 @@ from . import config as C
 
 def recorded_stroke(packet):
     event = packet.get("event")
-    if isinstance(event, list) and len(event) == 4:
+    if isinstance(event, list) and len(event) in (4, 5, 6):
         sequence, label = event[:2]
         if sequence and type(label) is int and 0 <= label < len(C.MOTION_ACTIONS):
             return C.MOTION_ACTIONS[label]

@@ -6,28 +6,33 @@ MATCH_FIELDS = ('ai_pos', 'best_rally', 'bounced', 'contact', 'contact_flash',
                 'rally_intensity', 'cpu_miss_chance', 'shot_gravity', 'ball', '_pending_swing')
 
 
-def config_id(*, include_stroke_gate=True, edge_on=False, amplitude_weight=None, include_pair_margin=True):
+# Fingerprints of earlier firmware with the same wire format (classifier-gated hits, up to
+# the 2026-12-10 edge-on install, the timing-and-force build, the net-play and pace builds).
+# They still render; hits follow their own firmware rules.
+LEGACY_CONFIG_IDS = frozenset((
+    '28e0b25293ec69250a8f489288070a7c01b92ee5dc29ab3dad74a0b642d26b95',
+    '45c8f2f3e3b4a7939977325de8faacea2292c7e69d17b29d1bd64e93c47fec79',
+    '73962a37ec7a976a762e72df293dfe31104d02cf7e0a4717925dcc6fe7d0bc59',
+    '870aaf73090c4376c7eb3357e40e81e079173be35e9795852cd159302c3ec306',
+    '9be876e4b65d0b6ce89a8974cb6652022af1d0cb8584083e2dbbc88e0e935800',
+    'b33720f391e0dc0174226c8968aafeebe4c1d5ba38324c1a601b65cb9db7135f',
+    'd50e93d6c03cafef553dc75323424e6e13c04cb75c728264d712f0c27ac7d3a0',
+    '8225f9b692a62f1c506a651ea3a2037382911b4502d1a4d517aa7ace646455a2',
+    '1222d6caa10a33eb9887017e25113678974f6a4106430943d2b04385881759a6',
+    '152c86e421740c203be60eed5aba34d1bf534e0a625c3c99ac6150f399d9b0f4',
+    '9b4e81d13c5e5bdf2ca2032f63b3ace39e0d0b1e402f7633a57d0c4c63e558dc',
+    '4f4d007990f0311083ff3a5ed3220d3cb23f6e6f918a643ec38913a5250b4f3e'))
+
+
+def config_id(*, edge_on=False):
     import hashlib
     import json
     from . import config
     values = {name: getattr(config, name) for name in dir(config) if name.isupper()}
-    if not include_stroke_gate:
-        # Firmware from before the native stroke gate uses the same wire format.
-        for name in ('NATIVE_STROKE_SWEEP_DEG', 'NATIVE_STROKE_ACCEL_G', 'NATIVE_STROKE_ACCEL_MS'):
-            del values[name]
     if edge_on:
         values['READY_POSE'] = 'edge-on-face-right'
-    if amplitude_weight is not None:
-        values['MOTION_AMPLITUDE_WEIGHT'] = amplitude_weight
-    if not include_pair_margin:
-        del values['MOTION_EDGE_FOREHAND_SMASH_MARGIN']
     return hashlib.sha256(json.dumps(values, sort_keys=True).encode()).hexdigest()
 
 
 def compatible_config_ids():
-    # The previous speed penalty changes recognition scores, with the same wire format.
-    return {config_id(), config_id(edge_on=True),
-            config_id(include_pair_margin=False), config_id(edge_on=True, include_pair_margin=False),
-            config_id(amplitude_weight=0.05, include_pair_margin=False),
-            config_id(edge_on=True, amplitude_weight=0.05, include_pair_margin=False),
-            config_id(include_stroke_gate=False, amplitude_weight=0.05, include_pair_margin=False)}
+    return {config_id(), config_id(edge_on=True)} | LEGACY_CONFIG_IDS

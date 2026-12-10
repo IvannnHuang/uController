@@ -1,7 +1,8 @@
 # PICOL-ball plan
 
-> **Summary:** Pickleball game played with an IMU paddle (Pico 2 + MPU-6050). Motion gestures + swing events drive shots; position is not measured.
-> **Status:** M1 (playable demo) in progress, 2026-12-02. Demo about 2026-12-09.
+> **Summary:** Pickleball game played with an IMU paddle (Pico W RP2040 + MPU-6050). Swing events drive shots; position is not measured.
+> **Status:** M1 (playable demo) in progress, updated 2026-12-10. The demo date in the docs (about 2026-12-09) has passed; the owner must confirm the real date.
+> **Active plan:** [timing-and-force hits](plans/M1-P2-timing-force-hits.md) (approved 2026-12-10) replaces gesture-gated hits. Swing timing, force and direction now drive the controls below, and recognition only labels the style.
 > **Detail:** decision record in [plans/M1-game-demo-proposal.md](plans/M1-game-demo-proposal.md).
 
 ## MVP scope (demo)
@@ -17,7 +18,8 @@
 
 ## Out of scope (v1)
 - Paddle position tracking (IMU double integration). Proven to drift; archived.
-- Camera tracking, two-player mode, kitchen/volley rules beyond the serve, spin physics, sound.
+- Camera tracking, kitchen/volley rules beyond the serve, spin physics.
+- (Two-player split screen and contact audio were added on 2026-12-04, beyond the original scope.)
 - Paddle head CAD (compact handle CAD exists in `cad/`; head is planned in [cad/head_plan.md](../cad/head_plan.md), not modelled).
 
 ## Tech plan
@@ -45,9 +47,12 @@
 1. Preparation/recovery triggers unwanted shots -> collect fresh negative and validation examples; three recovery triggers remain in training cross-validation.
 2. Stale events after USB reconnect -> flush the queue, pause the rally, require recenter.
 3. Mounting / handle play changes the axes -> fixed mounting, verify signed wrist rotations and four-action recognition after recenter; gesture profiles control shot direction.
+4. (2026-12-10, Claude) Classifier rejections and side swaps cost points: unknown motion = no hit. Swing cooldown after rejected segments may hide the real swing. Mitigation proposed in [timing-and-force hits](plans/M1-P2-timing-force-hits.md).
 
 - 2026-12-03: Owner approved [gesture controls](plans/M1-P2-gesture-controls.md). Stroke choice, timing and strength replace continuous face-angle control. Physical gesture labels require validation.
 
 - 2026-12-03: Recorded templates supersede threshold-only stroke labels. Live wrist orientation remains visual; recognized motion authorizes a hit. See [Motion Lab](ref/motion-training.md).
 
 - 2026-12-03: Native SDK C++ replaces the hybrid runtime after MicroPython timing failed. One-template scheduling meets the measured sensor budget; physical response latency remains unmeasured.
+
+- 2026-12-10 (owner approved, implemented, not yet installed): Take the stroke classifier out of the hit path. Hits come from swing timing plus force (gyro + dynamic acceleration magnitude, no integration). Timing errors are graded (Perfect/Good/OK/Rescue) instead of failed, and a cute player figure holds the paddle. Reason: classifier confusion, not timing, was the main cause of lost hits. See [plan](plans/M1-P2-timing-force-hits.md).

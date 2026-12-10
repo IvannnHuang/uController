@@ -188,11 +188,89 @@ class SdkTests(unittest.TestCase):
             self.assertEqual(len(rows), len(errors))
             for (hits, x, vx), error in zip(rows, errors):
                 with self.subTest(stroke=stroke, error=error):
+                    graded = error - C.SWING_TIMING_OFFSET_S   # error is measured from the ideal moment
                     m = Match()
                     m.ball = Ball((0, C.PLAYER_Y, C.CONTACT_Z))
-                    m._player_hit(Swing(1 + error, .5, 500, stroke=stroke), error, 1.4)
-                    expected = 0 if abs(error) <= C.PERFECT_WINDOW else sign * error * C.STROKE_TIMING_PULL
+                    m._player_hit(Swing(1 + error, .5, 500, stroke=stroke), graded, 1.4)
                     self.assertEqual(hits, 1)
-                    self.assertAlmostEqual(x, expected, places=5)
+                    if abs(graded) <= C.PERFECT_WINDOW:
+                        self.assertAlmostEqual(x, 0, places=5)
+                    elif abs(graded) <= C.GOOD_WINDOW:
+                        self.assertAlmostEqual(x, sign * graded * C.STROKE_TIMING_PULL, places=5)
+                    else:                                      # OK zone: the mis-hit adds sideways spray
+                        self.assertGreater(x * sign * math.copysign(1, graded), abs(graded) * C.STROKE_TIMING_PULL)
                     self.assertAlmostEqual(m.last_shot[0][0], x, places=5)
                     self.assertAlmostEqual(m.ball.vel[0], vx, places=5)
+
+    # ---- timing-and-force swing detector (plan M1-P2-timing-force-hits) ----
+    @staticmethod
+    def swing_rows(start, peak_dps, axis, accel=(0, 0, 1), duration=.2, until=None):
+        """200 Hz half-sine rotation about a court axis (identity frame: x right, y forward, z up)."""
+        rows = []
+        t = start - .05
+        end = until if until is not None else start + duration + .1
+        while t < end:
+            phase = (t - start) / duration
+            rate = peak_dps * math.sin(math.pi * phase) if 0 <= phase <= 1 else 0
+            gyro = [rate * a for a in axis]
+            rows.append([round(t, 4), *gyro, *(accel if 0 <= phase <= 1 else (0, 0, 1))])
+            t += .005
+        return rows
+
+    def detect(self, rows):
+        # probe 'detect' reads t gx gy gz ax ay az
+        return self.probe('detect', rows)
+
+    def test_detector_emits_one_event_at_the_forward_swing_peak(self):
+        from desktop.paddle import swing_power
+        events = self.detect(self.swing_rows(1.0, 600, (0, 0, 1)))
+        self.assertEqual(len(events), 1)
+        label, time, peak, power, accel = events[0]
+        self.assertEqual(int(label), 0)                    # yaw > 0: forehand
+        self.assertAlmostEqual(time, 1.1, delta=.006)      # the peak, not the decision
+        self.assertAlmostEqual(peak, 600, delta=1)
+        self.assertAlmostEqual(accel, 0, delta=1e-4)
+        self.assertAlmostEqual(power, swing_power(peak, 0), places=5)
+
+    def test_takeaway_and_forward_swing_are_separate_events(self):
+        rows = self.swing_rows(1.0, 400, (0, 0, -1), until=1.3) + self.swing_rows(1.3, 600, (0, 0, 1))
+        events = self.detect(rows)
+        self.assertEqual([int(e[0]) for e in events], [1, 0])
+        self.assertLess(events[0][2], events[1][2])
+
+    def test_waggles_below_the_minimum_peak_are_ignored(self):
+        self.assertEqual(self.detect(self.swing_rows(1.0, C.SWING_MIN_PEAK_DPS * .9, (0, 0, 1))), [])
+
+    def test_acceleration_adds_force_to_the_same_rotation(self):
+        from desktop.paddle import swing_power
+        calm = self.detect(self.swing_rows(1.0, 400, (0, 0, 1)))[0]
+        push = self.detect(self.swing_rows(1.0, 400, (0, 0, 1), accel=(0, 2, 1)))[0]
+        self.assertAlmostEqual(push[4], 2, delta=.01)       # dynamic acceleration, gravity removed
+        self.assertGreater(push[3], calm[3])
+        self.assertAlmostEqual(push[3], swing_power(push[2], push[4]), places=5)
+
+    def test_stroke_sectors_match_desktop_and_recorded_directions(self):
+        from desktop.paddle import swing_stroke
+        cases = [((1, 0), 'forehand'), ((-1, 0), 'backhand'), ((.1, -1), 'smash'), ((.1, 1), 'dink'),
+                 ((.77, -.61), 'forehand'), ((-.6, .65), 'backhand'), ((-.33, .93), 'dink')]
+        rows = self.probe('label', [pair for pair, _ in cases])
+        for ((yaw, pitch), name), (label,) in zip(cases, rows):
+            with self.subTest(yaw=yaw, pitch=pitch):
+                self.assertEqual(swing_stroke(yaw, pitch), name)
+                self.assertEqual(C.MOTION_ACTIONS[int(label)], name)
+
+    def test_timing_zones_grade_instead_of_failing(self):
+        # (takeaway offset, forward offset) from the ideal moment; -10 = no such swing.
+        cases = [((-10, 0), 1, 0), ((-.3, 0), 1, 0), ((-10, .12), 1, 1), ((-10, -.3), 1, 2),
+                 ((-10, .3), 1, 3), ((-10, -.7), 1, 4), ((-10, -1.2), 0, 6), ((-10, -10), 0, 6)]
+        rows = self.probe('zones', [pair for pair, _, _ in cases])
+        for (pair, hits, code), (got_hits, stroke, error, got_code) in zip(cases, rows):
+            with self.subTest(pair=pair):
+                self.assertEqual((int(got_hits), int(got_code)), (hits, code))
+                if hits:
+                    self.assertEqual(int(stroke), 0)           # the forward swing wins over the takeaway
+                    self.assertAlmostEqual(error, pair[1], delta=.001)
+
+    def test_relayed_player_two_swing_returns_the_ball(self):
+        # Regression: relayed swings had peak 0 and were never chosen by the strength rule.
+        self.assertEqual(self.probe('relay'), [[1], [1]])

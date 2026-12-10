@@ -67,7 +67,7 @@ class ContactTests(unittest.TestCase):
         match._player_swing(Swing(0.9, 0.5, 600), 1.6)
         self.assertIsNone(match._pending_swing)
 
-    def test_stationary_serve_waits_and_only_fresh_forehand_launches(self):
+    def test_stationary_serve_waits_and_any_fresh_swing_launches(self):
         match=Match(8)
         match.start(0)
         self.assertTrue(match.waiting_serve)
@@ -76,14 +76,11 @@ class ContactTests(unittest.TestCase):
             match.update(i/60,1/60,[])
         self.assertEqual(match.ball.pos,original)
         self.assertEqual(match.hits,0)
-        for label in ('dink','smash','unknown'):
-            match.update(10,0,[Swing(10,.5,600,stroke=label)])
-            self.assertEqual(match.hits,0)
-            self.assertIsNone(match._pending_swing)
-        match.update(10,0,[Swing(9,.5,600,stroke='forehand')])
+        match.update(10,0,[Swing(9,.5,600,stroke='forehand')])   # stale event
         self.assertIsNone(match._pending_swing)
         match.live_pose=aim_vectors(80,45)
-        match.update(10,0,[Swing(10,.5,600,'template',stroke='forehand')])
+        match.update(10,0,[Swing(10,.5,600,'template',stroke='smash')])   # any swing serves
+        self.assertEqual(match.stroke,'forehand')
         self.assertEqual(match.hits,0)
         match.update(10+C.SERVE_DROP_S+.01,0,[])
         self.assertEqual(match.hits,1)
@@ -128,11 +125,15 @@ class ContactTests(unittest.TestCase):
         match=self.incoming()
         match.bounced=0
         match._player_swing(Swing(.65,.4,500,stroke='forehand'),.75)
+        self.assertEqual(len(match._swing_buffer),1)
+        match._resolve_contact(1)        # OK-early: wait briefly for a better-timed swing
+        self.assertIsNone(match._pending_swing)
+        decided = match.ideal_time + C.SWING_DECISION_WAIT
+        match._resolve_contact(decided)
         self.assertIsNotNone(match._pending_swing)
-        match._resolve_contact(1)
-        self.assertEqual(match.hits,0)
+        self.assertEqual(match.hits,0)   # chosen, but no volley before the bounce
         match.bounced=1
-        match._resolve_contact(1.01)
+        match._resolve_contact(decided + .01)
         self.assertEqual(match.hits,1)
 
     def test_delayed_late_gesture_has_time_to_finish_contact_blend(self):
@@ -140,8 +141,8 @@ class ContactTests(unittest.TestCase):
         match.live_pose=aim_vectors(20,10)
         swing=Swing(1.25,.4,500,'template',stroke='backhand',decision_time=1.4)
         match._player_swing(swing,1.4)
-        self.assertIsNotNone(match._pending_swing)
         match._resolve_contact(1.4)
+        self.assertIsNotNone(match._pending_swing)
         self.assertEqual(match.hits,0)
         match._animate_stroke(1.49)
         match._resolve_contact(1.49)
@@ -158,7 +159,8 @@ class ContactTests(unittest.TestCase):
             match=self.incoming()
             match.live_pose=aim_vectors(20,10)
             match._player_swing(Swing(peak,.4,500,stroke='forehand'),arrival)
-            self.assertIsNotNone(match._pending_swing)
+            self.assertEqual(len(match._swing_buffer),1)
+            contact=max(contact, match.ideal_time + C.SWING_DECISION_WAIT)
             match._animate_stroke(contact)
             match._resolve_contact(contact)
             self.assertEqual(match.hits,1)
@@ -292,4 +294,44 @@ class LateMovingBallTests(unittest.TestCase):
             if m.hits or m.state == 'point':
                 break
         self.assertEqual(m.hits, 1)
-        self.assertIn('LATE', m.feedback[0])
+        self.assertIn('SAVED!', m.feedback[0])   # beyond OK-late: a Rescue lob, not a miss
+
+
+class TimingZoneTests(unittest.TestCase):
+    """Desktop twin of the native zone table: timing grades the return instead of voiding it."""
+    def play(self, offsets):
+        from desktop.game.shots import solve_launch
+        m = Match(8)
+        m.state, m.is_serve = 'rally', False
+        origin = (0, 6, .9)
+        m._launch('ai', origin, solve_launch(origin, (0, -4.5), 2.5), 0)
+        ideal = m.ideal_time
+        pending = [Swing(ideal + offset, .3 + .2 * i, 400 + 200 * i, stroke=('backhand', 'forehand')[i])
+                   for i, offset in enumerate(offsets) if offset is not None]
+        for tick in range(1, 800):
+            now = tick * .005
+            ready = [s for s in pending if now >= s.time + .04]
+            pending = [s for s in pending if s not in ready]
+            m.update(now, .005, ready[:1])
+            pending = ready[1:] + pending
+            if m.hits or m.state == 'point':
+                break
+        return m
+
+    def test_forward_swing_after_takeaway_is_chosen(self):
+        m = self.play((-.3, 0))
+        self.assertEqual(m.hits, 1)
+        self.assertEqual(m.stroke, 'forehand')
+        self.assertIn('PERFECT', m.feedback[0])
+
+    def test_zones(self):
+        for offset, text in ((.12, 'GOOD'), (-.3, 'EARLY'), (.3, 'LATE'), (-.7, 'SAVED!')):
+            with self.subTest(offset=offset):
+                m = self.play((None, offset))
+                self.assertEqual(m.hits, 1)
+                self.assertIn(text, m.feedback[0])
+
+    def test_far_too_early_is_simply_a_miss(self):
+        m = self.play((None, -1.2))
+        self.assertEqual(m.hits, 0)
+        self.assertEqual(m.feedback[0], 'MISSED')   # misses are not timing-graded

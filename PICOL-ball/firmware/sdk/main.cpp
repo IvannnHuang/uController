@@ -26,12 +26,18 @@ static bool peer_ready(uint64_t now) {
     return peer_seen && now - peer_seen < C::DEVICE_HEARTBEAT_S * 1e6f;
 }
 static Game game;
+// `linked`: this Pico hosts a match with a relayed controller (COM6). The `mode` command picks 2v2
+// (needs the link; otherwise the link plays paddle against paddle) and one or two balls.
+static bool linked = false, team_mode = false;
+static int ball_count = 1;
 // Live matches must not replay the fixed seed used by synthetic parity tests.
 static void reset_game() {
     game = Game{};
     do {
         game.rng = get_rand_32();
     } while (game.rng == 0);
+    game.versus = linked && !team_mode;
+    game.set_mode(linked && team_mode, ball_count);
 }
 static char session[40];
 static int64_t last_command = -1;
@@ -116,9 +122,14 @@ static void sample_sensor(uint64_t now) {
     sample_max = std::max(sample_max, static_cast<uint32_t>(time_us_64() - began));
     if (ready(now) && !raw_mode) {
         began = time_us_64();
-        Swing swing = motion.segment(now / 1e6f, last_accel, last_gyro);
-        if (swing.valid)
+        // Template segmentation only labels the style; the detector event is the hit.
+        motion.segment(now / 1e6f, last_accel, last_gyro);
+        Swing swing = motion.detect(now / 1e6f, last_accel, last_gyro);
+        if (swing.valid) {
             queued = swing;
+            latest_swing = swing;
+            ++event_id;
+        }
         recognition_max = std::max(recognition_max, static_cast<uint32_t>(time_us_64() - began));
     }
 }
@@ -162,6 +173,40 @@ static size_t written = 0;
 static const char *boolean(bool value) {
     return value ? "true" : "false";
 }
+// Optional `extra` (plan M1-P2-doubles-two-balls): the mode, the second ball, P2's paddle and CPU B.
+// The `match` list keeps ball 1, P1 and CPU A, so older desktops still show a solo view.
+// Between updates the game rests on ball 1 / seat 0 / CPU 0; the spares hold the others.
+static void extra() {
+    const Flight &f = game.spare;
+    const Seat &s = game.other_seat;
+    output.add(",\"extra\":{\"mode\":\"%s\",\"balls\":%d,\"seat\":[%d,%d],\"cpu\":[%d,%d],"
+               "\"done\":[%s,%s],\"ball2\":",
+               game.team ? "team" : game.versus ? "versus" : "solo", game.balls, game.ball_seat,
+               f.ball_seat, game.ball_cpu, f.ball_cpu, boolean(game.done), boolean(f.done));
+    if (game.balls == 2 && f.has_ball) {
+        output.add("{\"pos\":");
+        output.vec(f.ball.pos);
+        output.add(",\"vel\":");
+        output.vec(f.ball.vel);
+        output.add("}");
+    } else
+        output.add("null");
+    output.add(",\"contact2\":");
+    if (game.balls == 2 && f.contact.valid) {
+        output.add("[%.6f,", f.contact.time);
+        output.vec(f.contact.pos);
+        output.add("]");
+    } else
+        output.add("null");
+    output.add(",\"receiver2\":");
+    output.side(game.balls == 2 ? f.receiver : NONE);
+    output.add(",\"bounced2\":%d,\"scale2\":%.6f,\"paddle2\":", f.bounced, f.flight_scale);
+    output.vec(s.paddle);
+    output.add(",\"pose2\":");
+    output.pose(s.pose);
+    output.add(",\"flash2\":%.6f,\"cpu2\":[%.6f,%.6f]}", s.flash, game.other_cpu.ai.x,
+               game.other_cpu.ai.y);
+}
 static void snapshot(uint64_t now) {
     uint64_t began = time_us_64();
     output.used = 0;
@@ -180,9 +225,10 @@ static void snapshot(uint64_t now) {
     output.add("\"config\":\"%s\",\"profile\":\"%s\",\"ready\":%s,\"pose\":", CONFIG_ID, PROFILE_ID,
                boolean(ready(now)));
     output.pose(motion.pose);
-    output.add(",\"duel\":1,\"role\":\"%s\",\"near\":%d,\"event\":[%lu,%d,%.6f,%.6f]",
-               controller ? "controller" : game.versus ? "host" : "solo", game.near_is_p2 ? 2 : 1,
-               static_cast<unsigned long>(event_id), latest_swing.label, latest_swing.time, latest_swing.power);
+    output.add(",\"duel\":1,\"role\":\"%s\",\"near\":%d,\"event\":[%lu,%d,%.6f,%.6f,%.1f,%.3f]",
+               controller ? "controller" : linked ? "host" : "solo", game.near_is_p2 ? 2 : 1,
+               static_cast<unsigned long>(event_id), latest_swing.label, latest_swing.time, latest_swing.power,
+               latest_swing.peak, latest_swing.accel);
     output.add(",\"rate\":%.3f,\"status\":\"%s\",\"motion\":\"%s\",\"match\":[", motion.rate,
                status, stroke_name(motion.last_label));
     output.add("[%.6f,%.6f],%d,%d,", game.ai.x, game.ai.y, game.best_rally, game.bounced);
@@ -225,10 +271,12 @@ static void snapshot(uint64_t now) {
         output.add(",\"trail\":[]}");
     } else
         output.add("null");
-    output.add(",%s],\"timing\":{\"samples\":%lu,\"missed\":%lu,\"elapsed_ms\":%llu,\"sample_us_"
+    output.add(",%s]", game.pending.valid ? "true" : "null");
+    extra();
+    output.add(",\"timing\":{\"samples\":%lu,\"missed\":%lu,\"elapsed_ms\":%llu,\"sample_us_"
                "max\":%lu,\"recognition_us_max\":%lu,\"game_us_max\":%lu,\"encode_us_max\":%lu,"
                "\"busy_us_max\":%lu,\"i2c_errors\":%lu,\"game_overruns\":%lu},\"benchmark\":%s}\n",
-               game.pending.valid ? "true" : "null", static_cast<unsigned long>(sample_sequence),
+               static_cast<unsigned long>(sample_sequence),
                static_cast<unsigned long>(missed), static_cast<unsigned long long>(now / 1000),
                static_cast<unsigned long>(sample_max), static_cast<unsigned long>(recognition_max),
                static_cast<unsigned long>(game_max), static_cast<unsigned long>(encode_max),
@@ -292,9 +340,9 @@ static void command(const char *line, uint64_t now) {
         return;
     }
     if (!strcmp(action, "host") || !strcmp(action, "controller")) {
-        reset_game();
         controller = !strcmp(action, "controller");
-        game.versus = !controller;
+        linked = !controller;
+        reset_game();
         peer_seen = 0;
         peer_swing = {};
         queued = {};
@@ -304,21 +352,31 @@ static void command(const char *line, uint64_t now) {
         invalidate();
         peer_seen = 0;
         peer_swing = {};
-    } else if (!strcmp(action, "peer") && game.versus) {
+    } else if (!strcmp(action, "mode")) { // data: "<0 solo/versus | 1 team> <1|2 balls>"
+        char payload[16];
+        int team = 0, count = 1;
+        if (!string_field(line, "data", payload, sizeof(payload)) ||
+            sscanf(payload, "%d %d", &team, &count) != 2 || team < 0 || team > 1 || count < 1 || count > 2)
+            return;
+        team_mode = team;
+        ball_count = count;
+        reset_game();
+        queued = peer_swing = {};
+    } else if (!strcmp(action, "peer") && linked) {
         char payload[160];
         int connected, label;
-        float stamp, power;
+        float stamp, power, peak = 0, accel = 0; // 11th (peak dps) and 12th (accel g) are optional
         Pose pose;
         if (!string_field(line, "data", payload, sizeof(payload)) ||
-            sscanf(payload, "%d %f %f %f %f %f %f %d %f %f", &connected,
+            sscanf(payload, "%d %f %f %f %f %f %f %d %f %f %f %f", &connected,
                    &pose.face.x, &pose.face.y, &pose.face.z, &pose.head.x, &pose.head.y,
-                   &pose.head.z, &label, &stamp, &power) != 10)
+                   &pose.head.z, &label, &stamp, &power, &peak, &accel) < 10)
             return;
         peer_seen = connected ? now : 0;
         peer_pose = pose;
         if (!connected) peer_swing = {};
-        else if (label >= 0 && label < 4 && game.near_is_p2 && ready(now))
-            peer_swing = {true, label, 0, stamp, now / 1e6f, clamp(power, 0, 1)};
+        else if (label >= 0 && label < 4 && (game.near_is_p2 || game.team) && ready(now))
+            peer_swing = relayed_swing(label, stamp, now / 1e6f, power, peak, accel);
     } else if (!strcmp(action, "heartbeat")) {
     } else if (!strcmp(action, "calibrate")) {
         motion.calibrate();
@@ -328,21 +386,20 @@ static void command(const char *line, uint64_t now) {
         invalidate();
         motion.recenter(EDGE_ON_READY);
     } else if (!strcmp(action, "start")) {
-        if (ready(now) && (!game.versus || peer_ready(now)))
+        if (ready(now) && (!linked || peer_ready(now)))
             game.start(now / 1e6f);
     } else if (!strcmp(action, "pause"))
         game.user_paused = !game.user_paused;
     else if (!strcmp(action, "reset")) {
-        bool versus = game.versus;
         reset_game();
-        game.versus = versus;
         queued = peer_swing = {};
     } else if (!strcmp(action, "raw")) {
         raw_mode = true;
         game.cancel();
     } else if (!strcmp(action, "play")) {
-        if (game.versus || controller) reset_game();
-        controller = false;
+        bool was_linked = linked || controller;
+        controller = linked = false;
+        if (was_linked) reset_game();
         raw_mode = false;
         invalidate();
         benchmark = false;
@@ -449,13 +506,10 @@ int main() {
         usb_input(now);
         if (motion.inference_active || (benchmark && stress.inference_active)) {
             uint64_t recognition_at = time_us_64();
-            Swing swing = benchmark ? stress.recognize_step() : motion.recognize_step();
-            if (swing.valid && !benchmark && ready(now)) {
-                swing.decision = time_us_64() / 1e6f;
-                queued = swing;
-                latest_swing = swing;
-                ++event_id;
-            }
+            if (benchmark)
+                stress.recognize_step();
+            else
+                motion.recognize_step(); // sets motion.last_label for the HUD style label
             recognition_max =
                 std::max(recognition_max, static_cast<uint32_t>(time_us_64() - recognition_at));
         }
@@ -469,7 +523,9 @@ int main() {
             if (dt > .02f)
                 ++game_overruns;
             game_at = now;
-            game.live_pose = game.near_is_p2 ? peer_pose : motion.pose;
+            game.set_live(0, game.near_is_p2 ? peer_pose : motion.pose);
+            if (game.team)
+                game.set_live(1, peer_pose);
             if (benchmark) {
                 if (game.state == READY || game.state == OVER)
                     game.start(now / 1e6f);
@@ -486,8 +542,8 @@ int main() {
             }
             if (!controller)
                 game.update(now / 1e6f, std::min(.05f, dt),
-                            (ready(now) && !raw_mode && (!game.versus || peer_ready(now))) || benchmark,
-                            game.near_is_p2 ? peer_swing : queued);
+                            (ready(now) && !raw_mode && (!linked || peer_ready(now))) || benchmark,
+                            game.near_is_p2 ? peer_swing : queued, game.team ? peer_swing : Swing{});
             peer_swing = {};
             queued = {};
             game_max = std::max(game_max, static_cast<uint32_t>(time_us_64() - start));

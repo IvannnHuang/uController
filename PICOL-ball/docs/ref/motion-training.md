@@ -30,7 +30,7 @@ B builds a profile using accepted training trials only. Tab selects validation. 
 
 A explicitly activates a reviewed profile when each stroke achieves at least 80% accuracy and no trial produces an extra hit. With two validation examples per label, both must be correct. These small-sample checks do not establish general accuracy. Add varied physical trials when classes overlap, tune using training data and record fresh validation examples after repeated tuning.
 
-T returns to the court; Enter starts the match. Prepare when prompted and complete the motion early enough for recognition and the short contact blend. Unknown motions do not hit. Wrist orientation remains live between strokes; assistance blends toward the shared face contact and back to your current wrist pose. Shot direction comes from stroke/timing profiles, not continuous angle aiming.
+T returns to the court; Enter starts the match. Prepare when prompted and complete the motion early enough for recognition and the short contact blend. On the installed image, unknown motions do not hit. On the timing-and-force build, recognition only labels the style; any swing near the ball hits, and timing grades it ([plan](../plans/M1-P2-timing-force-hits.md)). Wrist orientation remains live between strokes; assistance blends toward the shared face contact and back to your current wrist pose. Shot direction comes from stroke/timing profiles, not continuous angle aiming.
 
 T reopens the lab. Keyboard demo remains available with `run_demo.bat`: 1-5 selects a stroke and Space swings.
 

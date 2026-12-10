@@ -1,6 +1,7 @@
 """Gesture and assisted stroke regression tests; parent: gesture controls plan."""
 import math
 import unittest
+from unittest.mock import patch
 from desktop.paddle import Swing, paddle_face_center
 from desktop.game.match import Match
 from desktop.game.physics import Ball
@@ -9,8 +10,9 @@ from desktop import config as C
 
 
 class GestureTests(unittest.TestCase):
+    @patch.object(C, 'SWING_TIMING_OFFSET_S', 0.0)   # geometry check: the swing is Perfect
     def test_every_stroke_contacts_visible_face_and_lands_on_preview(self):
-        for stroke in C.STROKE_PROFILES:
+        for stroke in (name for name in C.STROKE_PROFILES if name != 'volley'):  # volley is a contact, not a swing
             with self.subTest(stroke=stroke):
                 match = Match(8)
                 match.state, match.receiver, match.bounced = 'rally', 'player', 1
@@ -27,7 +29,10 @@ class GestureTests(unittest.TestCase):
                 surface = tuple(p+(C.BALL_R+C.PADDLE_DRAW_HALF_DEPTH)*n for p,n in zip(face,match.display_pose[0]))
                 for p,b in zip(surface,match.ball.pos):
                     self.assertAlmostEqual(p,b)
-                arc,target,inside,clear = preview(match.ball.pos,0,0,0.3,stroke=stroke)
+                arc,target,inside,clear = preview(match.ball.pos,0,0,0.3+C.PERFECT_POWER_BONUS,stroke=stroke)
+                if stroke == 'smash':                 # from the baseline a smash is driven into the net
+                    self.assertFalse(clear)
+                    continue
                 self.assertTrue(inside and clear)
                 for p,t in zip(arc[-1][:2],target):
                     self.assertAlmostEqual(p,t)
@@ -49,8 +54,9 @@ class GestureTests(unittest.TestCase):
         self.assertEqual(preview(p,0,0,0,stroke='dink',serve=True)[1],target)
 
     def test_low_smash_safe_and_dink_gentle(self):
+        mid = (0,-C.SMASH_SAFE_Y,0.9)                  # in front of the deep zone a low smash is a forehand
+        self.assertEqual(player_shot(mid,0,0,0.5,stroke='smash'),player_shot(mid,0,0,0.5,stroke='forehand'))
         p = (0,-6,0.9)
-        self.assertEqual(player_shot(p,0,0,0.5,stroke='smash'),player_shot(p,0,0,0.5,stroke='forehand'))
         v,_,_ = player_shot(p,0,0,0.05,stroke='dink')
         self.assertLess(math.hypot(*v[:2]),6)
         self.assertTrue(shot_will_clear(p,v))

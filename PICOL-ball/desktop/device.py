@@ -81,7 +81,42 @@ def decode(line):
         for point in match.ball['trail']:
             vector(point, 3)
         match.ball = SimpleNamespace(**match.ball)
+    match.extra = _extra(packet.get('extra'), vector) if 'extra' in packet else None
     return packet, match
+
+
+def _extra(extra, vector):
+    """Optional 2v2 / two-ball state (plan M1-P2-doubles-two-balls); older firmware omits it."""
+    if not isinstance(extra, dict) or extra.get('mode') not in ('solo', 'versus', 'team') or extra.get('balls') not in (1, 2):
+        raise ValueError('Invalid extra state')
+    for name in ('seat', 'cpu'):
+        if not isinstance(extra.get(name), list) or len(extra[name]) != 2 or any(v not in (0, 1) for v in extra[name]):
+            raise ValueError('Invalid extra slots')
+    if not isinstance(extra.get('done'), list) or len(extra['done']) != 2 or any(type(v) is not bool for v in extra['done']):
+        raise ValueError('Invalid extra flags')
+    if extra.get('receiver2') not in (None, 'player', 'ai'):
+        raise ValueError('Invalid extra receiver')
+    vector(extra.get('paddle2'), 3)
+    vector(extra.get('cpu2'), 2)
+    vector([extra.get('flash2'), extra.get('scale2'), extra.get('bounced2')], 3)
+    pose = extra.get('pose2')
+    if not isinstance(pose, list) or len(pose) != 2:
+        raise ValueError('Invalid extra pose')
+    for axis in pose:
+        vector(axis, 3)
+    if extra.get('contact2') is not None:
+        if not isinstance(extra['contact2'], list) or len(extra['contact2']) != 2:
+            raise ValueError('Invalid extra contact')
+        vector([extra['contact2'][0]], 1)
+        vector(extra['contact2'][1], 3)
+    ball = extra.get('ball2')
+    if ball is not None:
+        if not isinstance(ball, dict):
+            raise ValueError('Invalid extra ball')
+        vector(ball.get('pos'), 3)
+        vector(ball.get('vel'), 3)
+        ball = SimpleNamespace(pos=ball['pos'], vel=ball['vel'], trail=[])
+    return SimpleNamespace(**{**extra, 'ball2': ball})
 
 
 def interpolate(previous, current, fraction):
@@ -99,6 +134,15 @@ def interpolate(previous, current, fraction):
     if previous.ball and current.ball:
         shown.ball = copy.copy(current.ball)
         shown.ball.pos = mix(previous.ball.pos, current.ball.pos)
+    before, after = getattr(previous, 'extra', None), getattr(current, 'extra', None)
+    if before is not None and after is not None:
+        shown.extra = copy.copy(after)
+        shown.extra.paddle2 = mix(before.paddle2, after.paddle2)
+        shown.extra.cpu2 = mix(before.cpu2, after.cpu2)
+        shown.extra.pose2 = blend_pose(before.pose2, after.pose2, weight)
+        if before.ball2 and after.ball2 and before.bounced2 == after.bounced2:
+            shown.extra.ball2 = copy.copy(after.ball2)
+            shown.extra.ball2.pos = mix(before.ball2.pos, after.ball2.pos)
     return shown
 
 
@@ -168,6 +212,8 @@ def _run_display(args):
                         running = False
                     elif event.key == pygame.K_F1:
                         debug = not debug
+                    elif event.key == pygame.K_F3:
+                        Renderer.show_figures = not Renderer.show_figures
                     elif event.key == pygame.K_F11:
                         pygame.display.toggle_fullscreen()
                     action = {pygame.K_RETURN: 'start', pygame.K_p: 'pause',
@@ -218,6 +264,12 @@ def _run_display(args):
                             training_sequence = None
                             sequence += 1
                             commands.append(dict(session=session, seq=sequence, action='raw' if args.train else 'play'))
+                            # Ball count (plan M1-P2-doubles-two-balls); firmware without `extra`
+                            # would never acknowledge the command.
+                            if not args.train and 'extra' in packet:
+                                sequence += 1
+                                commands.append(dict(session=session, seq=sequence, action='mode',
+                                                     data='0 {}'.format(getattr(args, 'balls', 1))))
                             if args.train:
                                 training_sequence = sequence
                                 args.train = False
@@ -234,9 +286,10 @@ def _run_display(args):
                         paddle.display_pose = packet['pose']
                         paddle.rate_dps = packet['rate']
                         paddle.status_line = packet['status']
-                        paddle.detection_status = packet['motion']
-                        if packet['motion'] in C.MOTION_ACTIONS:
-                            paddle.stroke = packet['motion']
+                        paddle.detection_status = packet['motion']   # classifier style label (F1 only)
+                        swing_stroke = recorded_stroke(packet)          # direction label of the latest swing
+                        if swing_stroke in C.MOTION_ACTIONS:
+                            paddle.stroke = swing_stroke
                         if packet.get('timing'):
                             timing = packet['timing']
                             paddle.stats = SimpleNamespace(sample_hz=round(timing['samples'] * 1000 / max(1, timing['elapsed_ms'])), missed=timing['missed'])

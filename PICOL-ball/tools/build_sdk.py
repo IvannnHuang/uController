@@ -32,8 +32,8 @@ def headers(output, profile_path, *, edge_on=False):
         if name.isupper() and type(value) in (int, float):
             lines.append('constexpr ' + ('int ' if type(value) is int else 'float ') + name +
                          ' = ' + (str(value) if type(value) is int else number(value)) + ';')
-    profiles = [C.STROKE_PROFILES[label] for label in C.MOTION_ACTIONS]
-    lines.append('constexpr float STROKE_PROFILES[4][3] = {' + ','.join(
+    profiles = [C.STROKE_PROFILES[label] for label in C.MOTION_ACTIONS + ('volley',)]
+    lines.append(f'constexpr float STROKE_PROFILES[{len(profiles)}][3] = {{' + ','.join(
         '{' + ','.join(number(x) for x in row) + '}' for row in profiles) + '};')
     lines.append('}')
     lines.append('constexpr const char *CONFIG_ID = "' + config_id(edge_on=edge_on) + '";')

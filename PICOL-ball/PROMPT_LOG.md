@@ -1174,3 +1174,308 @@ The native launch handoff now honors the recorded-database flag when switching t
 **Files:** Pending PICOL-ball source, tests, documentation and plans.
 
 **Tests:** Ran the light suite and documentation checker before committing.
+
+## Timing-and-force hit redesign proposal, 2026-12-10
+
+**Prompt:** Analyze the repo and update plan/status. Make hits rely only on swing timing and force (acceleration), forgive early/late swings, add a cute figure holding the paddle, and challenge the design.
+
+**Summary:** Reviewed the native segmenter, DTW recognition, contact timing and renderer. The findings were:
+- classifier rejections, not timing, cause most lost hits;
+- the 400 ms cooldown after any segment, including rejected ones, may hide the real swing;
+- the estimated 50-100 ms display lag exceeds the +/-45 ms Perfect window.
+
+The proposal covers:
+- a classifier-free hit path (gyro + dynamic acceleration magnitude power, stroke from swing direction and ball context);
+- a swing buffer with graded Perfect/Good/OK/Rescue zones and a latency offset;
+- an original chibi player figure;
+- owner decisions D1-D7, including confirming the passed demo date.
+
+**Files:** docs/plans/M1-P2-timing-force-hits.md (new), docs/STATUS.md, docs/PLAN.md, docs/milestones/M1-game-demo.md, docs/phases/M1-P2-hardware-bringup.md, docs/NEXT_CHAT.md, docs/log/2026-12.md, PROMPT_LOG.md.
+
+**Tests:** Documentation only; see the session report for the light suite and docs_check results. No code or firmware changed.
+
+## Timing-and-force hits implementation, 2026-12-10
+
+**Prompt:** "approve" (the timing-and-force hit plan, with the recommended decisions D1-D5 and D7).
+
+**Summary:** Replayed the 64 accepted edge-on recordings, read-only, to set the detector thresholds.
+- Every stroke is a takeaway followed by an opposite forward swing, with a median 300 ms between peaks. The old templates captured the takeaway.
+- Added `Motion::detect` (gyro-triggered, peak time, dynamic-acceleration magnitude, gyro/acceleration power blend, stroke from court-frame direction sectors).
+- Hits no longer need the classifier, which now only sets the HUD label.
+- The game buffers swings and picks the latest swing at least 75% as strong as the strongest. It grades Perfect/Good/OK/Rescue from contact + 50 ms and reports TOO EARLY misses. Any swing serves.
+- Mirrored all of this in the desktop Match.
+- Added original chibi figures (player, CPU, both split-screen players), a closing timing ring and an F3 toggle.
+- Frozen legacy config fingerprints keep the installed firmware compatible.
+
+**Files:** desktop/config.py, desktop/device_schema.py, desktop/paddle.py, desktop/game/match.py, desktop/game/shots.py, desktop/render.py, desktop/duel.py, desktop/app.py, desktop/device.py, firmware/sdk/core.hpp, firmware/sdk/motion.cpp, firmware/sdk/main.cpp, firmware/sdk/game.hpp, firmware/sdk/game.cpp, tests/native_probe.cpp, tests/test_sdk.py, tests/test_contact.py, tests/test_gestures.py, tests/test_duel.py, docs (plan, STATUS, M1, P2, NEXT_CHAT, native-runtime, motion-training, log), PROMPT_LOG.md. Build: logs/sdk-build-timing-force.
+
+**Tests:** 113 light tests (9 new), the 600-frame smoke and the Pico W build passed. Screenshots were inspected. The direction rule labels 60/64 recordings, but those recordings informed the thresholds, so this is not independent accuracy. Not flashed; no physical play.
+
+## Install timing-and-force image, 2026-12-10
+
+**Prompt:** "yes" (owner approved flashing logs/sdk-build-timing-force/picol_game.uf2 on both paddles).
+
+**Summary:** Installed with tools/deploy_sdk.py on COM5, then COM6. Both reconnected on their original ports. Both state streams report the new edge-on config fingerprint and the 355e10dc profile, with zero missed samples and zero I2C errors.
+
+**Files:** docs (STATUS, plan, native-runtime, M1, P2, NEXT_CHAT, log), PROMPT_LOG.md. Installed artifact: logs/sdk-build-timing-force/picol_game.uf2.
+
+**Tests:** Live state-stream check on both ports. No code changed. Physical play is pending.
+
+## Fix missed Player 2 hits, 2026-12-10
+
+**Prompt:** The COM6 paddle misses hits even when the timing shows GOOD. Check and fix hit recognition.
+
+**Summary:** The host built relayed Player 2 swings with peak 0 (main.cpp). The new choice rule ignores swings without strength, so every relayed swing was buffered and animated but never hit. The PC-side GOOD grade came from the desktop's own timing check. Changes:
+- The controller event now carries the peak.
+- duel.py relays it as the 11th peer value.
+- The host parses 10 or 11 values; `relayed_swing()` uses the minimum swing peak when the value is missing.
+- audio.py accepts 4- or 5-field events.
+
+**Files:** firmware/sdk/game.hpp, firmware/sdk/game.cpp, firmware/sdk/main.cpp, desktop/duel.py, desktop/audio.py, tests/native_probe.cpp, tests/test_sdk.py, tests/test_duel.py, docs plan/log, PROMPT_LOG.md.
+
+**Tests:** 114 light tests passed, including a new relay regression test. The Pico W build passed (logs/sdk-build-timing-force). Not flashed yet.
+
+## Install Player 2 relay fix, 2026-12-10
+
+**Prompt:** "yes flash", then "game was closed now flash".
+
+**Summary:** The first attempt failed because two running game windows held COM5/COM6; the owner closed them. Installed logs/sdk-build-timing-force/picol_game.uf2 on COM5, then COM6. Both reconnected and report the new config, the 355e10dc profile and 5-field swing events (peak included), with zero missed samples and zero I2C errors.
+
+**Files:** docs plan/log, PROMPT_LOG.md.
+
+**Tests:** Live state-stream check on both ports. A physical Player 2 rally check is pending.
+
+## Cleaner graphics and miss-only feedback, 2026-12-10
+
+**Prompt:** Make the graphics cleaner, and give hit feedback only after a hit, so a miss records as a miss instead of a timing grade. (A Bluetooth question was withdrawn.)
+
+**Summary:**
+- **Misses:** both engines report misses as plain MISSED; the TOO EARLY text was removed.
+- **Split screen:** replaced the raw-swing timing grader with per-player results from host hit/miss reports (stroke and grade, or MISS).
+- **Solo:** device mode takes the stroke name from the swing-direction event; the classifier label is F1-only.
+- **Graphics:** court and net are supersampled 2x; ball, heads and hands anti-aliased. The HUD has a score panel, one fading grade message and a last-hit chip. Rally heat, aim preview and paddle normal are F1-only; Motion Lab keeps the normal.
+
+**Files:** desktop/render.py, desktop/duel.py, desktop/device.py, desktop/game/match.py, firmware/sdk/game.cpp, firmware/sdk/game.hpp, tests/test_contact.py, tests/test_duel.py, tests/test_sdk.py, docs plan/native-runtime/log, PROMPT_LOG.md.
+
+**Tests:** 114 light tests, the 600-frame smoke and the Pico W build passed. Screenshots of hit and miss states were inspected. The firmware text revert is not installed; the desktop shows MISSED either way.
+
+## Install MISSED text revert, 2026-12-10
+
+**Prompt:** "flash".
+
+**Summary:** Confirmed no game held the ports. Installed logs/sdk-build-timing-force/picol_game.uf2 on COM5, then COM6. Both reconnected and report the new config, the 355e10dc profile and 5-field events, with zero missed samples and zero I2C errors.
+
+**Files:** docs plan/log, PROMPT_LOG.md.
+
+**Tests:** Live state-stream check on both ports.
+
+## Gameplay graphics review, 2026-12-10
+
+**Prompt:** Analyze the current renderer and improve pixelation, headband placement and three-dimensional appearance.
+
+**Summary:** Inspected the solo and split-screen drawing paths and a fresh 1280 by 720 demo frame. Documented the flat band geometry, offset rear hair and direct-resolution moving details. Proposed localized supersampling, fitted headbands, shared lighting and contact shadows.
+
+**Files:** docs/plans/M1-P2-gameplay-graphics.md, PROMPT_LOG.md. Local baseline image under logs/visual-polish-before.png.
+
+**Tests:** The 600-frame smoke test passed. Renderer implementation awaits plan approval.
+
+## Implement gameplay graphics polish, 2026-12-10
+
+**Prompt:** Approved the shared solo and split-screen graphics plan.
+
+**Summary:** Rendered curved headbands around shaded heads, smoothed player artwork at its projected size, adjusted arms and shoes, and added court lighting, mesh, net post highlights, contact shadows and shaded pickleballs.
+
+**Files:** desktop/court_art.py, desktop/render.py, docs/plans/M1-P2-gameplay-graphics.md, PROMPT_LOG.md. Comparison frames are under logs/graphics-*.
+
+**Tests:** All 114 light tests and 600-frame demo smoke passed. Inspected solo and split-screen renders. Warm headless median draw times for the ready scene were 0.89 ms and 1.32 ms respectively. Live play on the physical display remains pending.
+
+## Plan out shots, net play and a ball-spin brief, 2026-12-10
+
+**Prompt:** Let bad timing or position send the ball out, add net play so short balls lead to volley rallies at the kitchen, and write a Codex brief for a ball-spin animation without overlapping files.
+
+**Summary:** Wrote the gameplay proposal (spray from the timing-zone error and the contact offset, kitchen-line volleys with the two-bounce rule, CPU net play) with owner decisions D1-D5. Wrote a Codex brief for a visual-only spin that owns `Renderer.ball()`, `ball_art()`, a new `desktop/ball_spin.py` and its test. The gameplay work stays out of the rendering files.
+
+**Files:** docs/plans/M1-P2-out-shots-net-play.md, docs/plans/M1-P2-ball-spin-codex.md, docs/log/2026-12.md, PROMPT_LOG.md.
+
+**Tests:** Docs only; docs_check reported 0 problems. No code changed.
+
+## Implement out shots and net play, 2026-12-10
+
+**Prompt:** "approve" (the out-shots and net-play plan, D1-D5 as recommended).
+
+**Summary:**
+- Mis-hit spray from the timing error past the Good window and from off-center contact, in both engines. It pushes OK/Rescue shots wide or long and flattens early hits; the net assist stops at spray 0.5. Perfect/Good are clamped in.
+- Short landings bring both sides to the kitchen line. From shot 3, a side at the line volleys balls crossing its plane at 0.35-2 m. Lobs send it back. The CPU dinks or drives flat when anyone is at the net.
+- Fixed two problems found in simulation:
+  - the paddle fell behind fast balls after contact, so well-timed late swings were MISSED (it now keeps pace in the late window);
+  - flat shots clipped the net despite the clearance check (3 cm margin added).
+- Kept the installed firmware's fingerprint accepted.
+
+**Files:** desktop/config.py, desktop/game/physics.py, desktop/game/shots.py, desktop/game/match.py, desktop/device_schema.py, firmware/sdk/game.hpp, firmware/sdk/game.cpp, tools/build_sdk.py, tests/native_probe.cpp, tests/test_net_play.py (new), tests/test_sdk.py, tests/test_gestures.py, docs (plan results, STATUS, phase, native-runtime, NEXT_CHAT, log), PROMPT_LOG.md.
+
+**Tests:**
+- 124 light tests and the 600-frame smoke test pass. The Pico W build `logs/sdk-build-net-play` passes with a matching config fingerprint.
+- Simulated-player and rendered-frame checks were done in the scratchpad.
+- Not flashed; physical play pending.
+
+## Install the net-play image, 2026-12-10
+
+**Prompt:** "flash"
+
+**Summary:** Installed `logs/sdk-build-net-play/picol_game.uf2` on COM5, then COM6, with `tools/deploy_sdk.py`. Both report config 152c86e4, profile 355e10dc and 5-field events, with zero missed samples, I2C errors and game overruns.
+
+**Files:** docs/STATUS.md, docs/NEXT_CHAT.md, docs/phases/M1-P2-hardware-bringup.md, docs/plans/M1-P2-out-shots-net-play.md, docs/log/2026-12.md, PROMPT_LOG.md.
+
+**Tests:** Device state streams verified. Physical play pending.
+
+## Wider shot angles, 2026-12-10
+
+**Prompt:** "add some more angle to the ball and game logic so its possible to hit the ball out"
+
+**Summary:**
+- Timing pull is 7 m/s (was 4). Perfect/Good may angle to 0.3 m inside the sideline (`SAFE_SIDE`), was a third of the width.
+- Sideways spray is 3.5 m (was 2.5), so EARLY/LATE hits beyond about 0.3 s go out wide. Perfect/Good still stay in.
+- CPU shots aim within +/-2.8 m.
+- The previous net-play fingerprint stays accepted.
+
+**Files:** desktop/config.py, desktop/game/shots.py, firmware/sdk/game.cpp, desktop/device_schema.py, tests/test_net_play.py, docs (plan revision, STATUS, native-runtime, NEXT_CHAT, log), PROMPT_LOG.md.
+
+**Tests:**
+- 124 light tests, 600-frame smoke and the Pico W build pass.
+- Simulated own-OUT points per 400: 0 / 60 / 206 at timing s.d. 0.08 / 0.15 / 0.25 s.
+- Not flashed.
+
+## Install the wider-angle image, 2026-12-10
+
+**Prompt:** "flash"
+
+**Summary:** Installed `logs/sdk-build-wide-angles/picol_game.uf2` on COM5, then COM6. Both report config 9b4e81d1, profile 355e10dc and 5-field events, at about 199 Hz, with zero missed samples, I2C errors and game overruns.
+
+**Files:** docs/STATUS.md, docs/NEXT_CHAT.md, docs/plans/M1-P2-out-shots-net-play.md, docs/log/2026-12.md, PROMPT_LOG.md.
+
+**Tests:** Device state streams verified. Physical play pending.
+
+## Plan deep smashes and swing pace, 2026-12-10
+
+**Prompt:** "add some game logic so smash at the backline goes into the net. add some more speed tracking based on how fast the paddle accelerates, so you can hit balls faster or maybe deeper in the court"
+
+**Summary:** Wrote a plan with owner decisions D1-D4:
+- a smash label nets by contact depth (always from 5.8 m, partly from 4.5 m);
+- pace from peak swing acceleration adds depth and flattens the arc, while Perfect/Good still clear the net and land in;
+- the CPU misses more on fast balls;
+- Player 2 acceleration is relayed.
+
+**Files:** docs/plans/M1-P2-smash-depth-pace.md, docs/log/2026-12.md, PROMPT_LOG.md.
+
+**Tests:** Docs only; docs_check run. No code changed.
+
+## Implement deep smashes and swing pace, 2026-12-10
+
+**Prompt:** "approve" (plan M1-P2-smash-depth-pace, D1-D4 as recommended).
+
+**Summary:**
+- A smash label nets by contact depth, whatever the timing: always from 5.8 m, partly from 4.5 m.
+- Pace from peak swing acceleration adds up to 1.2 m of depth and flattens the arc; Perfect/Good still clear the net and stay in.
+- The CPU misses up to 15% more on fast balls.
+- The snapshot event and the peer relay carry acceleration, so Player 2 gets pace too.
+- The installed fingerprint stays accepted.
+
+**Files:** desktop/config.py, desktop/paddle.py, desktop/game/shots.py, desktop/game/match.py, desktop/duel.py, desktop/audio.py, desktop/device_schema.py, firmware/sdk/game.hpp, firmware/sdk/game.cpp, firmware/sdk/main.cpp, tests/native_probe.cpp, tests/test_smash_pace.py (new), tests/test_duel.py, tests/test_difficulty.py, tests/test_gestures.py, docs (plan results, STATUS, phase, native-runtime, NEXT_CHAT, log), PROMPT_LOG.md.
+
+**Tests:**
+- 129 light tests, the 600-frame smoke test and the Pico W build `logs/sdk-build-smash-pace` pass, with a matching fingerprint.
+- Simulation: median 29 km/h for soft swings and 36 km/h for snappy ones.
+- Not flashed.
+
+## Install the smash-and-pace image, 2026-12-10
+
+**Prompt:** "flash"
+
+**Summary:** Installed `logs/sdk-build-smash-pace/picol_game.uf2` on COM5, then COM6. Both report config 4f4d0079, profile 355e10dc and 6-field events, at about 198 Hz, with zero missed samples, I2C errors and game overruns.
+
+**Files:** docs/STATUS.md, docs/NEXT_CHAT.md, docs/phases/M1-P2-hardware-bringup.md, docs/plans/M1-P2-smash-depth-pace.md, docs/log/2026-12.md, PROMPT_LOG.md.
+
+**Tests:** Device state streams verified. Physical play pending.
+
+## Plan 2v2 and a two-ball option, 2026-12-10
+
+**Prompt:** "now add a 2v2 mode where both players vs 2 cpus. also add a difficulty option to choose to play with 1 ball or 2 balls"
+
+**Summary:** Wrote a plan with owner decisions D1-D6:
+- per-ball `Flight` state and player slots in both engines, keeping solo parity;
+- 2v2 on one shared screen with a half-court split and serving rotation;
+- a second ball put in by the CPU, where the first dead ball ends the point;
+- a backward-compatible `extra` snapshot object and a `mode` command;
+- coordination with the Codex ball-spin brief (`ball.slot`).
+
+**Files:** docs/plans/M1-P2-doubles-two-balls.md, docs/log/2026-12.md, PROMPT_LOG.md.
+
+**Tests:** Docs only; docs_check run. No code changed.
+
+## Implement 2v2 and the two-ball option, 2026-12-10
+
+**Prompt:** "dont need a swap s option. 2 ball point ends when both balls go out, point goes to team that won both balls, otherwise tie. approve the changes"
+
+**Summary:** Implemented plan M1-P2-doubles-two-balls with the owner's changes:
+- both engines keep the active ball, near player and CPU in their fields and swap spares in, so solo play is unchanged;
+- two balls: the CPU puts the second ball in 1.2 s after the serve; every swing is offered to each incoming ball; a point ends when both balls are dead, and only a sweep scores (a split is a TIE);
+- 2v2: the landing half picks the receiving player or CPU, serves rotate between teams and teammates, and each player has its own net position;
+- firmware `mode` command, link flag and team swing routing, and an optional `extra` snapshot object;
+- desktop decoder, `scene()`-based drawing of up to four figures and two balls with a ring per ball, menu option 3 and a B ball toggle, demo `--team --balls 2`;
+- a note in the Codex brief to key spin state by `ball.slot`.
+
+**Files:** firmware/sdk/game.hpp, firmware/sdk/game.cpp, firmware/sdk/main.cpp, desktop/game/match.py, desktop/game/physics.py, desktop/paddle.py, desktop/config.py, desktop/device.py, desktop/device_schema.py, desktop/render.py, desktop/duel.py, desktop/app.py, tests/native_probe.cpp, tests/test_doubles.py, docs (plan, Codex brief, ref, STATUS, NEXT_CHAT, log), PROMPT_LOG.md.
+
+**Tests:**
+- 144 light tests pass, including solo parity and per-ball native parity in the new modes.
+- The 600-frame smoke test passes in all four demo modes.
+- `logs/sdk-build-doubles` builds (config 50d986af).
+- A 20-minute simulation was run per mode.
+- Not flashed.
+
+## Install the 2v2 and two-ball image, 2026-12-10
+
+**Prompt:** "flash"
+
+**Summary:**
+- Installed `logs/sdk-build-doubles/picol_game.uf2` on COM5, then COM6. Both report config 50d986af and profile 355e10dc, at about 199 Hz, with zero missed samples, I2C errors and overruns at idle.
+- On-board benchmark: the worst game update took 6.0 ms with two balls and 5.7 ms with one, against a 10 ms budget with no overruns. 2-3 IMU samples were missed per 10 s of benchmark.
+- The mode was restored to solo with one ball afterwards.
+
+**Files:** docs/STATUS.md, docs/NEXT_CHAT.md, docs/phases/M1-P2-hardware-bringup.md, docs/plans/M1-P2-doubles-two-balls.md, docs/log/2026-12.md, PROMPT_LOG.md.
+
+**Tests:** Device state and the benchmark were read over USB. Physical play is pending.
+
+## Fix the 2v2 view showing only the court, 2026-12-10
+
+**Prompt:** "when i try to 2v2 option, only the court hsows up. eveyrthing else it missing. can you fix it"
+
+**Summary:**
+- **Cause:** firmware reports role "host" only in paddle-against-paddle mode (`game.versus`), so a 2v2 host said "solo". The desktop never saw the boards as paired: the view stopped after the court, P2's swings weren't relayed, and Enter couldn't start.
+- **Desktop fix:** `Endpoint.receive` treats a 2v2 "solo" report as "host". It works with the installed image.
+- **Firmware fix:** report "host" whenever linked, built as `logs/sdk-build-doubles-host`.
+- **Regression test:** a test board now mimics the firmware's role report. It fails without the fix.
+
+**Files:** firmware/sdk/main.cpp, desktop/duel.py, tests/test_doubles.py, docs/plans/M1-P2-doubles-two-balls.md, docs/STATUS.md, docs/log/2026-12.md, PROMPT_LOG.md.
+
+**Tests:**
+- 144 light tests pass.
+- The Pico build passes.
+- Not flashed. I couldn't probe the real boards, because the game held COM5/COM6.
+
+## Install the 2v2 host-role fix, 2026-12-10
+
+**Prompt:** "yes make sure everyhting is up to date and ready for testing"
+
+**Summary:**
+- Installed `logs/sdk-build-doubles-host/picol_game.uf2` on COM5, then COM6. Both report config 50d986af and profile 355e10dc, at about 199 Hz, with zero missed samples, I2C errors and overruns.
+- With the desktop relay code, the real boards paired in 2v2: COM5 reports host and mode team, COM6 reports controller.
+- The 2v2 view rendered from the real state shows all four players, the score and the serve prompt.
+- The boards were left in solo with one ball.
+
+**Files:** docs/STATUS.md, docs/NEXT_CHAT.md, docs/phases/M1-P2-hardware-bringup.md, docs/plans/M1-P2-doubles-two-balls.md, docs/log/2026-12.md, PROMPT_LOG.md.
+
+**Tests:**
+- 144 light tests pass.
+- The device check and the real-board 2v2 pairing check were run.
+- Physical play is pending.

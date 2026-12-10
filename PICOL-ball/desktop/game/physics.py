@@ -65,16 +65,21 @@ class Ball:
         return events
 
 
-def plan_contact(ball, side, drop_serve=False, horizon=None):
+def plan_contact(ball, side, drop_serve=False, horizon=None, volley=False):
     """Predict when the receiver on `side` should hit: after the first bounce on that side,
     when the ball comes down through CONTACT_Z (or at a lower apex, or at the reach limit).
 
-    Returns (seconds_from_now, (x, y, z), bounce_xy) or None if the ball never gets there
-    in play (net, lands on the other side, or out of bounds)."""
+    With `volley` (the side stands at the net and the two-bounce rule is met), a ball that
+    passes the kitchen-line plane NET_Y between VOLLEY_MIN_Z and VOLLEY_MAX_Z and would land
+    in is met in the air there instead. Mirrors plan_contact in firmware/sdk/game.cpp.
+
+    Returns (seconds_from_now, (x, y, z), bounce_xy) with bounce_xy None for a volley, or None
+    if the ball never gets there in play (net, lands on the other side, or out of bounds)."""
     horizon = C.CONTACT_PREDICTION_S if horizon is None else horizon
     sim = ball.copy()
     t = 0.0
     bounce = None
+    air = None
     latest_ideal = float("inf")
     dt = C.PHYSICS_DT
     sign = -1 if side == "player" else 1
@@ -92,18 +97,41 @@ def plan_contact(ball, side, drop_serve=False, horizon=None):
                     return None
                 if not in_court(a, b):
                     return None
+                if air is not None:
+                    return air                        # the volley ball would have landed in
                 bounce = (a, b)
                 if side == "player":
                     airborne = 2 * sim.vel[2] / sim.gravity
                     latest_ideal = t + max(dt, airborne - C.HIT_LATE - C.HIT_DECISION_GRACE)
+        x, y, z = sim.pos
+        if volley and bounce is None and air is None and sign * y >= C.NET_Y:
+            if C.VOLLEY_MIN_Z <= z <= C.VOLLEY_MAX_Z:
+                air = (t, sim.pos, None)
+            else:
+                volley = False                        # lob over or too low: play it after the bounce
         if bounce is None:
             continue
-        x, y, z = sim.pos
         if t >= latest_ideal or (sim.vel[2] <= 0 and z <= C.CONTACT_Z):      # coming down, or a low apex
             return t, sim.pos, bounce
         if sign * y > abs(C.CONTACT_MAX_Y):
             return t, sim.pos, bounce
     return None
+
+
+def landing_y(ball):
+    """Y of the first landing, ignoring the net (who followed a short shot in)."""
+    x, y, z = ball.pos
+    vx, vy, vz = ball.vel
+    time = (vz + (vz*vz + 2*ball.gravity*max(0.0, z-C.BALL_R))**0.5)/ball.gravity
+    return y + vy*time
+
+
+def landing_x(ball):
+    """X of the first landing, ignoring the net (which half of a 2v2 side receives)."""
+    x, y, z = ball.pos
+    vx, vy, vz = ball.vel
+    time = (vz + (vz*vz + 2*ball.gravity*max(0.0, z-C.BALL_R))**0.5)/ball.gravity
+    return x + vx*time
 
 
 def plan_player_tracking(ball):

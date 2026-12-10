@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from test_device import packet
 from desktop import duel
-from desktop.device_schema import config_id
+from desktop.device_schema import LEGACY_CONFIG_IDS, config_id
 
 
 class SerialBoard:
@@ -31,7 +31,7 @@ class SerialBoard:
         self.state['seq'] += 1
         self.state['now'] += .016
         if self.remote and self.step == 8:
-            self.state['event'] = [1, 1, self.state['now']-.1, .75]
+            self.state['event'] = [1, 1, self.state['now']-.1, .75, 640.0, 1.75]   # peak dps and accel are relayed
         return json.dumps(self.state).encode()+b'\n'
 
     def write(self, line):
@@ -47,12 +47,20 @@ class SerialBoard:
 
 
 class DuelTests(unittest.TestCase):
-    def test_detected_swing_gets_timing_without_a_completed_hit(self):
+    def test_results_report_timing_only_for_completed_hits(self):
         host = duel.Endpoint('host')
-        host.opportunities.append((2, 10, 9, 11))
-        for peak, grade in ((9.65,'EARLY'), (9.85,'GOOD'), (10.02,'PERFECT'), (10.06,'GOOD'), (10.3,'LATE')):
-            self.assertEqual(host.swing_timing(2, peak), grade)
-        self.assertEqual(host.swing_timing(1, 10), '-')
+        host.peer_stroke = 'backhand'
+        def report(message, near, until, event=(0, 0, 0, 0)):
+            packet = dict(role='host', near=near, now=until - 1, event=list(event))
+            host.remember_result(packet, SimpleNamespace(feedback=[message, 'good', until]))
+        report('GOOD', 2, 10, event=(3, 0, 9, .5))         # Player 1 hit; court turned to Player 2
+        self.assertEqual(host.results, {1: ('forehand', 'GOOD')})
+        report('LATE', 1, 11)                                # Player 2 hit
+        self.assertEqual(host.results[2], ('backhand', 'LATE'))
+        report('MISSED', 1, 12)                              # Player 1 missed: no timing grade
+        self.assertEqual(host.results[1], (None, 'MISS'))
+        report('WINNER!', 2, 13)                             # other point texts change nothing
+        self.assertEqual(host.results[2], ('backhand', 'LATE'))
 
     def test_menu_usb_clock_translation_and_two_viewports(self):
         os.environ.setdefault('SDL_VIDEODRIVER', 'dummy')
@@ -61,8 +69,7 @@ class DuelTests(unittest.TestCase):
         self.addCleanup(pg.quit)
         screen = pg.display.set_mode((960,540))
         boards = [SerialBoard('first', False), SerialBoard('second', True)]
-        boards[0].state['config'] = config_id(include_stroke_gate=False, amplitude_weight=0.05,
-                                             include_pair_margin=False)
+        boards[0].state['config'] = sorted(LEGACY_CONFIG_IDS)[0]   # older firmware still pairs
         ports = [SimpleNamespace(device=f'COM{i+3}', vid=0x2e8a, pid=9, serial_number=s.state['session'])
                  for i,s in enumerate(boards)]
         count = 0
@@ -81,6 +88,8 @@ class DuelTests(unittest.TestCase):
         swings = [v for v in peer if int(v[7])==1]
         self.assertEqual(len(swings), 1)
         self.assertAlmostEqual(float(swings[0][8]), 100.028, delta=.05)
+        self.assertEqual(float(swings[0][10]), 640.0)
+        self.assertEqual(float(swings[0][11]), 1.75)
         self.assertTrue(all(b.closed for b in boards))
 
     def test_reconnect_binds_same_board_at_new_port(self):

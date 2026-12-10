@@ -2,11 +2,11 @@
 
 > **Summary:** Turn the IMU prototype into a playable pickleball game for the ECE5730 final demo (~2026-12-09).
 > **Status:** in progress  **Plan:** [plans/M1-game-demo-proposal.md](../plans/M1-game-demo-proposal.md)
-> **Next:** P2 physical acceptance; see the [two-player checkpoint](../checkpoints/2026-12-04-two-player.md).
+> **Next:** Play-test and A/B the installed [timing-and-force](../plans/M1-P2-timing-force-hits.md) image, then P2 physical acceptance. The ~2026-12-09 date has passed; confirm the real one.
 
 ## Goal and done criteria
 - A new player holds a rally of at least 3 returns with the real paddle.
-- Recognized forehand, backhand, smash and dink produce distinct assisted strokes; timing and strength affect returns.
+- Swing timing, force and direction produce distinct returns (forehand, backhand, smash, dink); timing grades the return instead of voiding it. Revised 2026-12-10 (owner approved D7); previously "recognized ... strokes".
 - 5 minutes of play without recentering; play pauses and recovers on USB unplug.
 - Swing-to-screen latency feels immediate (target < 50 ms, measure with slow-motion video).
 
@@ -24,6 +24,8 @@
 - 2026-12-02 — Old Tk dashboard and drift experiment removed from code (kept in git history and `docs/archive/`).
 
 - 2026-12-03: Owner approved moving motion and game simulation onto Pico. Native SDK firmware is installed; PC renders and trains. See [runtime guide](../ref/native-runtime.md).
+
+- 2026-12-10: Owner approved [timing-and-force hits](../plans/M1-P2-timing-force-hits.md). The classifier no longer gates hits and only labels the style. Installed on both paddles on 2026-12-10; physical play pending.
 
 ## Open questions
 - Native synthetic stress verified approximately 200.4 Hz for 60 seconds with zero missed intervals; sustained physical play and end-to-end latency remain unmeasured. The original <50 ms target is not established.
