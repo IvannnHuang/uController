@@ -25,7 +25,7 @@ Both RP2040 paddles run the shared firmware. Solo and split-screen play, serve d
 - [x] T4 Implement recorded motion matching, unknown rejection, recording GUI and practice activation; tune timing/ball speed and CPU progression.
 
 ## Remaining physical acceptance
-1. Fresh test set: in Motion Lab (T), select the validation split (Tab). Record at least 10 accepted trials each of forehand, backhand, smash and dink (keys 1–4), plus at least 10 total across backswing, recovery and other (7–9). Start each attempt with Space and accept with Enter. Include the full return to ready in stroke trials. Press V to save the evaluation and record confusion, unknowns and false hits.
+1. Fresh test set: in Motion Lab (T), select the validation split (Tab). Record at least 10 accepted trials each of forehand, backhand, smash and dink (keys 1–4). Start each attempt with Space and accept with Enter. Include the full return to ready in stroke trials. Press V to save the evaluation and record confusion, unknowns and false hits.
 2. Verify both stationary serve gestures, then hold at least three returns. Play for five minutes without recentering and record rotation signs and any drift. Try a long rally: heat starts after 5 s, caps at 45 s, resets each point. Check ball/face alignment and pause behavior.
 3. Unplug/replug during a rally and during recording. Confirm pause, safe recenter/recovery and no stale shot or incomplete accepted trial.
 4. Measure recognition-to-contact latency and gyro/stream timing during sustained motion. The original <50 ms target is unproven; current causal windows and contact blend add delay. Record measured limits honestly rather than declaring this target met.

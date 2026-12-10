@@ -27,7 +27,7 @@ void Motion::calibrate() {
     std::fill(m2, m2 + 6, 0);
     reset_segment();
 }
-bool Motion::recenter() {
+bool Motion::recenter(bool edge_on) {
     reset_segment();
     centered = false;
     if (!calibrated || calibrating)
@@ -35,10 +35,18 @@ bool Motion::recenter() {
     Vec head = q.rotate({-1, 0, 0}).unit();
     if (head.z < C::RECENTER_MIN_UP)
         return false;
-    forward = q.rotate({0, 0, -1}).unit();
-    right = forward.cross(head).unit();
+    Vec face = q.rotate({0, 0, -1}).unit();
+    if (edge_on) {
+        right = face;
+        forward = head.cross(face).unit();
+    } else {
+        forward = face;
+        right = forward.cross(head).unit();
+    }
     up = right.cross(forward).unit();
     reference = q;
+    face_axis = edge_on ? Vec{0, 0, 1} : Vec{0, 0, -1};
+    pose = edge_on ? Pose{{-1, 0, 0}, {0, 0, 1}} : Pose{};
     centered = true;
     return true;
 }
@@ -100,7 +108,7 @@ void Motion::sample(float now, Vec accel, Vec gyro) {
                  q.z + .5f * dt * (q.w * z + q.x * y - q.y * x)}
                 .unit();
     }
-    Vec face = q.rotate({0, 0, -1}), head = q.rotate({-1, 0, 0});
+    Vec face = q.rotate(face_axis), head = q.rotate({-1, 0, 0});
     pose = {{face.dot(right), face.dot(forward), face.dot(up)},
             {head.dot(right), head.dot(forward), head.dot(up)}};
 }
@@ -127,8 +135,10 @@ static float distance(const float points[20][6], float peak, float duration, con
            C::MOTION_DURATION_WEIGHT * std::fabs(std::log(duration / t.duration));
 }
 Swing Motion::segment(float now, Vec accel, Vec gyro) {
-    Row row{now * 1000, reference.inverse().rotate(q.rotate(gyro - bias)),
-            reference.inverse().rotate(q.rotate(accel))};
+    Vec rates = gyro - bias;
+    // Body X runs along the handle. Rotation about it can be a face adjustment.
+    Row row{now * 1000, reference.inverse().rotate(q.rotate(rates)),
+            reference.inverse().rotate(q.rotate(accel)), Vec{0, rates.y, rates.z}.norm()};
     float t = row.time, magnitude = row.gyro.norm();
     while (lead_count && t - lead[0].time > C::MOTION_LEAD_MS) {
         std::move(lead + 1, lead + lead_count, lead);
@@ -187,12 +197,26 @@ Swing Motion::segment(float now, Vec accel, Vec gyro) {
     if (inference_active)
         return {};
     float normalized[64][6], duration = active[count - 1].time - active[0].time;
+    float sweep_deg = 0, sustained_accel_ms = 0, accel_run_ms = 0;
+    bool previous_accel_above = false;
     for (int i = 0; i < count; ++i) {
         Vec g = active[i].gyro * (1 / std::max(peak, C::GESTURE_START_DPS));
-        Vec a = (active[i].accel - active[0].accel) * C::MOTION_ACCEL_WEIGHT;
+        Vec accel_change = active[i].accel - active[0].accel;
+        bool accel_above = accel_change.dot(accel_change) >=
+                           C::NATIVE_STROKE_ACCEL_G * C::NATIVE_STROKE_ACCEL_G;
+        if (i > 0) {
+            float dt_ms = active[i].time - active[i - 1].time;
+            sweep_deg += (active[i - 1].sweep_rate + active[i].sweep_rate) * dt_ms / 2000;
+            accel_run_ms = accel_above && previous_accel_above ? accel_run_ms + dt_ms : 0;
+            sustained_accel_ms = std::max(sustained_accel_ms, accel_run_ms);
+        }
+        previous_accel_above = accel_above;
+        Vec a = accel_change * C::MOTION_ACCEL_WEIGHT;
         float values[] = {g.x, g.y, g.z, a.x, a.y, a.z};
         std::copy(values, values + 6, normalized[i]);
     }
+    has_stroke_motion = sweep_deg >= C::NATIVE_STROKE_SWEEP_DEG ||
+                        sustained_accel_ms >= C::NATIVE_STROKE_ACCEL_MS;
     int index = 0;
     for (int i = 0; i < 20; ++i) {
         float at = active[0].time + duration * i / 19;
@@ -226,13 +250,18 @@ Swing Motion::recognize_step() {
     for (int i = 1; i < 8; ++i)
         if (scores[i] < scores[best])
             best = i;
-    float runner = INFINITY;
+    int runner = best == 0 ? 1 : 0;
     for (int i = 0; i < 8; ++i)
-        if (i != best)
-            runner = std::min(runner, scores[i]);
+        if (i != best && scores[i] < scores[runner])
+            runner = i;
     last_distance = scores[best];
-    last_margin = runner - scores[best];
-    bool accepted = best < 4 && scores[best] <= LIMITS[best] && last_margin >= C::MOTION_MARGIN;
+    last_margin = scores[runner] - scores[best];
+    // Profile labels 0 and 2 are forehand and smash.
+    bool forehand_smash = (best == 0 && runner == 2) || (best == 2 && runner == 0);
+    float required_margin = EDGE_ON_READY && forehand_smash ? C::MOTION_EDGE_FOREHAND_SMASH_MARGIN
+                                                            : C::MOTION_MARGIN;
+    bool accepted = best < 4 && scores[best] <= LIMITS[best] && last_margin >= required_margin &&
+                    (best >= 2 || has_stroke_motion);
     last_label = accepted ? best : -1;
     if (!accepted) {
         ++rejected;

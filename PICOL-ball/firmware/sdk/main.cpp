@@ -169,7 +169,9 @@ static void snapshot(uint64_t now) {
     written = 0;
     const char *status = !sensor_ok           ? "IMU disconnected"
                          : motion.calibrating ? "Calibrating: keep still"
-                         : !motion.centered   ? "Hold head up, face toward screen, then R"
+                         : !motion.centered   ? (EDGE_ON_READY
+                             ? "Head up, edge toward screen, hitting face to your left, then R"
+                             : "Hold head up, face toward screen, then R")
                                               : "Pico owns motion and game";
     output.add("{\"v\":3,\"type\":\"state\",\"engine\":\"sdk\",\"session\":\"%s\",\"seq\":%lu,"
                "\"ack\":%lld,\"now\":%.6f,",
@@ -324,7 +326,7 @@ static void command(const char *line, uint64_t now) {
         queued = {};
     } else if (!strcmp(action, "recenter")) {
         invalidate();
-        motion.recenter();
+        motion.recenter(EDGE_ON_READY);
     } else if (!strcmp(action, "start")) {
         if (ready(now) && (!game.versus || peer_ready(now)))
             game.start(now / 1e6f);
@@ -434,7 +436,7 @@ int main() {
                 long_done = false;
             } else if (!long_done) {
                 invalidate();
-                motion.recenter();
+                motion.recenter(EDGE_ON_READY);
             }
         }
         if (button && !long_done &&

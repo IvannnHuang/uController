@@ -66,7 +66,37 @@ class SdkTests(unittest.TestCase):
     def test_native_segmentation_recognizes_synthetic_actions(self):
         for label in C.MOTION_ACTIONS:
             with self.subTest(label=label):
-                results = self.probe('motion', trial(label, variant=4)['rows'])
+                rows = trial(label, variant=4)['rows']
+                if label in ('forehand', 'backhand'):
+                    for row in rows:
+                        row[4] = row[1] / 1600
+                results = self.probe('motion', rows)
+                self.assertEqual([int(row[0]) for row in results], [C.MOTION_ACTIONS.index(label)])
+
+    def test_native_edge_on_ready_pose_and_gap_reset(self):
+        self.assertEqual(self.probe('edge-ready'), [[-1, 0, 0, 0, 0, 1], [-1, 0, 0], [0]])
+
+    def test_edge_on_build_requires_matching_profile(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            path = Path(self.folder.name) / 'profile.json'
+            with self.assertRaisesRegex(ValueError, 'Profile settings or handedness changed'):
+                headers(folder, path, edge_on=True)
+            profile = Profile.load(path, metadata())
+            profile.meta = metadata(edge_on=True)
+            path = folder / 'synthetic-edge-on.json'
+            profile.save(path)
+            headers(folder, path, edge_on=True)
+            self.assertIn('EDGE_ON_READY = true', (folder / 'profile.hpp').read_text())
+
+    def test_native_groundstrokes_require_more_than_a_handle_twist(self):
+        for label in ('forehand', 'backhand'):
+            with self.subTest(label=label):
+                rows = trial(label, variant=4)['rows']
+                self.assertEqual(self.probe('motion', rows), [])
+                for row in rows:
+                    row[2] = row[1] * .4
+                results = self.probe('motion', rows)
                 self.assertEqual([int(row[0]) for row in results], [C.MOTION_ACTIONS.index(label)])
 
     def test_native_ball_matches_desktop(self):
@@ -152,15 +182,17 @@ class SdkTests(unittest.TestCase):
     def test_timing_steers_good_and_mistimed_returns_from_both_ends(self):
         from desktop.game.match import Match
         from desktop.paddle import Swing
-        rows = self.probe('direction')
         errors = [-.3, -.15, .02, .15, .3] * 2
-        self.assertEqual(len(rows), len(errors))
-        for (hits, x, vx), error in zip(rows, errors):
-            m = Match()
-            m.ball = Ball((0, C.PLAYER_Y, C.CONTACT_Z))
-            m._player_hit(Swing(1+error,.5,500,stroke='forehand'), error, 1.4)
-            expected = 0 if abs(error) <= C.PERFECT_WINDOW else error*C.STROKE_TIMING_PULL
-            self.assertEqual(hits, 1)
-            self.assertAlmostEqual(x, expected, places=5)
-            self.assertAlmostEqual(m.last_shot[0][0], x, places=5)
-            self.assertAlmostEqual(m.ball.vel[0], vx, places=5)
+        for mode, stroke, sign in [('direction', 'forehand', 1), ('backhand_direction', 'backhand', -1)]:
+            rows = self.probe(mode)
+            self.assertEqual(len(rows), len(errors))
+            for (hits, x, vx), error in zip(rows, errors):
+                with self.subTest(stroke=stroke, error=error):
+                    m = Match()
+                    m.ball = Ball((0, C.PLAYER_Y, C.CONTACT_Z))
+                    m._player_hit(Swing(1 + error, .5, 500, stroke=stroke), error, 1.4)
+                    expected = 0 if abs(error) <= C.PERFECT_WINDOW else sign * error * C.STROKE_TIMING_PULL
+                    self.assertEqual(hits, 1)
+                    self.assertAlmostEqual(x, expected, places=5)
+                    self.assertAlmostEqual(m.last_shot[0][0], x, places=5)
+                    self.assertAlmostEqual(m.ball.vel[0], vx, places=5)

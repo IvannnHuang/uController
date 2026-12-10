@@ -13,8 +13,11 @@ LABELS = STROKES + NEGATIVES
 VERSION = 1
 
 
-def metadata(left=False):
-    return dict(version=VERSION, left_handed=left, face=list(C.BODY_NORMAL), head=list(C.BODY_HEAD))
+def metadata(left=False, *, edge_on=False):
+    meta = dict(version=VERSION, left_handed=left, face=list(C.BODY_NORMAL), head=list(C.BODY_HEAD))
+    if edge_on:
+        meta['ready_pose'] = 'edge-on-face-right'
+    return meta
 
 
 def processing_settings():
@@ -173,10 +176,13 @@ class Profile:
             scores[label] = min(scores.get(label, math.inf), d)
         ranked = sorted(scores.items(), key=lambda x:x[1])
         label, best = ranked[0] if ranked else ('unknown', math.inf)
-        runner = ranked[1][1] if len(ranked)>1 else math.inf
+        runner_label, runner = ranked[1] if len(ranked)>1 else ('unknown', math.inf)
         margin = runner-best
         limit = self.limits.get(label, 0)
-        accepted = label in self.limits and best <= limit and margin >= C.MOTION_MARGIN
+        required_margin = C.MOTION_MARGIN
+        if self.meta.get('ready_pose') == 'edge-on-face-right' and {label, runner_label} == {'forehand', 'smash'}:
+            required_margin = C.MOTION_EDGE_FOREHAND_SMASH_MARGIN
+        accepted = label in self.limits and best <= limit and margin >= required_margin
         peak_row = max(rows, key=lambda r:norm(r[1:4]))
         confidence = max(0.0, 1-best/max(limit,1e-6)) if accepted else 0.0
         return Recognition(label if accepted else 'unknown', best, margin, confidence,

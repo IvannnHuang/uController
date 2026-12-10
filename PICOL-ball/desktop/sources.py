@@ -96,8 +96,8 @@ class SerialLink:
 class PaddleInput:
     label = "paddle"
 
-    def __init__(self):
-        self.model = PaddleModel()
+    def __init__(self, *, edge_on=False):
+        self.model = PaddleModel(edge_on=edge_on)
         self.connected = False
         self.status = ""
         self.rate_dps = 0.0
@@ -120,8 +120,8 @@ class PaddleInput:
 class LivePaddle(PaddleInput):
     label = "PADDLE"
 
-    def __init__(self, port=None, pc_swing=False):
-        super().__init__()
+    def __init__(self, port=None, pc_swing=False, *, edge_on=False):
+        super().__init__(edge_on=edge_on)
         self.link = SerialLink(port)
         self.fusion = Fusion()
         self.gestures = GestureDetector()
@@ -265,8 +265,8 @@ class LivePaddle(PaddleInput):
             if previous is not None and not self.fusion.calibrating:
                 self.gestures.reset()
                 self.model.centered = False
-                message = ("Calibration complete: hold ready pose and press R" if was_calibrating
-                           else "Paddle data gap: hold ready pose and press R")
+                prefix = "Calibration complete. " if was_calibrating else "Paddle data gap. "
+                message = prefix + self.model.ready_instruction
                 self._interrupt_motion(message)
                 self.model.message = message
         rates = self.fusion.rates_dps(sample)

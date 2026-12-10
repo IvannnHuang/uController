@@ -9,13 +9,16 @@ from .motion import LABELS, STROKES, Profile, metadata, segments, processing_set
 
 
 class MotionTraining:
-    def __init__(self, folder, seed_folder=None):
+    def __init__(self, folder, seed_folder=None, *, edge_on=False):
         self.folder = Path(folder)
+        self.edge_on = edge_on
         self.session = uuid.uuid4().hex
-        self.label = LABELS[0]
+        self.label = C.MOTION_ACTIONS[0]
         self.split = 'train'
         self.state = 'idle'
         self.message = 'Calibrate while still, hold ready pose and press R. Select a label, then Space.'
+        if edge_on:
+            self.message = 'Hold head up, edge toward screen and hitting face to your left. Press R.'
         self.records = []
         self.current = None
         self.review = None
@@ -23,7 +26,7 @@ class MotionTraining:
         self.report = None
         self.activated = False
         self.database_mode = False
-        self.meta = metadata()
+        self.meta = metadata(edge_on=edge_on)
         self.deadline = 0
         self.progress = 0
         self.last_result = None
@@ -42,7 +45,7 @@ class MotionTraining:
                     self.load_error = 'Some invalid trial files were skipped; originals retained.'
         self.records = list(by_id.values())
         if self.records and not any(r["meta"] == self.meta for r in self.records):
-            self.message = "Saved trials use an older axis mapping or handedness. Originals retained; collect matching trials."
+            self.message = "Saved trials use a different ready pose, axis mapping or handedness. Collect matching trials."
         self.message = self.load_error or self.message
 
     @staticmethod
@@ -76,7 +79,7 @@ class MotionTraining:
         if not paddle.ready:
             self.message = 'Wait for calibration and press R in the ready pose before recording.'
             return
-        self.meta = metadata(paddle.left_handed)
+        self.meta = metadata(paddle.left_handed, edge_on=self.edge_on)
         self.database_mode = False
         self.activated = False
         self.report = None
@@ -91,11 +94,12 @@ class MotionTraining:
         self.message = 'Hold ready and still. Move once when GO appears.'
 
     def tick(self, now, paddle):
-        if self.database_mode and self.profile and self.profile.meta == metadata(paddle.left_handed) and paddle.ready and self.state == "idle":
+        meta = metadata(paddle.left_handed, edge_on=self.edge_on)
+        if self.database_mode and self.profile and self.profile.meta == meta and paddle.ready and self.state == "idle":
             self.activated = True
-        if metadata(paddle.left_handed) != self.meta:
+        if meta != self.meta:
             self.abort('Handedness changed; record or rebuild a matching profile.')
-            self.meta = metadata(paddle.left_handed)
+            self.meta = meta
             self.profile = None
             self.report = None
             self.activated = False
@@ -168,7 +172,7 @@ class MotionTraining:
         self._save(self.review)
         self.review = None
         self.state = 'idle'
-        self.message = 'Saved. Space records another; choose 1-9 for a different motion.' if included else 'Attempt excluded and kept on disk. Space retries.'
+        self.message = 'Saved. Space records another; choose 1-4 for a different stroke.' if included else 'Attempt excluded and kept on disk. Space retries.'
 
     def abort(self, reason):
         if self.current is not None:
@@ -183,7 +187,7 @@ class MotionTraining:
             self.activated = False
             self.message = 'More training examples needed: '+', '.join(missing)
             return
-        self.profile = Profile.fit(self.records,self.meta,actions=C.MOTION_ACTIONS)
+        self.profile = Profile.fit(self.stroke_records(),self.meta,actions=C.MOTION_ACTIONS)
         self.folder.mkdir(parents=True,exist_ok=True)
         self.profile.save(self.folder / ('profile-'+uuid.uuid4().hex+'.json'))
         self.report = None
@@ -209,16 +213,23 @@ class MotionTraining:
         if missing:
             self.message = 'More separate validation examples needed: '+', '.join(missing)
             return
-        self.report = self.profile.validate(self.records)
+        self.report = self.profile.validate(self.stroke_records())
         path = self.folder / ('validation-'+uuid.uuid4().hex+'.json')
         path.write_text(json.dumps(dict(report=self.report,meta=self.meta),allow_nan=False),encoding='utf-8')
         self.message = 'Review results below. A activates a passing profile; T returns to the court.'
+
+    def stroke_records(self):
+        return [record for record in self.records if record['label'] in C.MOTION_ACTIONS]
 
     def activate(self):
         r = self.report
         if not r or not r['total'] or r['correct']/r['total'] < C.MOTION_VALID_ACCURACY or r['false_triggers'] or any(r["per_label"].get(label, [0, 1])[0] / max(1,r["per_label"].get(label, [0, 1])[1]) < C.MOTION_VALID_ACCURACY for label in self.profile.limits):
             self.message = 'Activation needs validation accuracy >= 80% and zero false triggers. Review recordings.'
             return False
+        if self.edge_on:
+            self.profile.save(self.folder / 'action-database.json')
+            self.message = 'Validated profile saved as action-database.json. T opens the practice court.'
+        else:
+            self.message = 'Profile active. T opens the court. Enter starts play.'
         self.activated = True
-        self.message = 'Profile active. T opens the court. Enter starts play.'
         return True

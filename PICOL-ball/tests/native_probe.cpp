@@ -12,6 +12,20 @@ int main(int argc, char **argv) {
             printf("%.9g %.9g %.9g %.9g %d\n", motion.q.w, motion.q.x, motion.q.y, motion.q.z,
                    motion.calibrated);
         }
+    } else if (argc > 1 && !strcmp(argv[1], "edge-ready")) {
+        Motion motion;
+        motion.q = {.5f, .5f, .5f, -.5f};
+        motion.calibrated = true;
+        motion.calibrating = false;
+        if (!motion.recenter(true))
+            return 1;
+        printf("%.9g %.9g %.9g %.9g %.9g %.9g\n", motion.pose.face.x, motion.pose.face.y,
+               motion.pose.face.z, motion.pose.head.x, motion.pose.head.y, motion.pose.head.z);
+        motion.last = 0;
+        motion.sample(.005f, {-1, 0, 0}, {});
+        printf("%.9g %.9g %.9g\n", motion.pose.face.x, motion.pose.face.y, motion.pose.face.z);
+        motion.sample(1, {-1, 0, 0}, {});
+        printf("%d\n", motion.centered);
     } else if (argc > 1 && !strcmp(argv[1], "motion")) {
         Motion motion;
         float t, ax, ay, az, gx, gy, gz;
@@ -47,7 +61,8 @@ int main(int argc, char **argv) {
             best = std::max(best, game.rally);
         }
         printf("%d %d %d %d\n", best, servers, hitters, game.score[0]+game.score[1]);
-    } else if (argc > 1 && !strcmp(argv[1], "direction")) {
+    } else if (argc > 1 && (!strcmp(argv[1], "direction") || !strcmp(argv[1], "backhand_direction"))) {
+        int stroke = !strcmp(argv[1], "backhand_direction") ? 1 : 0;
         for (bool p2 : {false, true}) {
             for (float error : {-.3f, -.15f, .02f, .15f, .3f}) {
                 Game g;
@@ -58,7 +73,7 @@ int main(int argc, char **argv) {
                 g.bounced = 1;
                 g.ball.pos = {0, C::PLAYER_Y, C::CONTACT_Z};
                 g.contact = {true, 1, g.ball.pos};
-                g.accept({true, 0, 500, 1+error, 1+error, .5f}, 1+error);
+                g.accept({true, stroke, 500, 1+error, 1+error, .5f}, 1+error);
                 g.resolve(g.stroke_contact);
                 // launch rotates to the opponent's frame. Recover the hitter's view.
                 printf("%d %.6f %.6f\n", g.hits, g.last_target.x, -g.ball.vel.x);

@@ -62,15 +62,18 @@ struct Swing {
 struct Row {
     float time = 0;
     Vec gyro, accel;
+    float sweep_rate = 0;
 };
 struct Motion {
     float feature_points[20][6]{}, scores[8]{};
     float feature_peak = 0, feature_duration = 0;
     int next_template = 0;
     bool inference_active = false;
+    bool has_stroke_motion = false;
     Swing candidate;
     Swing recognize_step();
     Quat q, reference;
+    Vec face_axis{0, 0, -1};
     Vec bias, right{1, 0, 0}, forward{0, 1, 0}, up{0, 0, 1};
     Pose pose;
     bool calibrated = false, calibrating = true, centered = false;
@@ -86,7 +89,7 @@ struct Motion {
     uint32_t recognized = 0, rejected = 0;
     void reset_segment();
     void calibrate();
-    bool recenter();
+    bool recenter(bool edge_on);
     void sample(float now, Vec accel, Vec gyro);
     Swing segment(float now, Vec accel, Vec gyro);
 };

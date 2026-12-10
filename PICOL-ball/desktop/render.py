@@ -362,7 +362,6 @@ class Renderer:
 
     def training_screen(self, trainer, paddle, now):
         """Guided collection with visible live orientation and explicit human labels."""
-        from .motion import LABELS, STROKES
         self.screen.blit(self.background,(0,0))
         self.panel(pygame.Rect(20,18,820,self.h-36))
         self.text('MOTION LAB', (42,34), self.font, ICE)
@@ -370,7 +369,7 @@ class Renderer:
         title = '{}  /  {}  /  {}'.format(trainer.label.upper(),trainer.split.upper(),trainer.state.upper())
         self.text(title, (42,102), self.font, TEXT)
         self.text('Key   Motion                      Train     Validation', (42,142),self.mono,MUTED)
-        for i,label in enumerate(LABELS):
+        for i,label in enumerate(C.MOTION_ACTIONS):
             color = ICE if label==trainer.label else TEXT
             counts = [trainer.counts(label,split) for split in ('train','validation')]
             targets = [trainer.target(label,split) for split in ('train','validation')]
@@ -432,7 +431,7 @@ class Renderer:
             r = trainer.last_result
             self.text('Intended {} / predicted {}'.format(trainer.label,r.label),(42,482),self.font,TEXT)
             self.text('Distance {:.3f}  margin {:.3f}  decision delay {:.0f} ms'.format(r.distance,r.margin,r.decision_ms-r.peak_ms),(42,515),self.small,MUTED)
-        self.text('1-9 label | Tab train / validation | Space record / retry | Enter accept | X exclude',
+        self.text('1-4 stroke | Tab train / validation | Space record / retry | Enter accept | X exclude',
                   (42,self.h-88),self.small,TEXT)
         self.text('B build | V validate | A activate | T court | C calibrate | R ready | H handedness',
                   (42,self.h-62),self.small,TEXT)

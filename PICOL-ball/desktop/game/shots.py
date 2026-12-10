@@ -46,8 +46,9 @@ def player_shot(contact, yaw_deg, loft_deg, power, timing_error=0.0, stroke=None
         power = max(0.0, min(1.0, power))
         profile = 'forehand' if stroke == 'smash' and contact[2] < C.SMASH_MIN_HEIGHT else stroke
         near, far, apex = C.STROKE_PROFILES[profile]
+        timing_pull = -timing_error if stroke == 'backhand' else timing_error
         target = (max(-C.COURT_W / 3, min(C.COURT_W / 3,
-                  C.STROKE_TARGET_PULL * contact[0] + timing_error * C.STROKE_TIMING_PULL)),
+                  C.STROKE_TARGET_PULL * contact[0] + timing_pull * C.STROKE_TIMING_PULL)),
                   near + (far - near) * power)
         if serve:
             target = (target[0], max(C.KITCHEN + C.STROKE_NET_MARGIN, target[1]))

@@ -6,12 +6,14 @@ import json
 import copy
 import math
 import os
+from concurrent.futures import Future
 from pathlib import Path
+from threading import Thread
 import time
 from types import SimpleNamespace
 
 from . import config as C
-from .device_schema import MATCH_FIELDS, config_id
+from .device_schema import MATCH_FIELDS, compatible_config_ids
 
 
 class State(SimpleNamespace):
@@ -109,9 +111,8 @@ def run(args):
         from .app import run as run_training
         training = copy.copy(args)
         training.device_game = False
-        training.train = True
+        training.train = not args.recorded_database
         training.demo = False
-        training.recorded_database = False
         run_training(training)
     return 0
 
@@ -132,6 +133,7 @@ def _run_display(args):
     renderer = Renderer(screen)
     clock = pygame.time.Clock()
     link = None
+    opening = None
     pending = b''
     session = None
     sequence = 0
@@ -141,7 +143,7 @@ def _run_display(args):
     last_sent_sequence = -1
     training_sequence = None
     training_requested = False
-    expected_config = config_id()
+    expected_configs = compatible_config_ids()
     previous_match = None
     previous_now = 0.0
     match = None
@@ -179,10 +181,22 @@ def _run_display(args):
                     if action == 'raw':
                         training_sequence = sequence
             try:
-                if link is None and host >= reconnect_at:
+                if opening is not None and opening.done():
+                    attempt, opening = opening, None
+                    link = attempt.result()
+                if link is None and opening is None and host >= reconnect_at:
                     port = args.port or find_pico_port()
                     if port:
-                        link = serial.Serial(port, 115200, timeout=0, write_timeout=0.05)
+                        opening = Future()
+
+                        def open_port(result, port_name):
+                            try:
+                                result.set_result(serial.Serial(port_name, 115200, timeout=0, write_timeout=0.05))
+                            except (OSError, ValueError) as exc:
+                                result.set_exception(exc)
+
+                        Thread(target=open_port, args=(opening, port), daemon=True).start()
+                        paddle.status_line = f'Opening {port} / reconnect the paddle if this persists'
                     reconnect_at = host + 1
                 if link:
                     pending += link.read(min(link.in_waiting, C.DEVICE_LINE_LIMIT))
@@ -192,7 +206,7 @@ def _run_display(args):
                             packet, candidate = decode(line)
                         except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
                             continue
-                        if packet.get('engine') == 'sdk' and packet.get('config') != expected_config:
+                        if packet.get('engine') == 'sdk' and packet.get('config') not in expected_configs:
                             raise ValueError('Pico settings differ from desktop; rebuild firmware')
                         if packet['session'] != session:
                             session = packet['session']
@@ -273,6 +287,12 @@ def _run_display(args):
                 running = False
             clock.tick(C.FPS)
     finally:
+        if opening is not None:
+            def close_unused_port(attempt):
+                if attempt.exception() is None:
+                    attempt.result().close()
+
+            opening.add_done_callback(close_unused_port)
         if link:
             link.close()
         pygame.quit()

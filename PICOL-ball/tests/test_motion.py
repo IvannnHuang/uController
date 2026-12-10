@@ -38,6 +38,18 @@ class MotionTests(unittest.TestCase):
     def setUpClass(cls):
         cls.profile = profile()
 
+    def test_edge_on_training_excludes_face_forward_trials(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            old = trial('forehand')
+            (folder / 'trial-old.json').write_text(json.dumps(old))
+            fresh = trial('forehand', variant=1)
+            fresh['meta'] = metadata(edge_on=True)
+            (folder / 'trial-fresh.json').write_text(json.dumps(fresh))
+            trainer = MotionTraining(folder, edge_on=True)
+            self.assertEqual(trainer.counts('forehand', 'train'), 1)
+            self.assertEqual(len(trainer.records), 2)
+
     def test_templates_recognize_strokes_and_reject_negatives(self):
         for label in LABELS:
             with self.subTest(label=label):

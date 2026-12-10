@@ -118,6 +118,19 @@ class PaddleModelTests(unittest.TestCase):
         self.assertAlmostEqual(model.loft, 0, places=5)
         self.assertAlmostEqual(model.head[2], 1, places=5)
 
+    def test_edge_on_ready_and_signed_turn(self):
+        model = PaddleModel(edge_on=True)
+        ready = quaternion_multiply(axis_angle((0, 0, 1), -90), self.READY)
+        self.assertTrue(model.recenter(ready))
+        for face, expected in zip(model.face_normal, (-1, 0, 0)):
+            self.assertAlmostEqual(face, expected)
+        turn = quaternion_multiply(axis_angle((0, 0, 1), 30), ready)
+        model.update(turn, (0, 0, 0), 0)
+        self.assertAlmostEqual(model.yaw, 60)
+        tilt = quaternion_multiply(axis_angle((0, 1, 0), -15), ready)
+        model.update(tilt, (0, 0, 0), 0)
+        self.assertAlmostEqual(model.face_normal[2], -math.sin(math.radians(15)))
+
     def test_turn_left_and_tilt_up(self):
         model = self.centered()
         left = quaternion_multiply(axis_angle((0, 0, 1), 20), self.READY)   # world yaw left

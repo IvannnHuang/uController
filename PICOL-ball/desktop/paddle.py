@@ -1,7 +1,6 @@
 """Paddle model: fused orientation -> aim in the court frame, swing events -> shots.
 
-No position is measured. The court frame is fixed at recenter: its forward axis is
-the hitting face in the ready pose. The full reference frame also zeros roll and tilt.
+No position is measured. Recenter fixes the court axes from the blade and head.
 """
 import math
 from dataclasses import dataclass
@@ -53,7 +52,10 @@ def aim_vectors(yaw_deg, loft_deg):
 
 
 class PaddleModel:
-    def __init__(self):
+    def __init__(self, *, edge_on=False):
+        self.edge_on = edge_on
+        self.ready_instruction = ("Hold head up, edge toward screen, hitting face to your left, then R"
+                                  if edge_on else "Hold head up, face toward the screen, then R")
         self.centered = False
         self.forward = (0.0, 1.0, 0.0)   # world-frame horizontal unit vectors
         self.right = (1.0, 0.0, 0.0)
@@ -63,7 +65,7 @@ class PaddleModel:
         self.normal, self.head = aim_vectors(0.0, 0.0)
         self.face_normal = self.normal
         self.up = UP
-        self.message = "Hold the paddle in the ready pose, face toward the screen, and press the button"
+        self.message = self.ready_instruction
 
     def to_court(self, v):
         return (dot(v, self.right), dot(v, self.forward), dot(v, self.up))
@@ -73,16 +75,18 @@ class PaddleModel:
         face = normalize(rotate_vector(q, config.BODY_NORMAL))
         head = normalize(rotate_vector(q, config.BODY_HEAD))
         if dot(head, UP) < config.RECENTER_MIN_UP:
-            self.message = "Recenter failed: hold head up (-X up), hitting face toward screen (-Z)"
+            self.message = "Recenter failed. " + self.ready_instruction
             return False
-        # Owner's ready pose: +X down, +Y screen-right, +Z out of the screen.
-        # Cross(-Z, -X) = +Y, preserving a right-handed frame without mirroring.
-        self.forward = face
-        self.right = normalize(cross(face, head))
+        if self.edge_on:
+            self.right = face
+            self.forward = normalize(cross(head, face))
+        else:
+            self.forward = face
+            self.right = normalize(cross(face, head))
         self.up = normalize(cross(self.right, self.forward))
         self.loft0 = 0.0
         self.centered = True
-        self.message = "Recentered: head up, hitting face toward screen"
+        self.message = "Recentered in the edge-on pose" if self.edge_on else "Recentered: head up, hitting face toward screen"
         self.update(q, (0.0, 0.0, 0.0), 0.0)
         return True
 
@@ -93,6 +97,9 @@ class PaddleModel:
 
     def update(self, q, rates_dps, dt):
         self.face_normal = self.to_court(rotate_vector(q, config.BODY_NORMAL))
+        if self.edge_on:
+            # Keep the recorded court axes and show the opposite blade surface.
+            self.face_normal = tuple(-value for value in self.face_normal)
         normal = self.face_normal
         if normal[1] < 0:  # diagnostic aim can use either face; display stays signed
             normal = tuple(-v for v in normal)

@@ -23,6 +23,9 @@ def parse_args(argv=None):
     parser.add_argument("--live", dest="demo", action="store_false", help="select the real paddle")
     parser.add_argument("--recorded-database", action="store_true", help="practice with the saved four-action recordings")
     parser.add_argument("--train", action="store_true", help="open guided motion recording (live paddle)")
+    parser.add_argument("--edge-on", action="store_true", help="collect an edge-on ready pose dataset with --train")
+    parser.add_argument("--training-dir", type=Path, metavar="DIR",
+                        help="use an isolated Motion Lab dataset without bundled recordings")
     parser.add_argument("--port", help="serial port (default: find the Pico by USB id)")
     parser.add_argument("--port2", help="optional second Pico USB port for two players")
     parser.add_argument("--pc-swing", action="store_true", help="detect swings on the PC instead of the Pico")
@@ -31,7 +34,10 @@ def parse_args(argv=None):
     parser.add_argument("--fullscreen", action="store_true")
     parser.add_argument("--debug", action="store_true", help="show diagnostics at startup (F1 toggles)")
     parser.add_argument("--seed", type=int)
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if args.edge_on and (not args.train or args.recorded_database or args.smoke):
+        parser.error("--edge-on requires --train for fresh motion recording")
+    return args
 
 
 class AutoPlayer:
@@ -85,12 +91,18 @@ def run(args):
     screen = pygame.display.set_mode((C.WIDTH, C.HEIGHT), flags)
     pygame.display.set_caption("PICOL-ball")
     renderer = Renderer(screen)
-    paddle = DemoPaddle() if args.demo else LivePaddle(args.port, pc_swing=args.pc_swing)
+    paddle = DemoPaddle() if args.demo else LivePaddle(args.port, pc_swing=args.pc_swing, edge_on=args.edge_on)
     trainer = None
     training_open = not args.demo
     if not args.demo:
         from .training import MotionTraining
-        trainer = MotionTraining(ROOT / "logs" / "motion-training", seed_folder=ROOT / "data" / "motion-training")
+        if args.edge_on:
+            folder = args.training_dir or ROOT / "logs" / "motion-training-edge-on"
+            trainer = MotionTraining(folder, edge_on=True)
+        elif args.training_dir is None:
+            trainer = MotionTraining(ROOT / "logs" / "motion-training", seed_folder=ROOT / "data" / "motion-training")
+        else:
+            trainer = MotionTraining(args.training_dir)
         paddle.training = trainer
         if (args.recorded_database or not args.train) and trainer.use_database():
             training_open = args.train
@@ -127,11 +139,10 @@ def run(args):
                             match.cancel_motion()
                         continue
                     if training_open and event.key not in (pygame.K_ESCAPE, pygame.K_c, pygame.K_r, pygame.K_h, pygame.K_F11):
-                        from .motion import LABELS
                         busy = trainer.state in ('countdown','recording','review')
                         try:
-                            if pygame.K_1 <= event.key <= pygame.K_9 and not busy:
-                                trainer.label = LABELS[event.key-pygame.K_1]
+                            if pygame.K_1 <= event.key <= pygame.K_4 and not busy:
+                                trainer.label = C.MOTION_ACTIONS[event.key-pygame.K_1]
                             elif event.key == pygame.K_TAB and not busy:
                                 trainer.split = 'validation' if trainer.split=='train' else 'train'
                             elif event.key == pygame.K_SPACE:

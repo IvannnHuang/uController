@@ -13,7 +13,7 @@ from serial.tools import list_ports
 from . import config as C
 from .audio import HitSound, recorded_stroke
 from .device import decode, interpolate
-from .device_schema import config_id
+from .device_schema import compatible_config_ids
 from .render import Renderer, TEXT, GREEN, BORDER, BALL
 
 def menu_background(size):
@@ -85,7 +85,7 @@ class Endpoint:
         self.role = role
         self.identity = self.port = self.link = None
         self.previous_session = None
-        self.expected = config_id()
+        self.expected_configs = compatible_config_ids()
         self.clear()
 
     def clear(self):
@@ -122,7 +122,7 @@ class Endpoint:
                 packet, match = decode(line)
             except (KeyError, TypeError, ValueError, AttributeError):
                 continue
-            if packet.get('duel') != 1 or packet.get('config') != self.expected:
+            if packet.get('duel') != 1 or packet.get('config') not in self.expected_configs:
                 self.status = 'Install matching two-player firmware'
                 self.packet = None
                 return

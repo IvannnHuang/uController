@@ -932,3 +932,245 @@ Earlier AI-assisted work (2026-11-12 to 2026-12-02, M0 prototype and handle CAD)
 **Test status:**
 - Headless Chrome screenshots of the portfolio copy (hero, collage, print clip, 3D viewer) at 390 px and 1280 px.
 - No script errors, and every link rewritten.
+
+## 2026-12-10 - Backhand timing direction
+
+**Prompt:** Invert the backhand timing adjustment so an early backhand veers right.
+
+**Summary:** Reversed the backhand timing offset in the Pico and desktop shot solvers. Extended the existing direction regression to cover both strokes from both ends of the court.
+
+**Files:** firmware/sdk/game.cpp, desktop/game/shots.py, tests/native_probe.cpp, tests/test_sdk.py, PROMPT_LOG.md.
+
+**Checks:** 99 unit tests passed and the Pico W UF2 built. Physical paddle verification is pending deployment.
+
+## 2026-12-10 - Full-swing training dataset
+
+**Prompt:** Back up current motion training data and prepare a fresh collection to distinguish full forehands and backhands from single-axis rotations.
+
+**Summary:** Copied the bundled trials and local profile files into a dated backup and verified all 37 files by SHA-256. Added a Motion Lab directory option that starts a separate dataset without bundled trials. Collect full strokes and wrist-only negative examples, then validate on fresh trials before considering recognition changes.
+
+**Files:** desktop/app.py, PROMPT_LOG.md, ignored logs/motion-training-backups and logs/motion-training-full-swing.
+
+**Checks:** 99 unit tests passed. Fresh physical trials and accuracy measurements are pending.
+
+## 2026-12-10 - Trial of the fresh motion profile
+
+**Prompt:** Try using the newly recorded motions in the game.
+
+**Summary:** Built a practice profile and a separate Pico W image using 32 accepted trials, eight each for forehand, backhand, smash and dink. The saved label for the fourth reported stroke was smash in Motion Lab. Launched the desktop practice game with the fresh profile.
+
+**Files:** PROMPT_LOG.md, ignored logs/motion-training-full-swing/action-database.json and logs/sdk-build-full-swing.
+
+**Checks:** Pico W build passed. Leave-one-recording-out matched 22 of 32 strokes with zero extra triggers in those recordings. No independent validation set was present. Physical play pending.
+
+The native launch handoff now honors the recorded-database flag when switching to the desktop game (desktop/device.py). All 99 unit tests passed.
+
+## 2026-12-10 - COM5 startup hang
+
+**Prompt:** Investigate the game freezing and Windows closing the unresponsive window.
+
+**Summary:** Windows logged AppHangB1. Reproduced the freeze and captured the display thread blocked in Windows GetCommState during COM5 initialization, before the motion profile loaded. Moved serial opening off the display thread.
+
+**Files:** desktop/device.py, PROMPT_LOG.md.
+
+**Checks:** 99 unit tests passed. The display exited in 0.47 seconds with a simulated five-second port stall. Successful live COM5 initialization remains unverified.
+
+## 2026-12-10 - Two-paddle trial of the fresh profile
+
+**Prompt:** Flash the new motion set on both paddles and test with Two Players. The owner explicitly waived the missing global CLAUDE.md requirement for this flash.
+
+**Summary:** Installed the same experimental RP2040 UF2 on COM5 and COM6 in sequence. Both re-enumerated and reported the fresh profile in the live split-screen game. The original data and build remain available locally.
+
+**Files:** PROMPT_LOG.md, logs/sdk-build-full-swing/picol_game.uf2 (existing deployment artifact).
+
+**Checks:** Live COM5 host and COM6 controller acknowledged their roles and reported matching fresh profile IDs. Physical rally and wrist-only rejection checks are pending.
+
+## Forehand and backhand recognition proposal, 2026-12-10
+
+**Prompt:** Improve intermittent forehand/backhand misclassification during small wrist rotations and clarify the recovered ready pose.
+
+**Summary:** Reviewed the native segmentation, template scoring and recentering paths. Proposed a stroke-motion check and targeted ambiguity tuning. Recommended retaining the current face-toward-screen ready reference for the embedded templates.
+
+**Files:** docs/plans/M1-P2-forehand-backhand.md, PROMPT_LOG.md.
+
+**Tests:** 99 light tests passed; docs_check reported zero problems. Physical behavior was not tested. Firmware implementation awaits owner approval.
+
+## Forehand and backhand recognition implementation, 2026-12-10
+
+**Prompt:** Approved the forehand and backhand recognition proposal.
+
+**Summary:** Added a native stroke-motion check for both labels. The check uses rotation perpendicular to the handle or sustained acceleration change during the existing recognition window. Existing templates and confidence settings are compatible.
+
+**Files:** desktop/config.py, firmware/sdk/core.hpp, firmware/sdk/motion.cpp, tests/test_sdk.py, docs/plans/M1-P2-forehand-backhand.md, PROMPT_LOG.md.
+
+**Tests:** 100 light tests, the 600-frame desktop smoke test and the Pico W firmware build passed. Physical validation is pending and the firmware has not been installed.
+
+## Restore native paddle detection, 2026-12-10
+
+**Prompt:** Desktop stopped detecting the paddles on COM5 and COM6.
+
+**Summary:** The native stroke thresholds changed the settings fingerprint even though the wire format stayed compatible. Solo and two-player connections now accept the previous fingerprint and the current one.
+
+**Files:** desktop/device_schema.py, desktop/device.py, desktop/duel.py, tests/test_duel.py, PROMPT_LOG.md.
+
+**Tests:** 100 light tests passed, including a two-player relay with mixed fingerprints. Both physical boards streamed valid state on their original ports and the two-player receiver accepted both. Firmware was not changed on either paddle.
+
+## Deploy swing recognition update, 2026-12-10
+
+**Prompt:** Apply the swing changes to the two paddles.
+
+**Summary:** Installed the authorized native firmware on COM5 and COM6 in sequence. Both reconnected on their original ports and reported the expected configuration and training profile to the desktop receiver.
+
+**Files:** docs/plans/M1-P2-forehand-backhand.md, PROMPT_LOG.md. Installed artifact: logs/sdk-build-stroke-evidence/picol_game.uf2.
+
+**Tests:** 100 light tests passed. Both live USB state streams passed the two-player receiver check. Physical swing classification remains to be tested.
+
+## Edge-on ready pose proposal, 2026-12-10
+
+**Prompt:** Change recentering and orientation to an edge-on racket stance and rerecord the motion dataset.
+
+**Summary:** Traced the Pico and Motion Lab reference frames. Proposed an explicit right-handed ready pose, matching court axes, an isolated training dataset, and separate physical validation.
+
+**Files:** docs/plans/M1-P2-edge-on-ready.md, PROMPT_LOG.md.
+
+**Tests:** 100 light tests passed and docs_check reported zero problems. Documentation proposal only. Implementation awaits owner approval.
+
+## Edge-on ready pose implementation, 2026-12-10
+
+**Prompt:** Approved the edge-on recentering and new Motion Lab dataset plan.
+
+**Summary:** Added an edge-on right-handed recenter frame to the desktop and native SDK. Added isolated edge-on capture and validated profile export in Motion Lab. The firmware build checks the profile's ready convention and the desktop recognizes the edge-on configuration fingerprint.
+
+**Files:** desktop/app.py, desktop/paddle.py, desktop/sources.py, desktop/motion.py, desktop/training.py, desktop/device_schema.py, firmware/sdk/core.hpp, firmware/sdk/motion.cpp, firmware/sdk/main.cpp, tools/build_sdk.py, tests/native_probe.cpp, tests/test_input.py, tests/test_motion.py, tests/test_sdk.py, docs/ref/motion-training.md, docs/plans/M1-P2-edge-on-ready.md, PROMPT_LOG.md.
+
+**Tests:** 104 light tests, 600-frame desktop smoke, and a Pico W build with a synthetic edge-on profile passed. Both COM5 and COM6 delivered raw IMU samples on the current firmware. Fresh physical recordings and deployment remain pending.
+
+## Four-stroke Motion Lab and fresh edge-on data, 2026-12-10
+
+**Prompt:** Show and use only forehand, backhand, smash, and dink in Motion Lab, and try the new recordings.
+
+**Summary:** Limited Motion Lab keys, displayed labels, profile fitting, and validation to the four live strokes. Built a candidate edge-on image using 33 accepted training recordings. Desktop validation and native classifier replay agreed on seven of eight held-out trials. One forehand was rejected as unknown. The other three strokes each scored two of two, with no extra hits or side swaps.
+
+**Files:** desktop/app.py, desktop/render.py, desktop/training.py, docs/ref/motion-training.md, docs/phases/M1-P2-hardware-bringup.md, PROMPT_LOG.md. Candidate artifacts are under logs/sdk-build-edge-on-candidate and logs/motion-training-edge-on.
+
+**Tests:** All 104 light tests and the Pico W candidate build passed. Forehand scored one of two, below the existing 80% per-stroke activation threshold. The candidate was not installed.
+
+## Edge-on hitting-face normal, 2026-12-10
+
+**Prompt:** Flip the Motion Lab normal to the intended hitting side of the paddle.
+
+**Summary:** The edge-on preview and native edge-on firmware use sensor +Z for the signed hitting-face normal. Recenter still uses the same court axes and feature quaternion. Updated prompts describe the +Z face pointing left in the existing physical ready pose.
+
+**Files:** desktop/paddle.py, desktop/training.py, firmware/sdk/core.hpp, firmware/sdk/motion.cpp, firmware/sdk/main.cpp, tests/test_input.py, tests/native_probe.cpp, tests/test_sdk.py, docs/ref/motion-training.md, PROMPT_LOG.md.
+
+**Tests:** 104 light tests passed and the Pico W candidate rebuilt with the existing edge-on profile. The updated image was not installed. The user can verify the normal in Motion Lab after a restart and recenter.
+
+## Deploy edge-on two-player candidate, 2026-12-10
+
+**Prompt:** Flash the current edge-on changes for two-player testing.
+
+**Summary:** Installed the authorized edge-on firmware on COM5 and COM6 in sequence. Both returned on the same ports, reported the candidate profile and edge-on config, and acknowledged their host and controller roles. The candidate uses the flipped face normal and the 33 fresh examples.
+
+**Files:** docs/plans/M1-P2-edge-on-ready.md, PROMPT_LOG.md. Installed artifact: logs/sdk-build-edge-on-candidate/picol_game.uf2.
+
+**Tests:** 104 light tests passed. Live two-player role handshake passed. Physical swing play is pending. The earlier held-out replay recognized seven of eight strokes, with one missed forehand.
+
+## Reset edge-on forehand recordings, 2026-12-10
+
+**Prompt:** Clear forehand data so the next recording session starts fresh.
+
+**Summary:** Archived the 12 edge-on forehand trial files, including two validation trials and one excluded attempt. Verified zero active forehand trials and unchanged counts for the other strokes. Opened Motion Lab on COM5.
+
+**Files:** logs/motion-training-edge-on/archive-forehand-06314302, PROMPT_LOG.md.
+
+**Tests:** 104 light tests passed. No firmware was installed.
+
+## Diagnose rerecorded forehand validation, 2026-12-10
+
+**Prompt:** Explain why only one rerecorded forehand passes validation.
+
+**Summary:** Rebuilt a local profile from eight accepted forehands. All three holdout forehands produced a motion window. Smash scored slightly closer on both misses, with margins of 0.0149 and 0.0066 against a 0.015 minimum, so both were rejected as unknown. Both missed windows exceeded the native stroke-motion thresholds when checked using recorded data. The other strokes passed six of six.
+
+**Files:** PROMPT_LOG.md. Local analysis used the requested edge-on recordings and saved a profile snapshot.
+
+**Tests:** All 104 light tests passed and docs_check reported zero problems. No classifier settings or paddle firmware changed.
+
+## Investigate compact forehand and smash overlap, 2026-12-10
+
+**Prompt:** Explain why compact forehands still fail and whether to rerecord the forehand set.
+
+**Summary:** Compared the current 11 forehand training examples with four holdout forehands. One passed. Forehand was the closest label for all three misses, but the smash score was within the 0.015 confidence margin. Compared ready-frame gyro, early-window acceleration, and separate shape, peak, and duration contributions. The new examples moved all misses toward the correct label, while the short-window features still overlap with smash.
+
+**Files:** PROMPT_LOG.md. Analysis read the requested edge-on trials and did not rewrite them.
+
+**Tests:** 104 light tests passed and docs_check reported zero problems. No classifier settings or firmware changed.
+
+## Reduce peak-speed weight in swing recognition, 2026-12-10
+
+**Prompt:** Weight swing speed less so forehand recognition relies more on swing orientation and direction.
+
+**Summary:** Tested the previous 0.05 peak-speed penalty, four smaller nonzero weights, and zero against the requested edge-on trials. Removed the peak-speed penalty from recognition scoring after zero recovered one additional forehand. Kept speed-based shot power and the existing confidence threshold. The desktop still accepts paddles reporting the previous settings fingerprints.
+
+**Files:** desktop/config.py, desktop/device_schema.py, tests/test_duel.py, PROMPT_LOG.md. The candidate image is under logs/sdk-build-edge-on-no-speed-penalty.
+
+**Tests:** All 104 light tests and the Pico W build passed. Desktop and native replay each recognized 8 of 10 recorded checks: two of four forehands and both trials of each other stroke, with no extra hits. These recordings informed the tuning and independent validation remains pending. The candidate was not installed.
+
+## Compare forehand and smash orientations, 2026-12-10
+
+**Prompt:** Determine whether forehand and smash orientations overlap and whether to rerecord smash.
+
+**Summary:** Compared ready-relative face loft, head elevation, and face direction at the start, peak, and end of recognized motion windows, and 60 ms later. At peak, face loft ranged from -8 to +24 degrees for forehand and +2 to +23 degrees for smash. Both classes also overlapped in head elevation and face direction. The two held-out smashes had greater late face loft than the four held-out forehands, but training examples overlapped at that point. Absolute orientation is not part of the template distance.
+
+**Files:** PROMPT_LOG.md. Analysis read the requested edge-on trials.
+
+**Tests:** 104 light tests passed and docs_check reported zero problems. No classifier or firmware changes.
+
+## Tune edge-on forehand versus smash, 2026-12-10
+
+**Prompt:** Use the new paired examples to better distinguish smash from forehand.
+
+**Summary:** The active edge-on dataset has 13 accepted training forehands and 13 smashes. Both missed forehands already ranked first. Reduced the required score gap from 0.015 to 0.006 only when forehand and smash are the two closest labels in the edge-on profile. An exploratory follow-through pose penalty did not consistently improve replay, so no pose cue was added.
+
+**Files:** desktop/config.py, desktop/motion.py, desktop/device_schema.py, firmware/sdk/motion.cpp, tests/test_duel.py, PROMPT_LOG.md. Exported the profile under logs/motion-training-edge-on and built the candidate under logs/sdk-build-edge-on-paired.
+
+**Tests:** 104 light tests and Pico W build passed. Desktop and native replay both improved from nine to eleven correct on eleven recorded checks with no extra hits. The recordings informed the margin choice, so fresh physical checks are pending. No firmware was installed.
+
+## Install paired forehand and smash profile, 2026-12-10
+
+**Prompt:** Apply the new dataset to run_game for single-player and two-player testing.
+
+**Summary:** Flashed both Pico W paddles sequentially with the edge-on profile and pair-specific margin. COM5 and COM6 reconnected on the same ports and reported the updated profile and configuration fingerprints. The desktop assigned host and controller roles.
+
+**Files:** PROMPT_LOG.md. Installed artifact: logs/sdk-build-edge-on-paired/picol_game.uf2.
+
+**Tests:** 104 light tests, a 240-frame native single-player smoke test on COM5, and a live two-player role handshake passed. Fresh physical swing checks are pending.
+
+## Combine compatible edge-on recordings, 2026-12-10
+
+**Prompt:** Combine previous and current training to cover a wider range of strokes.
+
+**Summary:** Restored nine accepted archived forehand training trials and two separate validation trials into the active edge-on dataset. Checked trial IDs to prevent duplicates. The combined profile contains 51 templates. Earlier face-forward datasets use a different reference convention.
+
+**Files:** logs/motion-training-edge-on, logs/sdk-build-edge-on-combined, PROMPT_LOG.md.
+
+**Tests:** The previous and combined profiles each matched all 13 validation recordings with zero extra hits. Pico W build passed. Fresh physical play remains pending.
+
+## Install combined edge-on profile, 2026-12-10
+
+**Prompt:** Flash the version built from the combined edge-on dataset.
+
+**Summary:** Closed the game to release COM5 and installed the 51-template firmware on COM5 and COM6. Both reconnected and reported the expected profile, configuration and two-player roles.
+
+**Files:** PROMPT_LOG.md and the installed logs/sdk-build-edge-on-combined/picol_game.uf2.
+
+**Tests:** Verified the live host/controller handshake and profile fingerprints. Physical stroke testing remains pending.
+
+## Publish motion detection benchmark, 2026-12-10
+
+**Prompt:** Push the pending changes with the commit message "motion detection benchmark".
+
+**Summary:** Prepared the project changes for origin/master using the repository's existing Git ignore rules.
+
+**Files:** Pending PICOL-ball source, tests, documentation and plans.
+
+**Tests:** Ran the light suite and documentation checker before committing.

@@ -61,6 +61,8 @@ class DuelTests(unittest.TestCase):
         self.addCleanup(pg.quit)
         screen = pg.display.set_mode((960,540))
         boards = [SerialBoard('first', False), SerialBoard('second', True)]
+        boards[0].state['config'] = config_id(include_stroke_gate=False, amplitude_weight=0.05,
+                                             include_pair_margin=False)
         ports = [SimpleNamespace(device=f'COM{i+3}', vid=0x2e8a, pid=9, serial_number=s.state['session'])
                  for i,s in enumerate(boards)]
         count = 0

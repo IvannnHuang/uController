@@ -298,6 +298,8 @@ void Game::resolve(float now) {
     pose = {};
     stroke_contact = now;
     float pull = std::fabs(error) <= C::PERFECT_WINDOW ? 0 : error;
+    if (stroke == 1) // Backhand reverses the timing-based placement.
+        pull = -pull;
     if (!waiting && std::fabs(error) <= C::PERFECT_WINDOW)
         ++perfects;
     int profile = stroke == 2 && ball.pos.z < C::SMASH_MIN_HEIGHT ? 0 : stroke;
