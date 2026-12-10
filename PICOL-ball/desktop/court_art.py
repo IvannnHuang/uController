@@ -84,9 +84,31 @@ def resized(art, width, height):
 
 
 @lru_cache(maxsize=1)
-def ball_art():
+def _ball_base():
     surf = pygame.Surface((64,64),pygame.SRCALPHA)
     rounded(surf,pygame.Rect(1,1,62,62),(227,246,79))
-    for hole in ((15,14,8,6),(39,20,9,8),(22,37,10,9),(46,42,6,8)):
-        pygame.draw.ellipse(surf,(127,148,49),hole)
+    return surf
+
+
+_HOLE_RIM = tuple((math.cos(i*math.tau/10), math.sin(i*math.tau/10)) for i in range(10))
+
+
+def ball_art(orientation=(1,0,0,0), right=(1,0,0), up=(0,0,1), forward=(0,1,0)):
+    from .ball_spin import HOLES
+    from .fusion import rotate_vector, dot
+
+    surf = _ball_base().copy()
+    w,x,y,z = orientation
+    inverse = (w,-x,-y,-z)
+    right, up, forward = (rotate_vector(inverse,v) for v in (right,up,forward))
+    for hole in HOLES:
+        depth = -dot(hole,forward)
+        if depth < .14:
+            continue
+        x, y = dot(hole,right), -dot(hole,up)
+        cx, cy = 31.5+29.8*x, 31.5+29.8*y
+        length = math.hypot(x,y)
+        dx,dy = (x/length,y/length) if length else (1.,0.)
+        outline = [(cx+3.5*(dx*depth*u-dy*v), cy+3.5*(dy*depth*u+dx*v)) for u,v in _HOLE_RIM]
+        pygame.draw.polygon(surf,(round(82+57*depth),round(104+55*depth),42),outline)
     return surf

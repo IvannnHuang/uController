@@ -544,8 +544,8 @@ void Game::resolve(float now) {
     float apex = std::max(mapping[2], ball.pos.z + C::APEX_MIN_ABOVE_CONTACT),
           acceleration = gravity();
     float lowest = ball.pos.z + C::APEX_MIN_ABOVE_CONTACT;
+    float pace = clamp((pending.accel - C::PACE_MIN_G) / (C::PACE_MAX_G - C::PACE_MIN_G), 0, 1);
     if (stroke != 3) { // pace: a snappier swing lands deeper and flies flatter (desktop shots.add_pace)
-        float pace = clamp((pending.accel - C::PACE_MIN_G) / (C::PACE_MAX_G - C::PACE_MIN_G), 0, 1);
         target.y += pace * C::PACE_DEPTH;
         apex = lowest + (apex - lowest) * (1 - pace * C::PACE_FLATTEN);
     }
@@ -575,13 +575,13 @@ void Game::resolve(float now) {
         target.x = clamp(target.x, -wide, wide);
         target.y = std::min(target.y, C::HALF_L + C::SPRAY_LONG_LIMIT);
     }
-    // A smash from deep is driven down into the net (desktop shots.deep_smash), whatever the timing.
-    float deep = stroke == 2 ? clamp((std::fabs(ball.pos.y) - C::SMASH_SAFE_Y) /
-                                         (C::SMASH_NET_Y - C::SMASH_SAFE_Y), 0, 1)
-                             : 0.0f;
-    target.y += (C::SMASH_NET_TARGET_Y - target.y) * deep;
-    apex += (ball.pos.z - apex) * deep;
-    bool assist = (safe || spray < C::SPRAY_NET_FROM) && deep == 0;
+    // A smash from deep swung too hard flies long (desktop shots.overhit); timing alone never nets it.
+    if (profile == 2 && zone != 3) {
+        float deep = clamp((std::fabs(ball.pos.y) - C::SMASH_SAFE_Y) / (C::SMASH_DEEP_Y - C::SMASH_SAFE_Y), 0, 1);
+        target.y += deep * clamp((pace - C::SMASH_OVERHIT_PACE) / (1 - C::SMASH_OVERHIT_PACE), 0, 1) *
+                    C::SMASH_OVERHIT_LONG;
+    }
+    bool assist = safe || spray < C::SPRAY_NET_FROM;
     Vec velocity = solve_launch(ball.pos, target, apex, acceleration);
     while (assist && !clears(ball.pos, velocity, acceleration) && apex < C::APEX_MAX) {
         apex += C::STROKE_NET_MARGIN;

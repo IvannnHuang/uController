@@ -28,7 +28,7 @@ If a change seems to need a file outside your list, stop and write the need in t
 - `Renderer.ball(ball, highlight)` is called once per frame per view with `ball.pos` in that view's court frame (X right, Y toward the far side, Z up, metres). In split screen the far view's `ball.pos` is mirrored, but `ball.vel` is not mirrored, and device snapshots send `trail: []`.
 - **Therefore estimate the velocity from successive drawn positions in the same Renderer** (per-view state on `self`), using wall-clock time (`time.perf_counter()`). Do not rely on `ball.vel` or `trail`. Do not change how callers pass data.
 - There is no spin in the physics or the protocol, and none will be added. Spin is a visual inference.
-- **Update 2026-12-10 ([2v2 and two balls](M1-P2-doubles-two-balls.md)):** in two-ball games `ball()` is called twice per frame per view. Each ball object carries `ball.slot` (0 or 1): key the per-view spin state by `slot` (treat a missing `slot` as 0). Claude changed `draw()`, `timing_ring()`, `cpu_figure()` and the HUD, and added the module functions `scene()` and `play_mode()`; re-read `render.py` right before editing.
+- **Update 2026-12-10 ([2v2 and two balls](M1-P2-doubles-two-balls.md)):** in two-ball games `ball()` is called twice per frame per view. Each ball object carries `ball.slot` (0 or 1): key the per-view spin state by `slot` (treat a missing `slot` as 0). Claude changed `draw()`, `timing_ring()`, `cpu_figure()` and the HUD, and added the module functions `scene()` and `play_mode()`. The [venue plan](M1-P2-venue-audience.md) also changed `court()`, `_static_layers()`, `background` (now a property) and added `backdrop()` and `desktop/venue_art.py`. Re-read `render.py` right before editing.
 
 ## Behavior
 1. **Pattern:** a real outdoor ball has 40 round holes. Place 40 points evenly on the sphere (Fibonacci lattice). Each frame, draw only holes facing the camera, as ellipses foreshortened by their angle to the view direction, slightly darker near the rim. Keep the current shading from `rounded()` as the base; cache the base sprite and draw holes per frame on a small surface (64 px), then reuse `resized()` for the projected size.
@@ -60,3 +60,8 @@ If a change seems to need a file outside your list, stop and write the need in t
 
 ## Results
 (Codex: add 3-5 lines here when done.)
+
+- Implemented the 40-hole rotating texture with independent orientation per view and ball slot. Drawn motion controls topspin, soft rising backspin, sidespin, and roll following a bounce.
+- Measured 0.084 ms median and 0.113 ms p95 per ball over 1,000 headless draws at 1280 by 720. Dynamic sprites use smoothscale directly so unique orientations do not evict reusable sprites from the shared cache.
+- Saved 12 comparison frames for drives, dinks, and bounces in solo and split screen under logs/ball-spin. The 600-frame demo smoke passed.
+- Five spin tests passed. The full run had three failures in the concurrently changing gameplay tests covering smash preview, stroke sectors and long shots. Physical display testing remains open.

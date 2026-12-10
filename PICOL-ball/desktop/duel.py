@@ -241,7 +241,11 @@ def draw_views(views, slots):
         fraction = 1 + (time.perf_counter()-host.received-C.DEVICE_INTERPOLATION_S)/duration
         match = interpolate(host.previous_match, match, fraction)
     for index, view in enumerate(views):
-        view.screen.blit(view.background, (0, 0))
+        if match and host.packet.get('role') == 'host':
+            view.backdrop(match, host.packet['now'] + time.perf_counter() - host.received - C.DEVICE_INTERPOLATION_S,
+                          any_point=True)
+        else:
+            view.backdrop()
         if match and host.packet.get('role') == 'host':
             local = host.packet['near'] == index+1
             far = (*match.ai_pos, C.CONTACT_Z)
@@ -430,6 +434,8 @@ def multiplayer(screen, args, team=False, balls=1):
                         pygame.display.toggle_fullscreen()
                     if e.key == pygame.K_F3:
                         Renderer.show_figures = not Renderer.show_figures
+                    if e.key == pygame.K_F4:
+                        Renderer.show_venue = hit_sound.crowd = not Renderer.show_venue
                     if e.key == pygame.K_s and paired and host.match.state == 'ready' and not team:
                         host, remote = slots = [remote, host]
                         host.role, remote.role = 'host', 'controller'

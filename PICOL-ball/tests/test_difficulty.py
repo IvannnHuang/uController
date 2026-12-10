@@ -54,7 +54,7 @@ class DifficultyTests(unittest.TestCase):
 
     def test_each_stroke_keeps_arc_target_and_clearance_at_all_levels(self):
         for stroke in C.MOTION_ACTIONS:
-            origin=(.3,-4 if stroke=='smash' else -6,.9)   # a smash from the back nets (deep_smash)
+            origin=(.3,-6,.9)
             baseline=None
             for seconds in (0,25,45):
                 m=Match(8);m.rally_seconds=seconds

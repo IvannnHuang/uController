@@ -597,7 +597,7 @@ class Match:
         safe = grade in ("SERVE", "PERFECT", "GOOD")
         miss = spray(error, safe, offset, swing.stroke == "backhand")
         if grade == "SAVED!":
-            vel, target, apex = rescue_shot(contact, gravity=gravity, miss=miss, stroke=swing.stroke)
+            vel, target, apex = rescue_shot(contact, gravity=gravity, miss=miss)
         else:
             vel, target, apex = player_shot(contact, yaw, loft, power, pull, stroke=swing.stroke,
                                             serve=self.waiting_serve, gravity=gravity, miss=miss,

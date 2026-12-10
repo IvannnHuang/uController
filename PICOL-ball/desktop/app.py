@@ -212,6 +212,8 @@ def run(args):
                         debug = not debug
                     elif event.key == pygame.K_F3:
                         Renderer.show_figures = not Renderer.show_figures
+                    elif event.key == pygame.K_F4:
+                        Renderer.show_venue = hit_sound.crowd = not Renderer.show_venue
                     elif event.key == pygame.K_F11:
                         pygame.display.toggle_fullscreen()
                     elif event.key == pygame.K_p:

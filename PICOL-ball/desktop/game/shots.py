@@ -93,14 +93,15 @@ def add_pace(target, apex, contact_z, amount):
 
 
 def smash_depth(contact_y):
-    """0 for a smash near the net, 1 from SMASH_NET_Y back: a smash from there goes into the net."""
-    return _clamp((abs(contact_y) - C.SMASH_SAFE_Y) / (C.SMASH_NET_Y - C.SMASH_SAFE_Y), 0, 1)
+    """0 for a smash near the net, 1 from SMASH_DEEP_Y back."""
+    return _clamp((abs(contact_y) - C.SMASH_SAFE_Y) / (C.SMASH_DEEP_Y - C.SMASH_SAFE_Y), 0, 1)
 
 
-def deep_smash(target, apex, contact, deep):
-    """Aim a deep smash steeply down: apex toward the contact height, target just past the net."""
-    return ((target[0], target[1] + (C.SMASH_NET_TARGET_Y - target[1]) * deep),
-            apex + (contact[2] - apex) * deep)
+def overhit(contact_y, accel):
+    """Metres a smash from deep flies past its target when swung too hard; 0 otherwise.
+    Timing alone never sends a smash out or into the net. Mirrors Game::resolve."""
+    hard = _clamp((pace(accel) - C.SMASH_OVERHIT_PACE) / (1 - C.SMASH_OVERHIT_PACE), 0, 1)
+    return smash_depth(contact_y) * hard * C.SMASH_OVERHIT_LONG
 
 
 def _solve(contact, target, apex, gravity, assist):
@@ -134,9 +135,9 @@ def player_shot(contact, yaw_deg, loft_deg, power, timing_error=0.0, stroke=None
         if stroke != 'dink':
             target, apex = add_pace(target, apex, contact[2], pace(accel))
         target, apex = mishit(target, apex, contact[2], miss, safe)
-        deep = smash_depth(contact[1]) if stroke == 'smash' else 0.0
-        target, apex = deep_smash(target, apex, contact, deep)
-        return _solve(contact, target, apex, gravity, (safe or miss[0] < C.SPRAY_NET_FROM) and deep == 0)
+        if profile == 'smash':
+            target = (target[0], target[1] + overhit(contact[1], accel))
+        return _solve(contact, target, apex, gravity, safe or miss[0] < C.SPRAY_NET_FROM)
     yaw = max(-C.AIM_YAW_LIMIT, min(C.AIM_YAW_LIMIT, yaw_deg + timing_error * C.TIMING_PULL_DEG_PER_S))
     loft = max(-C.AIM_LOFT_LIMIT, min(C.AIM_LOFT_LIMIT, loft_deg))
     depth = C.DEPTH_MIN + power * (C.DEPTH_MAX - C.DEPTH_MIN)
@@ -149,14 +150,12 @@ def player_shot(contact, yaw_deg, loft_deg, power, timing_error=0.0, stroke=None
     return solve_launch(contact, (tx, ty), apex, gravity=gravity), (tx, ty), apex
 
 
-def rescue_shot(contact, gravity=None, miss=NO_MISS, stroke=None):
+def rescue_shot(contact, gravity=None, miss=NO_MISS):
     """Rescue return for a badly timed swing: a high, soft lob to the middle. Near the window
-    edge the mis-hit can still send it long, wide or into the net, as can a deep smash."""
+    edge the mis-hit can still send it long, wide or into the net."""
     apex = max(C.RESCUE_APEX, contact[2] + C.APEX_MIN_ABOVE_CONTACT)
     target, apex = mishit((0.0, C.RESCUE_TARGET_Y), apex, contact[2], miss, False)
-    deep = smash_depth(contact[1]) if stroke == 'smash' else 0.0
-    target, apex = deep_smash(target, apex, contact, deep)
-    return _solve(contact, target, apex, gravity, miss[0] < C.SPRAY_NET_FROM and deep == 0)
+    return _solve(contact, target, apex, gravity, miss[0] < C.SPRAY_NET_FROM)
 
 
 def shot_will_clear(p0, vel, gravity=None):

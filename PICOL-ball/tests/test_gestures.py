@@ -16,9 +16,10 @@ class GestureTests(unittest.TestCase):
             with self.subTest(stroke=stroke):
                 match = Match(8)
                 match.state, match.receiver, match.bounced = 'rally', 'player', 1
-                match.contact = (1.0, (0,-6,0.9))
-                match.ball = Ball((0,-6,0.9), (0,-2,-0.1))
-                match.paddle_pos = [0,-6.05,0.9]
+                height = 1.6 if stroke == 'smash' else 0.9
+                match.contact = (1.0, (0,-6,height))
+                match.ball = Ball((0,-6,height), (0,-2,-0.1))
+                match.paddle_pos = [0,-6.05,height]
                 match._player_swing(Swing(0.97,0.3,500,stroke=stroke),0.97)
                 match._animate_stroke(0.98)
                 self.assertNotEqual(match.display_pose, ((0,1,0),(0,0,1)))
@@ -30,9 +31,6 @@ class GestureTests(unittest.TestCase):
                 for p,b in zip(surface,match.ball.pos):
                     self.assertAlmostEqual(p,b)
                 arc,target,inside,clear = preview(match.ball.pos,0,0,0.3+C.PERFECT_POWER_BONUS,stroke=stroke)
-                if stroke == 'smash':                 # from the baseline a smash is driven into the net
-                    self.assertFalse(clear)
-                    continue
                 self.assertTrue(inside and clear)
                 for p,t in zip(arc[-1][:2],target):
                     self.assertAlmostEqual(p,t)

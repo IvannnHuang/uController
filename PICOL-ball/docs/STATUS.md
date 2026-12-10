@@ -9,11 +9,12 @@
 - **Active plans:**
   - [out shots and net play](plans/M1-P2-out-shots-net-play.md) and [smash depth and pace](plans/M1-P2-smash-depth-pace.md): installed.
   - [2v2 and two balls](plans/M1-P2-doubles-two-balls.md): installed.
+  - [venue with an audience](plans/M1-P2-venue-audience.md): implemented (desktop only).
   - Codex brief for [ball spin](plans/M1-P2-ball-spin-codex.md): rendering only.
 - **Next chat:** copy [NEXT_CHAT.md](NEXT_CHAT.md).
 
 ## Ready to run
-- `run_game.bat --port COM5 --port2 COM6`. Menu: 1 solo, 2 two players, 3 2v2 vs CPUs; B toggles 1/2 balls. Calibrate still, recenter edge-on with R, Enter. F3 toggles the figures.
+- `run_game.bat --port COM5 --port2 COM6`. Menu: 1 solo, 2 two players, 3 2v2 vs CPUs; B toggles 1/2 balls. Calibrate still, recenter edge-on with R, Enter. F3 toggles the figures, F4 the stands and crowd.
 - **Installed 2026-12-10 on COM5 and COM6:** `logs/sdk-build-doubles-host/picol_game.uf2` (config 50d986af; verified pairing and the 2v2 view with the real boards): adds 2v2 and one or two balls to the previous image, `logs/sdk-build-smash-pace` (4f4d0079). Any swing near the ball hits; timing zones relative to contact + 50 ms: Perfect +/-70 ms, Good +/-180 ms, OK, then a Rescue lob. OK/Rescue and edge hits can go wide, long or into the net; short balls bring both sides to the kitchen line; deep smashes net; snappier swings fly faster and deeper.
 - **Fallback:** `logs/sdk-build-edge-on-combined/picol_game.uf2`, where a hit needs a recognized stroke.
 

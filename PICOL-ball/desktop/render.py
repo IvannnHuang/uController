@@ -8,6 +8,8 @@ import math
 import pygame
 
 from . import config as C
+from . import venue_art
+from .ball_spin import Spin
 from .court_art import ball_art, head_art, jersey_art, resized, tint
 from .game.physics import net_height
 from .game.shots import preview
@@ -139,6 +141,7 @@ class Renderer:
     ss = 1              # line-width multiplier while drawing supersampled layers
     debug = False
     show_figures = True    # F3 toggles back to the paddle-only view (shared by all views)
+    show_venue = True      # F4 toggles the stands, crowd and props (plan M1-P2-venue-audience)
 
     def __init__(self, screen, *, fit_viewport=False):
         self.screen = screen
@@ -157,7 +160,7 @@ class Renderer:
         self.big = pygame.font.SysFont("segoeui", 46, bold=True)
         self.mono = pygame.font.SysFont("consolas", 18)
         self.score_font = pygame.font.SysFont("consolas", 40, bold=True)
-        self.background = self._background()
+        self._sky = self._background()
         self._static_layers()
         self._figure_motion = {}
         self._result = self._result_key = None
@@ -169,19 +172,39 @@ class Renderer:
             surf.fill(tuple(int(a + (b - a) * t) for a, b in zip(BG_TOP, BG_BOTTOM)), (0, y, self.w, 1))
         return surf
 
+    @property
+    def background(self):
+        return self._venue if self.show_venue else self._plain
+
     def _static_layers(self):
-        """Court and net never move: draw them once at double resolution and smooth them down."""
+        """Court, net and venue never move: draw them once at double resolution and smooth them down."""
         target, camera, size = self.screen, self.cam, (self.w, self.h)
         self.cam = Camera(self.w * SUPERSAMPLE, self.h * SUPERSAMPLE)
         self.cam.f = camera.f * SUPERSAMPLE
         self.ss = SUPERSAMPLE
-        self.screen = pygame.transform.scale(self.background, (self.w * SUPERSAMPLE, self.h * SUPERSAMPLE))
-        self.court()
-        self.background = pygame.transform.smoothscale(self.screen, size)
-        self.screen = pygame.Surface((self.w * SUPERSAMPLE, self.h * SUPERSAMPLE), pygame.SRCALPHA)
-        self.net()
-        self.net_layer = pygame.transform.smoothscale(self.screen, size)
-        self.screen, self.cam, self.ss = target, camera, 1
+        try:
+            for venue in (False, True):
+                self.screen = pygame.transform.scale(self._sky, (self.w * SUPERSAMPLE, self.h * SUPERSAMPLE))
+                self.court(venue)
+                layer = pygame.transform.smoothscale(self.screen, size)
+                if venue:
+                    venue_art.hud_scrim(layer)
+                    self._venue = layer
+                else:
+                    self._plain = layer
+            self._crowd = venue_art.crowd_overlays(self, size, SUPERSAMPLE)
+            self.screen = pygame.Surface((self.w * SUPERSAMPLE, self.h * SUPERSAMPLE), pygame.SRCALPHA)
+            self.net()
+            self.net_layer = pygame.transform.smoothscale(self.screen, size)
+        finally:
+            self.screen, self.cam, self.ss = target, camera, 1
+
+    def backdrop(self, match=None, now=0.0, any_point=False):
+        """Court and venue, with the crowd reacting to a decided point."""
+        self.screen.blit(self.background, (0, 0))
+        if self.show_venue:
+            for layer, topleft in venue_art.active_overlays(self._crowd, venue_art.reaction(match, now, any_point)):
+                self.screen.blit(layer, topleft)
 
     # ---- primitives ----
     def poly(self, points, color, surface=None):
@@ -207,8 +230,10 @@ class Renderer:
         pygame.draw.rect(self.screen, BORDER, rect, 1, border_radius=6)
 
     # ---- scene ----
-    def court(self):
+    def court(self, venue=False):
         hw, hl = C.COURT_W / 2, C.HALF_L
+        if venue:
+            venue_art.draw_ground(self)
         self.poly([(-hw - 3, -hl - 3, 0), (hw + 3, -hl - 3, 0), (hw + 3, hl + 3, 0), (-hw - 3, hl + 3, 0)], SURROUND)
         # Painted zones share one broad pool of light across the playing surface.
         for start, end, paint in ((-hl, -C.KITCHEN, COURT), (-C.KITCHEN, C.KITCHEN, KITCHEN),
@@ -219,6 +244,8 @@ class Renderer:
                 light = 1.06 - .18*((y+hl*.18)/hl)**2
                 self.poly([(-hw,y,0),(hw,y,0),(hw,next_y,0),(-hw,next_y,0)], tint(paint,light))
         fence_y = hl + 2.8
+        if venue:
+            venue_art.draw_back_stands(self)
         self.poly([(-hw-3,fence_y,0),(hw+3,fence_y,0),(hw+3,fence_y,1.45),
                    (-hw-3,fence_y,1.45)], (31, 54, 66))
         for i in range(9):
@@ -226,6 +253,10 @@ class Renderer:
             self.line((x,fence_y,0),(x,fence_y,1.48),(64, 89, 99),2)
         for z in (.12, 1.42):
             self.line((-hw-3,fence_y,z),(hw+3,fence_y,z),(71, 96, 105),2)
+        if venue:
+            venue_art.draw_banner(self)
+            venue_art.draw_side_stands(self)
+            venue_art.draw_props(self)
         for a, b in (((-hw, -hl), (hw, -hl)), ((-hw, hl), (hw, hl)), ((-hw, -hl), (-hw, hl)),
                      ((hw, -hl), (hw, hl)), ((-hw, -C.KITCHEN), (hw, -C.KITCHEN)),
                      ((-hw, C.KITCHEN), (hw, C.KITCHEN)), ((0, -hl), (0, -C.KITCHEN)), ((0, C.KITCHEN), (0, hl))):
@@ -390,7 +421,14 @@ class Renderer:
             if highlight:
                 pygame.draw.aacircle(self.screen, GREEN, p[:2], r + 7, 2)
             diameter = max(2, round(2*r))
-            sprite = resized(ball_art(), diameter, diameter)
+            if not hasattr(self, '_ball_spins'):
+                self._ball_spins = {}
+            slot = getattr(ball, 'slot', 0)
+            if slot not in self._ball_spins:
+                self._ball_spins[slot] = Spin()
+            orientation = self._ball_spins[slot].update(ball.pos, C.BALL_R)
+            art = ball_art(orientation, self.cam.right, self.cam.up, self.cam.forward)
+            sprite = pygame.transform.smoothscale(art, (diameter, diameter))
             self.screen.blit(sprite, sprite.get_rect(center=p[:2]))
 
     def _paddle_projection(self, pos, normal, head):
@@ -497,6 +535,14 @@ class Renderer:
         speed = match.last_shot[2] * 3.6 if kind == "hit" and match.last_shot else None
         self._result = (stroke if kind == "hit" else None, grade, speed)
 
+    def _grade_slot(self):
+        """(center y, height) of the space below the court, between the near baseline and the
+        control buttons, so the timing grade never covers the far side."""
+        buttons = self.h - 63
+        baseline = self.cam.project((0, -C.HALF_L, 0))
+        top = buttons - 90 if baseline is None else min(buttons - 40, baseline[1] + 8)
+        return round((top + buttons) / 2), buttons - top - 6
+
     def hud(self, match, paddle, now, debug, display_pose):
         # Top bar: title and status, score, rally.
         self.text("PICOL / BALL", (26, 18), self.font, ICE)
@@ -527,8 +573,11 @@ class Renderer:
             message, kind, until = match.feedback
             message = "MISSED" if message in MISS_TEXTS else message
             surf = self.big.render(message, True, FEEDBACK[kind])
+            y, room = self._grade_slot()
+            if surf.get_height() > room:                # a tight split or 2v2 view: shrink to fit
+                surf = pygame.transform.smoothscale_by(surf, max(.55, room / surf.get_height()))
             surf.set_alpha(int(255 * max(0.0, min(1.0, (until - now) / .35))))
-            self.screen.blit(surf, surf.get_rect(center=(self.w // 2, 128)))
+            self.screen.blit(surf, surf.get_rect(center=(self.w // 2, y)))
         prompt = None
         if not paddle.ready:
             prompt = paddle.status_line
@@ -554,7 +603,7 @@ class Renderer:
             pygame.draw.rect(self.screen, BORDER, rect, 1, border_radius=8)
             self.text(label, rect.center, self.small, TEXT, "center")
         hint = "1-5 stroke  |  Space swing" if paddle.label == "DEMO" else "T Motion Lab  |  R ready pose  |  C calibrate"
-        self.text(hint + "  |  F3 figures  |  F1 diagnostics  |  Esc exit", (self.w // 2, self.h - 12),
+        self.text(hint + "  |  F3 figures  |  F4 venue  |  F1 diagnostics  |  Esc exit", (self.w // 2, self.h - 12),
                   self.small, MUTED, "center")
         if debug:
             face, head = paddle.display_pose
@@ -580,7 +629,7 @@ class Renderer:
 
     def draw(self, match, paddle, now, debug=False):
         self.debug = debug
-        self.screen.blit(self.background, (0, 0))
+        self.backdrop(match, now)
         seats, cpus, balls = scene(match)
         team = len(seats) > 1
         for index, pos in enumerate(cpus):

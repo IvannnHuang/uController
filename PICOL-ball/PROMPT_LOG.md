@@ -1479,3 +1479,62 @@ The proposal covers:
 - 144 light tests pass.
 - The device check and the real-board 2v2 pairing check were run.
 - Physical play is pending.
+
+## Push, then plan a venue with an audience, 2026-12-10
+
+**Prompt:** "push the current state of the project with comment \"added 2v2 and 2 balls, updated graphics\"", then "can you add some pikcleball details to the backgorund during play like an audience in hte stands? what else can we do to improve the project"
+
+**Summary:**
+- Committed all PICOL-ball changes as 6142d8b on a new branch `picol-2v2-two-balls` (not master) and pushed it.
+- Wrote plan M1-P2-venue-audience: cached stands with seated spectators, a crowd that reacts to points, court-side props, optional procedural applause, and an F4 toggle. It does not overlap the Codex ball-spin brief.
+- Suggested next improvements in chat.
+
+**Files:** docs/plans/M1-P2-venue-audience.md, docs/log/2026-12.md, PROMPT_LOG.md.
+
+**Tests:** Docs only; docs_check was run.
+
+## Implement the venue with an audience, 2026-12-10
+
+**Prompt:** "approve the graphics changes"
+
+**Summary:** Implemented plan M1-P2-venue-audience with D1-D4 as recommended:
+- new `desktop/venue_art.py` with seeded stands and spectators, banner, umpire chair, bench and ball basket, and light towers;
+- cached crowd-arm overlays for a staggered cheer or groan, and a dark fade so the score bar stays clear;
+- `Renderer` builds plain and venue backgrounds; `background` is now a property, and `backdrop()` adds the crowd reaction;
+- split screen uses `backdrop()` too; F4 toggles the venue and the crowd sound;
+- crowd sound is generated in code at startup (`audio.crowd_clip`);
+- the Codex brief notes the changed `render.py` methods.
+
+**Files:** desktop/venue_art.py, desktop/render.py, desktop/audio.py, desktop/app.py, desktop/device.py, desktop/duel.py, tests/test_venue.py, docs/plans/M1-P2-venue-audience.md, docs/plans/M1-P2-ball-spin-codex.md, docs/STATUS.md, docs/log/2026-12.md, PROMPT_LOG.md.
+
+**Tests:**
+- 149 light tests pass.
+- The 600-frame smoke test passes in all four demo modes.
+- Frames inspected: solo ready, cheer, split screen, 2v2 and the menu.
+- Backdrop timing: 0.13 ms idle and 0.30 ms while cheering.
+- Not checked on the physical display or with audio hardware.
+
+## Move the timing grade below the court, 2026-12-10
+
+**Prompt:** "can you move the big green PERFECT (or other swing grade) to be in the space below the court so it isnt covering the other side players"
+
+**Summary:**
+- `Renderer.hud()` now draws the big grade and point-result text in the space between the near baseline and the control buttons; the new `_grade_slot()` finds that space from the camera.
+- In the tighter fitted 2v2 view the text shrinks to fit, down to at least 55%.
+
+**Files:** desktop/render.py, docs/log/2026-12.md, PROMPT_LOG.md.
+
+**Tests:**
+- 149 light tests pass.
+- The 2v2 two-ball smoke test passes.
+- Frames checked: solo and 2v2.
+
+## Render ball spin, 2026-12-10
+
+**Prompt:** Pick up the project handoff. Implemented the Codex-owned ball-spin brief.
+
+**Summary:** Inferred visual rotation from consecutive projected-view court positions per ball slot. Drew 40 rotating spherical holes on a cached shaded base and preserved the ball size, trail, shadow and timing highlight.
+
+**Files:** desktop/ball_spin.py, desktop/court_art.py, desktop/render.py (ball only), tests/test_ball_spin.py, ball-spin plan and session log.
+
+**Tests:** Five new tests and 600-frame smoke passed. Three other assertions failed in the full 154-test run (smash preview, stroke sectors and smash long-shot outcome). Saved solo and split comparison frames. Median ball draw time was 0.084 ms.

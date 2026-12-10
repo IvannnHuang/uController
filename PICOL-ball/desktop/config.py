@@ -129,8 +129,8 @@ SWING_ACCEL_MIN_G = 0.3     # dynamic acceleration |R*a - g| mapped to 0..1 (mag
 SWING_ACCEL_MAX_G = 2.5
 SWING_GYRO_WEIGHT = 0.5     # power blend: gyro share; acceleration gets the rest
 # Stroke from the direction at the swing peak: angle = atan2(pitch about court right, yaw about court up).
-SWING_SMASH_MIN_DEG = -135.0  # downward swing -> smash (forehand below SMASH_MIN_HEIGHT)
-SWING_SMASH_MAX_DEG = -55.0
+SWING_SMASH_MIN_DEG = -125.0  # clearly downward swing -> smash (forehand below SMASH_MIN_HEIGHT);
+SWING_SMASH_MAX_DEG = -65.0   # narrowed from -135..-55 so a downward forehand at the back stays a forehand
 SWING_LIFT_MIN_DEG = 55.0     # upward lift -> dink
 SWING_LIFT_MAX_DEG = 113.0
 SWING_FOREHAND_YAW_SIGN = 1.0  # right-handed edge-on recordings: forehand forward swing has yaw > 0
@@ -175,9 +175,10 @@ PACE_FLATTEN = 0.6          # share of the apex above the lowest arc removed at 
 AI_PACE_FROM = 8.0          # m/s horizontal, relative to the current rally speed-up
 AI_PACE_TO = 11.0
 AI_PACE_MISS = 0.15         # extra CPU miss chance at AI_PACE_TO and faster
-SMASH_SAFE_Y = 4.5          # |contact y| up to here a smash is normal
-SMASH_NET_Y = 5.8           # from here a smash is driven into the net (partly in between)
-SMASH_NET_TARGET_Y = 1.0    # where a deep smash is aimed: steeply down, just past the net
+SMASH_SAFE_Y = 4.5          # |contact y| up to here a smash can never be overhit
+SMASH_DEEP_Y = 5.8          # from here a smash swung too hard flies long (partly in between)
+SMASH_OVERHIT_PACE = 0.85   # pace above this (about 2.2 g, the top of recorded swings) is too hard
+SMASH_OVERHIT_LONG = 2.5    # m past the target at full depth and full pace: well out
 
 # 2v2 against two CPUs and the two-ball option (plan M1-P2-doubles-two-balls).
 TEAM_HOME_X = 1.5           # each teammate / CPU waits this far left or right of the center line
