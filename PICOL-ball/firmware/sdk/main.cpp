@@ -176,14 +176,15 @@ static const char *boolean(bool value) {
 // Optional `extra` (plan M1-P2-doubles-two-balls): the mode, the second ball, P2's paddle and CPU B.
 // The `match` list keeps ball 1, P1 and CPU A, so older desktops still show a solo view.
 // Between updates the game rests on ball 1 / seat 0 / CPU 0; the spares hold the others.
-static void extra() {
-    const Flight &f = game.spare;
-    const Seat &s = game.other_seat;
+// `serve`: which balls wait for their serve.
+static void extra(const Game &g) {
+    const Flight &f = g.spare;
+    const Seat &s = g.other_seat;
     output.add(",\"extra\":{\"mode\":\"%s\",\"balls\":%d,\"seat\":[%d,%d],\"cpu\":[%d,%d],"
                "\"done\":[%s,%s],\"ball2\":",
-               game.team ? "team" : game.versus ? "versus" : "solo", game.balls, game.ball_seat,
-               f.ball_seat, game.ball_cpu, f.ball_cpu, boolean(game.done), boolean(f.done));
-    if (game.balls == 2 && f.has_ball) {
+               g.team ? "team" : g.versus ? "versus" : "solo", g.balls, g.ball_seat,
+               f.ball_seat, g.ball_cpu, f.ball_cpu, boolean(g.done), boolean(f.done));
+    if (g.balls == 2 && f.has_ball) {
         output.add("{\"pos\":");
         output.vec(f.ball.pos);
         output.add(",\"vel\":");
@@ -192,23 +193,30 @@ static void extra() {
     } else
         output.add("null");
     output.add(",\"contact2\":");
-    if (game.balls == 2 && f.contact.valid) {
+    if (g.balls == 2 && f.contact.valid) {
         output.add("[%.6f,", f.contact.time);
         output.vec(f.contact.pos);
         output.add("]");
     } else
         output.add("null");
     output.add(",\"receiver2\":");
-    output.side(game.balls == 2 ? f.receiver : NONE);
+    output.side(g.balls == 2 ? f.receiver : NONE);
     output.add(",\"bounced2\":%d,\"scale2\":%.6f,\"paddle2\":", f.bounced, f.flight_scale);
     output.vec(s.paddle);
     output.add(",\"pose2\":");
     output.pose(s.pose);
-    output.add(",\"flash2\":%.6f,\"cpu2\":[%.6f,%.6f]}", s.flash, game.other_cpu.ai.x,
-               game.other_cpu.ai.y);
+    output.add(",\"flash2\":%.6f,\"cpu2\":[%.6f,%.6f],\"serve\":[%s,%s]}", s.flash, g.other_cpu.ai.x,
+               g.other_cpu.ai.y, boolean(g.waiting), boolean(f.waiting));
 }
+// The snapshot reads a copy: two-ball versus keeps each ball in its receiver's frame, and the
+// desktop expects P1's (plan M1-P2-versus-two-balls).
+static Game shown;
 static void snapshot(uint64_t now) {
     uint64_t began = time_us_64();
+    shown = game;
+    if (shown.versus2())
+        shown.to_p1_frame();
+    const Game &g = shown;
     output.used = 0;
     output.valid = true;
     written = 0;
@@ -226,53 +234,53 @@ static void snapshot(uint64_t now) {
                boolean(ready(now)));
     output.pose(motion.pose);
     output.add(",\"duel\":1,\"role\":\"%s\",\"near\":%d,\"event\":[%lu,%d,%.6f,%.6f,%.1f,%.3f]",
-               controller ? "controller" : linked ? "host" : "solo", game.near_is_p2 ? 2 : 1,
+               controller ? "controller" : linked ? "host" : "solo", g.near_is_p2 ? 2 : 1,
                static_cast<unsigned long>(event_id), latest_swing.label, latest_swing.time, latest_swing.power,
                latest_swing.peak, latest_swing.accel);
     output.add(",\"rate\":%.3f,\"status\":\"%s\",\"motion\":\"%s\",\"match\":[", motion.rate,
                status, stroke_name(motion.last_label));
-    output.add("[%.6f,%.6f],%d,%d,", game.ai.x, game.ai.y, game.best_rally, game.bounced);
-    if (game.contact.valid) {
-        output.add("[%.6f,", game.contact.time);
-        output.vec(game.contact.pos);
+    output.add("[%.6f,%.6f],%d,%d,", g.ai.x, g.ai.y, g.best_rally, g.bounced);
+    if (g.contact.valid) {
+        output.add("[%.6f,", g.contact.time);
+        output.vec(g.contact.pos);
         output.add("]");
     } else
         output.add("null");
-    output.add(",%.6f,", game.flash);
-    output.pose(game.pose);
-    if (*game.feedback)
-        output.add(",[\"%s\",\"%s\",%.6f]", game.feedback, game.feedback_kind, game.feedback_until);
+    output.add(",%.6f,", g.flash);
+    output.pose(g.pose);
+    if (*g.feedback)
+        output.add(",[\"%s\",\"%s\",%.6f]", g.feedback, g.feedback_kind, g.feedback_until);
     else
         output.add(",null");
-    output.add(",%.6f,", game.flight_scale);
-    if (game.hits)
-        output.vec(game.impact);
+    output.add(",%.6f,", g.flight_scale);
+    if (g.hits)
+        output.vec(g.impact);
     else
         output.add("null");
-    output.add(",%.6f,", game.last_power);
-    if (game.hits)
-        output.add("[[%.6f,%.6f],%.6f,%.6f]", game.last_target.x, game.last_target.y,
-                   game.last_apex, game.last_speed);
+    output.add(",%.6f,", g.last_power);
+    if (g.hits)
+        output.add("[[%.6f,%.6f],%.6f,%.6f]", g.last_target.x, g.last_target.y,
+                   g.last_apex, g.last_speed);
     else
         output.add("null");
     output.add(",");
-    output.vec(game.paddle);
-    output.add(",%s,%d,", boolean(game.paused), game.rally);
-    output.side(game.receiver);
-    output.add(",{\"player\":%d,\"ai\":%d},\"%s\",%s,%s,\"%s\",%.6f,%.6f,%.6f,", game.score[0],
-               game.score[1], stage_name(game.state), boolean(game.user_paused),
-               boolean(game.waiting), side_name(game.server()), game.intensity(),
-               game.miss_chance(), game.gravity());
-    if (game.has_ball) {
+    output.vec(g.paddle);
+    output.add(",%s,%d,", boolean(g.paused), g.rally);
+    output.side(g.receiver);
+    output.add(",{\"player\":%d,\"ai\":%d},\"%s\",%s,%s,\"%s\",%.6f,%.6f,%.6f,", g.score[0],
+               g.score[1], stage_name(g.state), boolean(g.user_paused),
+               boolean(g.waiting), side_name(g.server()), g.intensity(),
+               g.miss_chance(), g.gravity());
+    if (g.has_ball) {
         output.add("{\"pos\":");
-        output.vec(game.ball.pos);
+        output.vec(g.ball.pos);
         output.add(",\"vel\":");
-        output.vec(game.ball.vel);
+        output.vec(g.ball.vel);
         output.add(",\"trail\":[]}");
     } else
         output.add("null");
-    output.add(",%s]", game.pending.valid ? "true" : "null");
-    extra();
+    output.add(",%s]", g.pending.valid ? "true" : "null");
+    extra(g);
     output.add(",\"timing\":{\"samples\":%lu,\"missed\":%lu,\"elapsed_ms\":%llu,\"sample_us_"
                "max\":%lu,\"recognition_us_max\":%lu,\"game_us_max\":%lu,\"encode_us_max\":%lu,"
                "\"busy_us_max\":%lu,\"i2c_errors\":%lu,\"game_overruns\":%lu},\"benchmark\":%s}\n",
@@ -375,7 +383,7 @@ static void command(const char *line, uint64_t now) {
         peer_seen = connected ? now : 0;
         peer_pose = pose;
         if (!connected) peer_swing = {};
-        else if (label >= 0 && label < 4 && (game.near_is_p2 || game.team) && ready(now))
+        else if (label >= 0 && label < 4 && (game.near_is_p2 || game.team || game.versus2()) && ready(now))
             peer_swing = relayed_swing(label, stamp, now / 1e6f, power, peak, accel);
     } else if (!strcmp(action, "heartbeat")) {
     } else if (!strcmp(action, "calibrate")) {
@@ -524,7 +532,7 @@ int main() {
                 ++game_overruns;
             game_at = now;
             game.set_live(0, game.near_is_p2 ? peer_pose : motion.pose);
-            if (game.team)
+            if (game.team || game.versus2())
                 game.set_live(1, peer_pose);
             if (benchmark) {
                 if (game.state == READY || game.state == OVER)
@@ -543,7 +551,8 @@ int main() {
             if (!controller)
                 game.update(now / 1e6f, std::min(.05f, dt),
                             (ready(now) && !raw_mode && (!linked || peer_ready(now))) || benchmark,
-                            game.near_is_p2 ? peer_swing : queued, game.team ? peer_swing : Swing{});
+                            game.near_is_p2 ? peer_swing : queued,
+                            game.team || game.versus2() ? peer_swing : Swing{});
             peer_swing = {};
             queued = {};
             game_max = std::max(game_max, static_cast<uint32_t>(time_us_64() - start));

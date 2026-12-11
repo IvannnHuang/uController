@@ -8,6 +8,7 @@
 - New `desktop/venue_art.py`: seeded stands (177 spectators: 73 behind the far fence, 104 along the sides), PICOL-BALL banner, umpire chair, bench and ball basket, and light towers, all baked into a cached background. A staggered cheer (two waving poses) or groan (hands on heads) plays on decided points; a two-ball tie gets none, and paddle against paddle always cheers.
 - F4 toggles the venue and crowd sound. A dark fade keeps the score bar readable, and no spectator is drawn in its top 84 px. The start menu shows the venue too.
 - Crowd sound is generated at startup (0.16 s): about 170 claps of applause, or a falling "aww" of nine voices, at volume 0.22. The hit sounds are WAV files, not procedural as the plan said.
+- **Sky addendum (owner request, 2026-12-10):** new `desktop/sky_art.py` draws a blue sky with a sun, four clouds and a tree line above the far edge of the venue ground, with grass below, in every view (plain, venue, split, menu). The clouds and sun stay clear of the HUD corners and the score. The concourse is now paved grey, and the top shade covers the plain view too. Rebuilding the view takes 125 ms at 1280x720 and 270 ms at 1920x1080 (once per window size).
 - Backdrop median 0.13 ms idle and 0.30 ms during a cheer, against 0.14 ms for the plain court, at 1280x720. 149 light tests (5 new in `tests/test_venue.py`) and the smoke test in all four demo modes pass.
 
 ## Today

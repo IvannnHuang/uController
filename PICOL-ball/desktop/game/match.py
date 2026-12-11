@@ -15,7 +15,7 @@ import random
 from dataclasses import replace
 
 from .. import config as C
-from ..paddle import aim_vectors, paddle_face_center, paddle_anchor, blend_pose
+from ..paddle import Swing, aim_vectors, paddle_face_center, paddle_anchor, blend_pose
 from ..fusion import cross, dot
 from .physics import Ball, in_court, landing_x, landing_y, plan_contact, plan_player_tracking, side_of
 from .shots import ai_shot, player_shot, rescue_shot, spray
@@ -28,7 +28,7 @@ def _toward(value, goal, step):
 # Per-ball, per-near-player and per-CPU attributes (C++ Flight, Seat, Cpu).
 _FLIGHT = ("ball", "hitter", "receiver", "bounced", "is_serve", "contact", "contact_volley",
            "tracking_target", "ai_will_miss", "_pending_swing", "_swing_buffer", "_blending", "shots",
-           "_launched", "flight_speed_scale", "done", "won", "ball_seat", "ball_cpu")
+           "_launched", "flight_speed_scale", "done", "won", "ball_seat", "ball_cpu", "waiting_serve")
 _SEAT = ("paddle_pos", "display_pose", "live_pose", "_blend_start_pose", "_stroke_started",
          "_stroke_contact", "_gesture_animation", "stroke", "contact_flash")
 
@@ -38,7 +38,12 @@ def _new_flight():
             "contact": None, "contact_volley": False, "tracking_target": None, "ai_will_miss": False,
             "_pending_swing": None, "_swing_buffer": [], "_blending": False, "shots": 0,
             "_launched": 0.0, "flight_speed_scale": C.BALL_SPEED_SCALE, "done": False, "won": None,
-            "ball_seat": 0, "ball_cpu": 0}
+            "ball_seat": 0, "ball_cpu": 0, "waiting_serve": False}
+
+
+def _opposite(v):
+    """The same point or velocity seen from the other end of the court (Game opposite_view)."""
+    return (-v[0], -v[1], v[2])
 
 
 def _new_seat(x=0.0):
@@ -56,6 +61,7 @@ class Match:
     def __init__(self, seed=None):
         self.rng = random.Random(seed)
         self.team = False               # two near players vs two CPUs
+        self.versus = False             # paddle vs paddle; only its two-ball form is simulated here
         self.balls = 1
         self.flight = self.seat = self.cpu = 0
         self._spare = _new_flight()
@@ -65,6 +71,7 @@ class Match:
         self.won = None
         self.ball_seat = self.ball_cpu = 0
         self.second_at = None           # when the CPU puts the second ball in play
+        self.served_at = None           # two-ball versus: the first serve of the point
         self.score = {"player": 0, "ai": 0}
         self.best_rally = 0
         self.hits = 0
@@ -136,8 +143,15 @@ class Match:
         return 2 if self.balls == 2 else 1
 
     @property
+    def versus2(self):
+        """Two balls in player vs player (plan M1-P2-versus-two-balls): seat 1 is P2, and each ball
+        is simulated in the frame of the player it flies to (ball_seat), so P2 hits like P1. The court
+        never turns (the Pico snapshot converts to P1's frame). One-ball versus is native only."""
+        return self.versus and self.balls == 2
+
+    @property
     def seats(self):
-        return 2 if self.team else 1
+        return 2 if self.team or self.versus2 else 1
 
     def home_x(self, index):
         return (C.TEAM_HOME_X if index else -C.TEAM_HOME_X) if self.team else 0.0
@@ -147,10 +161,11 @@ class Match:
         """Teams alternate every two points; teammates take turns when their team regains the serve."""
         return ((self.score["player"] + self.score["ai"]) // 4) % 2 if self.team else 0
 
-    def set_mode(self, team, balls):
-        """Mirrors Game::set_mode; call between points (the menu)."""
+    def set_mode(self, team, balls, versus=False):
+        """Mirrors Game::set_mode (with Game::versus); call between points (the menu)."""
         self._rest()
-        self.team = bool(team)
+        self.versus = bool(versus)
+        self.team = bool(team) and not self.versus
         self.balls = 2 if balls == 2 else 1
         self._spare = _new_flight()
         self._other_seat = _new_seat(self.home_x(1))
@@ -221,12 +236,12 @@ class Match:
     def _new_point(self, server, now):
         self.state = "serve"
         self.timer = now + C.SERVE_DELAY
-        self.waiting_serve = False
         self.rally = 0
         self.rally_seconds = 0.0
-        self.second_at = None
+        self.second_at = self.served_at = None
         for f in reversed(range(self.flights)):
             self._use_flight(f)
+            self.waiting_serve = False
             self.ball = None
             self.hitter = None
             self.receiver = None
@@ -292,6 +307,8 @@ class Match:
             return
         if self.state != "rally" or self.done or winner is None:
             return
+        if self.versus2 and self.ball_seat == 1:    # P2's frame: report the winner as P1 or P2
+            winner = "ai" if winner == "player" else "player"
         self.done = True
         self.won = winner
         self.ball = None
@@ -306,7 +323,11 @@ class Match:
         if not self.done or not self._spare["done"] or self.state != "rally":
             return
         if self.won == self._spare["won"]:
-            self._end_point(self.won, "BOTH BALLS!" if self.won == "player" else "CPU TAKES BOTH", now)
+            if self.versus:
+                text = "P1 TAKES BOTH" if self.won == "player" else "P2 TAKES BOTH"
+            else:
+                text = "BOTH BALLS!" if self.won == "player" else "CPU TAKES BOTH"
+            self._end_point(self.won, text, now)
             return
         self.best_rally = max(self.best_rally, self.rally)
         self.say("TIE", "warn", now, C.POINT_PAUSE)
@@ -336,6 +357,13 @@ class Match:
     def _launch(self, hitter, pos, vel, now, gravity=None):
         """Mirrors Game::launch: who moves to the net, then the receiver's contact plan."""
         gravity = self.shot_gravity if gravity is None else gravity
+        if self.versus2 and hitter == "player":     # the ball flies on in the other player's frame
+            land = landing_y(Ball(pos, vel, gravity=gravity))
+            if side_of(land) == "ai" and abs(land) <= C.NET_ZONE_Y:
+                self.at_net["player"] = True            # the hitter follows a short ball in
+            self.ball_seat ^= 1
+            self._use_seat(self.ball_seat)
+            pos, vel, hitter = _opposite(pos), _opposite(vel), "ai"
         self.ball = Ball(pos, vel, gravity=gravity)
         self.flight_speed_scale = C.BALL_SPEED_SCALE * math.sqrt(gravity/C.G)
         self.hitter = hitter
@@ -347,8 +375,10 @@ class Match:
         self._blending = False
         self.shots += 1
         self._launched = now
-        if self.balls == 2 and self.flight == 0 and self.shots == 1:
+        if self.balls == 2 and self.flight == 0 and self.shots == 1 and not self.versus:
             self.second_at = now + C.BALL2_DELAY
+        if self.versus2 and self.served_at is None:
+            self.served_at = now
         land = landing_y(self.ball)
         short = side_of(land) == self.receiver and abs(land) <= C.NET_ZONE_Y
         if short:                                       # a short ball draws both sides in
@@ -383,6 +413,12 @@ class Match:
         self.rally = 0
         self.is_serve = True
         self.state = "rally"
+        if self.versus2:            # both players wait to serve their own ball, each in their own frame
+            for f in (1, 0):
+                self._use_flight(f)
+                self._use_seat(f)
+                self._drop_serve(now, seat=f)
+            return
         if self._serve_by == "ai":
             if self.team:
                 self.ball_cpu = self.serve_seat
@@ -398,7 +434,7 @@ class Match:
         else:
             self._drop_serve(now)
 
-    def _drop_serve(self, now):
+    def _drop_serve(self, now, seat=None):
         """Assisted player serve waits indefinitely for a recognized forehand or backhand."""
         self.state = "serve_wait"
         self.waiting_serve = True
@@ -406,7 +442,7 @@ class Match:
         self.receiver = "player"
         self.bounced = 0
         self.contact_volley = False
-        self.ball_seat = self.serve_seat
+        self.ball_seat = self.serve_seat if seat is None else seat
         self._use_seat(self.ball_seat)
         x = self.home_x(self.ball_seat)
         self.ball = Ball((x, C.PLAYER_Y, C.CONTACT_Z+C.SERVE_DROP_HEIGHT))
@@ -427,6 +463,8 @@ class Match:
             self.timer = getattr(self, "timer", now) + dt
             if self.second_at is not None:
                 self.second_at += dt
+            if self.served_at is not None:
+                self.served_at += dt
             self.cancel_motion()
             return
         if self.state == "serve" and now >= self.timer:
@@ -440,21 +478,32 @@ class Match:
                 self._new_point(self.server, now)
         if self.second_at is not None and now >= self.second_at and self.state == "rally":
             self._second_ball(now)
+        serving = [False, False]    # a player's waiting serve takes their swings first (two-ball versus)
+        for f in range(self.flights if self.versus2 else 0):
+            self._use_flight(f)
+            if self.waiting_serve:
+                serving[self.ball_seat] = True
         for f in range(self.flights):
             self._activate(f)
-            if f == 0 or self.ball is not None:
+            if (f == 0 or self.ball is not None) and (self.waiting_serve or not serving[self.ball_seat]):
                 for swing in swings:
                     if swing.seat == self.ball_seat:
                         self._player_swing(swing, now)
+        for f in range(self.flights if self.versus2 and self.served_at is not None else 0):
+            self._activate(f)       # a player who has not served is served for
+            if self.waiting_serve and self._pending_swing is None and now >= self.served_at + C.SERVE_AUTO_S:
+                self._player_swing(Swing(now, C.SERVE_AUTO_POWER, C.SWING_MIN_PEAK_DPS, stroke="forehand",
+                                         seat=self.ball_seat), now)
         for i in range(self.seats):
             self._use_seat(i)
             self._animate_stroke(now)
         self._move_players(dt, now)
-        self._activate(0)
-        if self.waiting_serve and self._pending_swing is not None:
-            progress = max(0.0, min(1.0, (now-self._stroke_started)/C.SERVE_DROP_S))
-            x, y, _ = self.ball.pos
-            self.ball.pos = (x, y, C.CONTACT_Z+C.SERVE_DROP_HEIGHT*(1-progress*progress))
+        for f in range(self.flights):
+            self._activate(f)
+            if self.waiting_serve and self._pending_swing is not None:
+                progress = max(0.0, min(1.0, (now-self._stroke_started)/C.SERVE_DROP_S))
+                x, y, _ = self.ball.pos
+                self.ball.pos = (x, y, C.CONTACT_Z+C.SERVE_DROP_HEIGHT*(1-progress*progress))
         for f in range(self.flights):
             self._activate(f)
             self._resolve_contact(now)
@@ -620,7 +669,7 @@ class Match:
     def cancel_motion(self):
         for f in reversed(range(self.flights)):
             self._use_flight(f)
-            if self.waiting_serve and self.ball is not None and f == 0:
+            if self.waiting_serve and self.ball is not None:
                 self.ball.pos = (self.ball.pos[0], C.PLAYER_Y, C.CONTACT_Z+C.SERVE_DROP_HEIGHT)
             self._pending_swing = None
             self._swing_buffer = []

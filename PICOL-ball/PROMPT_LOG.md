@@ -1538,3 +1538,93 @@ The proposal covers:
 **Files:** desktop/ball_spin.py, desktop/court_art.py, desktop/render.py (ball only), tests/test_ball_spin.py, ball-spin plan and session log.
 
 **Tests:** Five new tests and 600-frame smoke passed. Three other assertions failed in the full 154-test run (smash preview, stroke sectors and smash long-shot outcome). Saved solo and split comparison frames. Median ball draw time was 0.084 ms.
+
+## Smash overhit instead of net, 2026-12-10
+
+**Prompt:** "it made a perfect smash when up at the net lose by hitting into the net. can you find why and fix it? also make the smashes only go out if you hit it too hard rather than any smash at the back or somehow make the smash vs forehand detection more distinct because often hitting forehand at the back gets detected as smash"
+
+**Summary:** Cause: the deep-smash rule drove every smash contacted from 4.5 m back into the net, whatever the timing; a lob had pushed the contact deep. Replaced it in both engines with an overhit rule: a deep smash flies long only when the swing pace is above SMASH_OVERHIT_PACE (about 2.2 g). Narrowed the smash direction sector to -125..-65 deg. Built and, on owner approval, installed the new Pico image on COM5 and COM6; added the installed config id to LEGACY_CONFIG_IDS.
+
+**Files:** desktop/config.py, desktop/game/shots.py, desktop/game/match.py, firmware/sdk/game.cpp, desktop/device_schema.py, tests/test_smash_pace.py, tests/test_difficulty.py, tests/test_sdk.py, smash-depth-pace plan, native-runtime ref, STATUS, session log.
+
+**Tests:** 154 light tests pass (native parity included); 600-frame smoke passes in solo, two balls, 2v2 and 2v2 two balls. Simulated 560 Perfect/Good smashes: 0 net. Pico W build passes.
+
+## Sky and solo window parity, 2026-12-10
+
+**Prompt:** "add sky color to the rest of the background and maybe some clouds or sun. update the 1 v cpu to also be like the other modes where you can full screen, make sure all the other features match"
+
+**Summary:** New desktop/sky_art.py draws a blue sky, sun, clouds, a tree line and grass into the cached background, kept clear of the HUD; the venue concourse is now paved grey and the top shade also covers the plain view. Solo now reuses the menu's resizable window (duel.window) instead of opening a fixed 1280x720 SCALED window, rebuilds the renderer when the window size changes (maximize, resize, F11), and Esc returns to the menu as in the relayed modes. F11 works on the menu; the hint line lists F11 and "Esc menu".
+
+**Files:** desktop/sky_art.py (new), desktop/render.py, desktop/venue_art.py, desktop/duel.py, desktop/device.py, tests/test_device.py, tests/test_venue.py, venue plan, native-runtime ref, session log.
+
+**Tests:** 157 light tests pass (2 new solo-window tests, 1 new sky test, 1 updated score-bar contrast test); 600-frame smoke passes in all four demo modes. Checked frames: solo, plain (F4), split screen, menu, 1920x1080.
+
+## 2v2 hit boxes, solo zoom, versus two-ball plan, 2026-12-10
+
+**Prompt:** "in 2 v 2 cpu, can you add the hit analysis box for player 2 on the bottom right as well? can you also make the player v player mode support 2 balls so each player serves one ball", then "in 1 player v cpu mode, make the field of view zoom in as close as in the other modes"
+
+**Summary:** The renderer now keeps the last hit or miss per seat. A hit goes to the seat whose paddle flash is freshest; a miss goes to the seat whose ball stopped coming to it. In 2v2, P1's box is bottom left and P2's bottom right, using P2's relayed stroke label. Solo uses the fitted court zoom (fit_viewport) like the split and 2v2 views. The serve prompt moved under the score bar on a panel, so it no longer covers the far players. Two balls in player vs player needs a fixed court instead of turning it per hit, so a plan (M1-P2-versus-two-balls) was written for approval; no engine code yet.
+
+**Files:** desktop/render.py, desktop/duel.py, desktop/device.py, tests/test_doubles.py, docs/plans/M1-P2-versus-two-balls.md (new), STATUS, native-runtime ref, session log.
+
+**Tests:** 158 light tests pass (1 new hit-box attribution test); smoke passes in solo and 2v2 two balls. Checked solo (old vs new zoom) and 2v2 frames with both hit boxes.
+
+## Two balls in player vs player, 2026-12-10
+
+**Prompt:** "approve" (plan M1-P2-versus-two-balls, D1-D4 as recommended).
+
+**Summary:** Two-ball versus simulates each ball in the frame of the player it flies to. Seat 1 is P2, so P2's relayed swings use the existing player hit code; a hit mirrors the ball into the other player's frame instead of turning the court. Per-ball serve waiting lets both players serve their own ball. A waiting serve takes that player's swing before an incoming ball, and a player who has not served is served for SERVE_AUTO_S (3 s) after the other's serve. Winners are reported as P1/P2, and only a sweep scores. The Pico snapshot reads a copy converted to P1's frame and adds `extra.serve`. The desktop split view draws both balls, per-player rings and per-player hit/miss boxes, and the menu's ball count now applies to 2 Players. The Python twin mirrors the two-ball form; one-ball versus is still native only.
+
+**Files:** firmware/sdk/game.hpp, firmware/sdk/game.cpp, firmware/sdk/main.cpp, desktop/game/match.py, desktop/duel.py, desktop/config.py, desktop/device_schema.py, tests/native_probe.cpp, tests/test_doubles.py, versus plan, native-runtime ref, STATUS, session log.
+
+**Tests:** 164 light tests pass (6 new: serves, auto-serve, serve priority, player scoring, results per player, menu to split view; native parity extended to two-ball versus). The 600-frame smoke passes in all four demo modes, and the Pico W build passes (`logs/sdk-build-versus-two-balls`, config 048c8f48). Installed on COM5 and COM6 on owner approval ("flash"). Two-ball versus on-board benchmark: game max 5.6 ms, busy 7.5 ms, 2 missed IMU samples in 22 s, 0 overruns.
+
+## Two-ball versus point banner, 2026-12-10
+
+**Prompt:** "in player v player 2 ball mode can you add the bold text saying whether the result of a point was a winning point or a tie"
+
+**Summary:** Factored the HUD's large grade text into Renderer.banner (below the court, shrink to fit, fade out). In two-ball paddle vs paddle each half shows the point result from that player's side: WINNING POINT! (green), POINT TO PLAYER n (red) or TIE - NO POINT (amber), for as long as the firmware's point message lasts.
+
+**Files:** desktop/render.py, desktop/duel.py, tests/test_doubles.py, versus plan, session log.
+
+**Tests:** 165 light tests pass (1 new); smoke passes in solo and 2v2 two balls. Checked rendered frames for a P1 point and a tie.
+
+## Auto full screen after picking a mode, 2026-12-10
+
+**Prompt:** "can you auto full screen after a mode is selected?"
+
+**Summary:** choose_mode calls go_fullscreen() when the menu returns solo, two players or 2v2. It toggles full screen only if the window is not already full screen, ignores drivers that cannot (headless tests), and can be turned off with AUTO_FULLSCREEN in desktop/config.py. F11 still switches back to a window, and Esc keeps the window state when returning to the menu.
+
+**Files:** desktop/duel.py, desktop/config.py, tests/test_duel.py, native-runtime ref, session log.
+
+**Tests:** 166 light tests pass (1 new).
+
+## Maximize instead of full screen, 2026-12-10
+
+**Prompt:** "instead of entire full screen, can you do instead the windowed version where it covers the full screen but the windowed bar is still at the top?"
+
+**Summary:** Replaced go_fullscreen with maximize(). When a mode is picked, it maximizes the shared window through pygame-ce's Window API, with that call's deprecation warning silenced, or through the Windows ShowWindow call as a fallback. A full-screen window (F11 or --fullscreen) is left as it is. The config flag is now AUTO_MAXIMIZE.
+
+**Files:** desktop/duel.py, desktop/config.py, tests/test_duel.py, native-runtime ref, session log.
+
+**Tests:** 166 light tests pass (test updated). A real window went from 1280x720 to 2560x1369 on the 2560x1440 display, not full screen.
+
+## Paddles not registering, 2026-12-10
+
+**Prompt:** "none of the paddles are registering on the COM ports."
+
+**Summary:** Windows listed both boards (COM5, COM6). The desktop expected config fingerprint de00b6dd, because AUTO_MAXIMIZE was added to desktop/config.py after the build, but the paddles report 048c8f48, so every packet was rejected. Added the installed fingerprint to LEGACY_CONFIG_IDS; no firmware change.
+
+**Files:** desktop/device_schema.py, session log.
+
+**Tests:** 166 light tests pass. The real boards paired through the relay code: COM5 host and COM6 controller, both 048c8f48.
+
+## Stroke sounds per hitter, 2026-12-10
+
+**Prompt:** "check the sounds so each stroke plays the right sound. i played a 2v2 and some smash and dink were playing forhand and backhand sounds"
+
+**Summary:** Cause: in 2v2 the relay played recorded_stroke(host packet), P1's latest swing label, for every hit, including P2's and the CPUs'. In two-ball solo, a player hit on ball 2 played the generic sound, because the label was chosen from ball 1's receiver. New audio.hitter/hit_stroke find the seat whose contact flash is fresh, which the game sets at contact, and play that player's own label: the host's event for P1, the relayed label for P2. A CPU hit gets the generic sound, and a serve sounds as the forehand/backhand the game plays (as_played). Used by solo (device.py), the relay (team and two-ball versus; one-ball versus keeps its court-turn rule) and the keyboard demo.
+
+**Files:** desktop/audio.py, desktop/duel.py, desktop/device.py, desktop/app.py, tests/test_doubles.py, session log.
+
+**Tests:** 168 light tests pass (2 new: snapshot hits per seat, CPU and serve; a desktop 2v2 rally where P2's smash sounds as a smash). The 600-frame smoke passes in all four demo modes.

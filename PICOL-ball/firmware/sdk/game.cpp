@@ -161,6 +161,7 @@ void Game::use_flight(int index) {
     std::swap(ai_miss, f.ai_miss);
     std::swap(blending, f.blending);
     std::swap(done, f.done);
+    std::swap(waiting, f.waiting);
     std::swap(ball, f.ball);
     std::swap(hitter, f.hitter);
     std::swap(receiver, f.receiver);
@@ -203,7 +204,7 @@ void Game::use_cpu(int index) {
 void Game::set_mode(bool team_mode, int ball_count) {
     rest();
     team = team_mode && !versus;
-    balls = versus ? 1 : (ball_count == 2 ? 2 : 1);
+    balls = ball_count == 2 ? 2 : 1;
     spare = Flight{};
     other_seat = Seat{};
     other_cpu = Cpu{};
@@ -218,7 +219,7 @@ void Game::set_live(int index, Pose value) {
 void Game::cancel() {
     for (int f = flights() - 1; f >= 0; --f) {
         use_flight(f);
-        if (waiting && has_ball && f == 0)
+        if (waiting && has_ball)
             ball.pos.z = C::CONTACT_Z + C::SERVE_DROP_HEIGHT;
         pending = {};
         buffered = 0;
@@ -246,19 +247,40 @@ void Game::turn_court() {
     flash = 0;
     stroke_contact = -1;
 }
+static Side other_side(Side side) {
+    return side == PLAYER ? AI : side == AI ? PLAYER : NONE;
+}
+void Game::to_p1_frame() {
+    for (int f = 0; f < flights(); ++f) {
+        use_flight(f);
+        if (ball_seat != 1)
+            continue;
+        ball.pos = opposite_view(ball.pos);
+        ball.vel = opposite_view(ball.vel);
+        contact.pos = opposite_view(contact.pos);
+        receiver = other_side(receiver);
+        hitter = other_side(hitter);
+    }
+    use_flight(0);
+    use_seat(1);
+    Vec p2 = opposite_view(paddle);
+    paddle = p2;
+    use_seat(0);
+    ai = {p2.x, p2.y, 0};
+}
 void Game::new_point(Side side, float now) {
-    if (versus && side == AI) {
+    if (versus && side == AI && !versus2()) {
         turn_court();
         side = PLAYER;
     }
     state = SERVE;
     timer = now + C::SERVE_DELAY;
-    waiting = false;
     rally = 0;
     rally_seconds = 0;
-    second_at = -1;
+    second_at = served_at = -1;
     for (int f = flights() - 1; f >= 0; --f) {
         use_flight(f);
+        waiting = false;
         has_ball = false;
         hitter = receiver = NONE;
         bounced = 0;
@@ -310,7 +332,14 @@ void Game::end_point(Side winner, const char *text, float now) {
 }
 void Game::launch(Side side, Vec pos, Vec vel, float now, float acceleration) {
     if (versus && side == PLAYER) {
-        turn_court();
+        if (versus2()) { // the ball flies on in the other player's frame
+            float land = landing_y(Ball{pos, vel, acceleration, false});
+            if (side_of(land) == AI && std::fabs(land) <= C::NET_ZONE_Y)
+                at_net[PLAYER] = true; // the hitter follows a short ball in
+            ball_seat ^= 1;
+            use_seat(ball_seat);
+        } else
+            turn_court();
         pos = opposite_view(pos);
         vel = opposite_view(vel);
         side = AI;
@@ -327,8 +356,10 @@ void Game::launch(Side side, Vec pos, Vec vel, float now, float acceleration) {
     blending = false;
     ++shots;
     launched = now;
-    if (balls == 2 && flight == 0 && shots == 1)
+    if (balls == 2 && flight == 0 && shots == 1 && !versus)
         second_at = now + C::BALL2_DELAY;
+    if (versus2() && served_at < 0)
+        served_at = now;
     float land = landing_y(ball);
     bool short_ball = side_of(land) == receiver && std::fabs(land) <= C::NET_ZONE_Y;
     if (short_ball) // a short ball draws both sides in
@@ -394,6 +425,23 @@ void Game::serve(float now) {
     rally = 0;
     is_serve = true;
     state = RALLY;
+    if (versus2()) { // both players wait to serve their own ball, each in their own frame
+        state = SERVE_WAIT;
+        for (int f = 1; f >= 0; --f) {
+            use_flight(f);
+            use_seat(f);
+            waiting = true;
+            hitter = NONE;
+            receiver = PLAYER;
+            bounced = 0;
+            ball_seat = f;
+            ball = {{0, C::PLAYER_Y, C::CONTACT_Z + C::SERVE_DROP_HEIGHT}, {}, C::G, false};
+            has_ball = true;
+            paddle = ball.pos - Vec{0, C::BALL_R + C::PADDLE_DRAW_HALF_DEPTH, 0};
+            contact = {true, now, {0, C::PLAYER_Y, C::CONTACT_Z}};
+        }
+        return;
+    }
     if (serve_by == AI) {
         float x;
         if (team) {
@@ -632,6 +680,8 @@ void Game::finish(Side winner, const char *text, float now) {
     }
     if (state != RALLY || done || winner == NONE)
         return;
+    if (versus2() && ball_seat == 1) // P2's frame: report the winner as P1 (PLAYER) or P2 (AI)
+        winner = winner == PLAYER ? AI : PLAYER;
     done = true;
     won = winner;
     has_ball = false;
@@ -646,7 +696,8 @@ void Game::settle(float now) {
     if (!done || !spare.done || state != RALLY)
         return;
     if (won == spare.won) {
-        end_point(won, won == PLAYER ? "BOTH BALLS!" : "CPU TAKES BOTH", now);
+        end_point(won, versus ? (won == PLAYER ? "P1 TAKES BOTH" : "P2 TAKES BOTH")
+                               : (won == PLAYER ? "BOTH BALLS!" : "CPU TAKES BOTH"), now);
         return;
     }
     best_rally = std::max(best_rally, rally);
@@ -833,6 +884,8 @@ void Game::update(float now, float dt, bool ready, Swing swing, Swing swing2) {
         timer += dt;
         if (second_at >= 0)
             second_at += dt;
+        if (served_at >= 0)
+            served_at += dt;
         cancel();
         return;
     }
@@ -849,10 +902,22 @@ void Game::update(float now, float dt, bool ready, Swing swing, Swing swing2) {
     }
     if (second_at >= 0 && now >= second_at && state == RALLY)
         second_ball(now);
+    // A player's waiting serve takes their swings before an incoming ball (two-ball versus).
+    bool serving[2] = {false, false};
+    for (int f = 0; versus2() && f < flights(); ++f) {
+        use_flight(f);
+        if (waiting)
+            serving[ball_seat] = true;
+    }
     for (int f = 0; f < flights(); ++f) {
         activate(f);
-        if (f == 0 || has_ball)
+        if ((f == 0 || has_ball) && (waiting || !serving[ball_seat]))
             accept(ball_seat ? swing2 : swing, now);
+    }
+    for (int f = 0; versus2() && served_at >= 0 && f < flights(); ++f) {
+        activate(f); // a player who has not served is served for
+        if (waiting && !pending.valid && now >= served_at + C::SERVE_AUTO_S)
+            accept(relayed_swing(0, now, now, C::SERVE_AUTO_POWER, 0), now);
     }
     for (int s = 0; s < seats(); ++s) {
         use_seat(s);
@@ -866,10 +931,12 @@ void Game::update(float now, float dt, bool ready, Swing swing, Swing swing2) {
         use_cpu(c);
         move_cpu(dt);
     }
-    activate(0);
-    if (waiting && pending.valid) {
-        float progress = clamp((now - stroke_started) / C::SERVE_DROP_S, 0, 1);
-        ball.pos.z = C::CONTACT_Z + C::SERVE_DROP_HEIGHT * (1 - progress * progress);
+    for (int f = 0; f < flights(); ++f) {
+        activate(f);
+        if (waiting && pending.valid) {
+            float progress = clamp((now - stroke_started) / C::SERVE_DROP_S, 0, 1);
+            ball.pos.z = C::CONTACT_Z + C::SERVE_DROP_HEIGHT * (1 - progress * progress);
+        }
     }
     for (int f = 0; f < flights(); ++f) {
         activate(f);

@@ -3,7 +3,10 @@ Parent: M1-P2 two-player plan and plan M1-P2-doubles-two-balls. Physical accepta
 mounted paddles.
 """
 import copy
+import ctypes
 import json
+import sys
+import warnings
 import time
 from collections import deque
 
@@ -12,10 +15,10 @@ import serial
 from serial.tools import list_ports
 
 from . import config as C
-from .audio import HitSound, recorded_stroke
+from .audio import HitSound, as_played, hit_stroke, recorded_stroke
 from .device import decode, interpolate
 from .device_schema import compatible_config_ids
-from .render import Renderer, TEXT, GREEN, BORDER, BALL, shot_result
+from .render import Renderer, TEXT, GREEN, AMBER, RED, BORDER, BALL, shot_result
 
 def menu_background(size):
     backdrop = pygame.Surface(size)
@@ -54,7 +57,7 @@ MODES = ('1   Player vs CPU', '2   Two players', '3   2v2 vs CPUs')
 
 def menu(screen, balls=1):
     """Returns (choice, balls): choice 1 solo, 2 paddle against paddle, 3 2v2; 0 quits.
-    B toggles one or two balls (solo and 2v2 only)."""
+    B toggles one or two balls for every mode; F11 toggles fullscreen."""
     font = pygame.font.SysFont('segoeui', 32)
     title = pygame.font.SysFont('segoeui', 44, bold=True).render('PICOL-ball', True, TEXT)
     clock = pygame.time.Clock()
@@ -77,6 +80,8 @@ def menu(screen, balls=1):
         for e in pygame.event.get():
             if e.type == pygame.QUIT or (e.type == pygame.KEYDOWN and e.key == pygame.K_ESCAPE):
                 return 0, balls
+            if e.type == pygame.KEYDOWN and e.key == pygame.K_F11:
+                pygame.display.toggle_fullscreen()
             keys = {pygame.K_1: 1, pygame.K_2: 2, pygame.K_3: 3, pygame.K_b: 4}
             choice = keys.get(e.key) if e.type == pygame.KEYDOWN else None
             if e.type == pygame.MOUSEBUTTONDOWN and e.button == 1:
@@ -99,6 +104,7 @@ class Endpoint:
 
     def clear(self):
         self.peer_stroke = None
+        self.done_before = [False, False]   # balls already dead at the previous packet (two balls)
         self.buffer = b''
         self.packet = self.match = self.previous_match = None
         self.results = {}   # player -> (stroke or None, grade or 'MISS'); hits and misses only
@@ -163,9 +169,11 @@ class Endpoint:
             if self.role == 'host':
                 if (hit_sound and self.packet and self.packet['session'] == self.session
                         and self.packet.get('role') == packet.get('role') == 'host'):
-                    # After contact, the host turns the court toward the receiver.
-                    team = (packet.get('extra') or {}).get('mode') == 'team'
-                    stroke = (recorded_stroke(packet) if team or packet['near'] != 1 else self.peer_stroke)
+                    if (packet.get('extra') or {}).get('mode') != 'team' and not two_ball_versus(match):
+                        # One-ball versus: after contact the host turns the court toward the receiver.
+                        stroke = as_played(match, recorded_stroke(packet) if packet['near'] != 1 else self.peer_stroke)
+                    else:   # P1 (host), P2 (relayed) or a CPU: whoever's paddle just flashed
+                        stroke = hit_stroke(match, (recorded_stroke(packet), self.peer_stroke))
                     hit_sound.update(self.match.state, self.match.rally, match, stroke)
                 if self.packet is None or self.packet['session'] != self.session or match.state == 'ready':
                     self.results.clear()
@@ -180,6 +188,8 @@ class Endpoint:
 
     def remember_result(self, packet, match):
         """Record a player's result when the host reports a completed hit or a missed return."""
+        extra = getattr(match, 'extra', None)
+        before, self.done_before = self.done_before, list(extra.done) if extra else [False, False]
         if packet.get('role') != 'host' or not match.feedback:
             return
         message, _, expires = match.feedback
@@ -190,12 +200,20 @@ class Endpoint:
         if result is None:
             return
         kind, grade = result
-        if kind == 'hit':
+        if two_ball_versus(match):
+            # One fixed court (P1's frame): the hitter's paddle flashed; a miss is the receiver's.
+            extra = match.extra
+            if kind == 'hit':
+                player = 1 if match.contact_flash >= extra.flash2 else 2
+            else:
+                finished = [f for f in (0, 1) if extra.done[f] and not before[f]] or [0, 1]
+                player = 1 + extra.seat[finished[0]]
+        elif kind == 'hit':
             # A completed hit turns the native court toward the next receiver.
             player = 3 - packet['near']
-            stroke = recorded_stroke(packet) if player == 1 else self.peer_stroke
         else:
-            player, stroke = packet['near'], None
+            player = packet['near']
+        stroke = None if kind != 'hit' else recorded_stroke(packet) if player == 1 else self.peer_stroke
         self.results[player] = (stroke, grade)
 
     def send(self, now):
@@ -233,6 +251,106 @@ def mirror(v):
     return (-v[0], -v[1], v[2])
 
 
+def single_scene(view, index, match, slots, shown_now):
+    """One ball: the host simulates each flight in its receiver's frame (`near`). Returns whether
+    this view's player serves next."""
+    host = slots[0]
+    local = host.packet['near'] == index+1
+    far = (*match.ai_pos, C.CONTACT_Z)
+    near_pos = match.paddle_pos if local else mirror(far)
+    far_pos = far if local else mirror(match.paddle_pos)
+    other = slots[1-index].packet
+    own = slots[index].packet
+    neutral = ((0,1,0),(0,0,1))
+    near_pose = match.display_pose if local else (own or {}).get('pose', neutral)
+    far_pose = (other or {}).get('pose', neutral) if local else match.display_pose
+    far_axes = tuple(mirror(axis) for axis in far_pose)
+    view.figure(('far', index), view.far_foot(far_pos), 2-index, shown_now, facing=True,
+                grip=view._paddle_grip(far_pos, *far_axes))
+    view.paddle(far_pos, *far_axes, 0)
+    view.figure_arm()
+    ball = copy.copy(match.ball)
+    if ball and not local:
+        ball.pos = mirror(ball.pos)
+    if ball and ball.pos[1] > 0:
+        view.ball(ball, False)
+    view.screen.blit(view.net_layer, (0,0))
+    view.figure(('near', index), view.near_foot(near_pos), index+1, shown_now,
+                grip=view._paddle_grip(near_pos, *near_pose),
+                hit=local and match.contact_flash > C.CONTACT_RECOVERY_S)
+    view.paddle(near_pos, *near_pose, 0)
+    view.figure_arm()
+    if ball and ball.pos[1] <= 0:
+        view.ball(ball, False)
+    if local:   # the receiver's view: the host simulates each flight in its frame
+        view.timing_ring(match, shown_now)
+    server = host.packet['near'] if match.server == 'player' else 3-host.packet['near']
+    return match.state in ('ready', 'serve', 'serve_wait') and server == index+1
+
+
+# Two-ball versus point results (Game::settle), as each player reads them.
+POINT_RESULTS = {'P1 TAKES BOTH': 0, 'P2 TAKES BOTH': 1, 'TIE': None}
+
+
+def point_banner(view, index, match, now):
+    """Bold point result in each half: the winner's view, the loser's view, or a tie for both."""
+    if not match.feedback or match.feedback[0] not in POINT_RESULTS or now >= match.feedback[2]:
+        return
+    message, _, until = match.feedback
+    winner = POINT_RESULTS[message]
+    if winner is None:
+        view.banner('TIE - NO POINT', AMBER, now, until)
+    elif winner == index:
+        view.banner('WINNING POINT!', GREEN, now, until)
+    else:
+        view.banner(f'POINT TO PLAYER {winner + 1}', RED, now, until)
+
+
+def two_ball_versus(match):
+    extra = getattr(match, 'extra', None)
+    return extra is not None and extra.mode == 'versus' and extra.balls == 2
+
+
+def versus_scene(view, index, match, shown_now):
+    """Two balls, paddle vs paddle (plan M1-P2-versus-two-balls): the snapshot is in P1's frame and
+    P2's view mirrors it. Each view shows its own player near, both balls and its own timing rings."""
+    extra = match.extra
+    turn = (lambda p: tuple(p)) if index == 0 else mirror
+    players = [(tuple(match.paddle_pos), match.display_pose, match.contact_flash),
+               (tuple(extra.paddle2), tuple(mirror(axis) for axis in extra.pose2), extra.flash2)]
+    (near_pos, near_pose, near_flash), (far_pos, far_pose, _) = players[index], players[1 - index]
+    near_pos, far_pos = turn(near_pos), turn(far_pos)
+    near_pose, far_pose = (tuple(turn(axis) for axis in near_pose), tuple(turn(axis) for axis in far_pose))
+    balls = []
+    for slot, (ball, receiver, contact) in enumerate(((match.ball, match.receiver, match.contact),
+                                                       (extra.ball2, extra.receiver2, extra.contact2))):
+        if ball is None:
+            continue
+        shown = copy.copy(ball)
+        shown.pos, shown.slot = turn(ball.pos), slot
+        mine = (receiver == 'player') == (index == 0)
+        balls.append((shown, 'player' if mine else 'ai', contact and (contact[0], turn(contact[1]))))
+    view.figure(('far', index), view.far_foot(far_pos), 2-index, shown_now, facing=True,
+                grip=view._paddle_grip(far_pos, *far_pose))
+    view.paddle(far_pos, *far_pose, 0)
+    view.figure_arm()
+    for ball, *_ in balls:
+        if ball.pos[1] > 0:
+            view.ball(ball, False)
+    view.screen.blit(view.net_layer, (0,0))
+    view.figure(('near', index), view.near_foot(near_pos), index+1, shown_now,
+                grip=view._paddle_grip(near_pos, *near_pose), hit=near_flash > C.CONTACT_RECOVERY_S)
+    view.paddle(near_pos, *near_pose, 0)
+    view.figure_arm()
+    for ball, *_ in balls:
+        if ball.pos[1] <= 0:
+            view.ball(ball, False)
+    ring = copy.copy(match)
+    ring.waiting_serve = False          # the other ball may still wait for its serve
+    for flight in balls:
+        view.timing_ring(ring, shown_now, flight)
+
+
 def draw_views(views, slots):
     host, remote = slots
     match = host.match
@@ -247,47 +365,23 @@ def draw_views(views, slots):
         else:
             view.backdrop()
         if match and host.packet.get('role') == 'host':
-            local = host.packet['near'] == index+1
-            far = (*match.ai_pos, C.CONTACT_Z)
-            near_pos = match.paddle_pos if local else mirror(far)
-            far_pos = far if local else mirror(match.paddle_pos)
-            other = slots[1-index].packet
-            own = slots[index].packet
-            neutral = ((0,1,0),(0,0,1))
-            near_pose = match.display_pose if local else (own or {}).get('pose', neutral)
-            far_pose = (other or {}).get('pose', neutral) if local else match.display_pose
-            far_axes = tuple(mirror(axis) for axis in far_pose)
             shown_now = host.packet['now'] + time.perf_counter() - host.received - C.DEVICE_INTERPOLATION_S
-            view.figure(('far', index), view.far_foot(far_pos), 2-index, shown_now, facing=True,
-                        grip=view._paddle_grip(far_pos, *far_axes))
-            view.paddle(far_pos, *far_axes, 0)
-            view.figure_arm()
-            ball = copy.copy(match.ball)
-            if ball and not local:
-                ball.pos = mirror(ball.pos)
-            if ball and ball.pos[1] > 0:
-                view.ball(ball, False)
-            view.screen.blit(view.net_layer, (0,0))
-            view.figure(('near', index), view.near_foot(near_pos), index+1, shown_now,
-                        grip=view._paddle_grip(near_pos, *near_pose),
-                        hit=local and match.contact_flash > C.CONTACT_RECOVERY_S)
-            view.paddle(near_pos, *near_pose, 0)
-            view.figure_arm()
-            if ball and ball.pos[1] <= 0:
-                view.ball(ball, False)
-            if local:   # the receiver's view: the host simulates each flight in its frame
-                view.timing_ring(match, shown_now)
+            if two_ball_versus(match):
+                versus_scene(view, index, match, shown_now)
+                point_banner(view, index, match, shown_now)
+                serving = (getattr(match.extra, 'serve', None) or [False, False])[index]
+            else:
+                serving = single_scene(view, index, match, slots, shown_now)
             p1_near = host.packet['near'] == 1
             scores = [match.score['player'], match.score['ai']]
             if not p1_near:
                 scores.reverse()
-            server = host.packet['near'] if match.server == 'player' else 3-host.packet['near']
             hint = ''
             if match.paused:
                 hint = 'Paused'
             elif match.state == 'over':
                 hint = f'Player {1 if scores[0] > scores[1] else 2} wins!'
-            elif match.state in ('ready', 'serve', 'serve_wait') and server == index+1:
+            elif serving:
                 hint = 'Your serve'
             if hint:
                 view.text(hint, (view.w//2, 72), color=GREEN, anchor='midtop')
@@ -348,6 +442,7 @@ def draw_team(renderer, slots):
         status = 'P1 left  /  P2 right'
     paddle = type('Paddles', (), dict(label='PICO 2v2', ready=ready, game_ready=ready, status_line=status,
                                       stroke=recorded_stroke(host.packet) if host.packet else 'forehand',
+                                      stroke2=host.peer_stroke,       # P2's relayed label, for the P2 hit box
                                       rate_dps=0, stats=None, left_handed=False,
                                       display_pose=((0, 1, 0), (0, 0, 1))))()
     if not match or host.packet.get('role') != 'host':
@@ -370,7 +465,7 @@ def draw_team(renderer, slots):
 
 def multiplayer(screen, args, team=False, balls=1):
     hit_sound = HitSound()
-    host, remote = slots = [Endpoint('host', f'1 {balls}' if team else '0 1'), Endpoint('controller')]
+    host, remote = slots = [Endpoint('host', f'{int(team)} {balls}'), Endpoint('controller')]
     renderer = None
     clock = pygame.time.Clock()
     last_scan = 0
@@ -477,20 +572,45 @@ def multiplayer(screen, args, team=False, balls=1):
             slot.close()
 
 
-def choose_mode(args):
-    """Menu loop; solo returns 1 with args.balls set, the relayed modes run here."""
+def window(args):
+    """The one game window shared by the menu, solo and the relayed modes, so a maximized,
+    resized or fullscreen (F11) window stays that way between them."""
     pygame.init()
-    try:
+    screen = pygame.display.get_surface()
+    if screen is None:
         flags = pygame.FULLSCREEN if args.fullscreen else pygame.RESIZABLE
-        screen = pygame.display.set_mode((C.WIDTH,C.HEIGHT), flags)
-        pygame.display.set_caption('PICOL-ball')
-        balls = getattr(args, 'balls', 1)
-        while True:
-            choice, balls = menu(screen, balls)
-            args.balls = balls
-            if choice not in (2, 3):
-                return choice
-            if not multiplayer(screen, args, team=choice == 3, balls=balls):
-                return 0
-    finally:
-        pygame.quit()
+        screen = pygame.display.set_mode((C.WIDTH, C.HEIGHT), flags)
+    pygame.display.set_caption('PICOL-ball')
+    return screen
+
+
+def maximize():
+    """Fill the screen with the window, keeping its title bar, once a mode is picked
+    (C.AUTO_MAXIMIZE). A full-screen window (F11, --fullscreen) stays full screen."""
+    if not C.AUTO_MAXIMIZE or pygame.display.is_fullscreen():
+        return
+    try:
+        with warnings.catch_warnings():     # from_display_module() warns about surface rendering only
+            warnings.simplefilter('ignore', DeprecationWarning)
+            pygame.Window.from_display_module().maximize()
+    except (AttributeError, pygame.error):  # a later pygame-ce without it: ask Windows directly
+        handle = pygame.display.get_wm_info().get('window')
+        if handle and sys.platform == 'win32':
+            ctypes.windll.user32.ShowWindow(handle, 3)      # SW_MAXIMIZE
+
+
+def choose_mode(args):
+    """Menu loop; solo returns 1 with args.balls set (the window stays open for it), the
+    relayed modes run here. Quitting closes the window."""
+    screen = window(args)
+    balls = getattr(args, 'balls', 1)
+    while True:
+        choice, balls = menu(screen, balls)
+        args.balls = balls
+        if choice in (1, 2, 3):
+            maximize()
+        if choice == 1:
+            return choice
+        if choice not in (2, 3) or not multiplayer(screen, args, team=choice == 3, balls=balls):
+            pygame.quit()
+            return 0

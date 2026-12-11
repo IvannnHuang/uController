@@ -147,18 +147,25 @@ def interpolate(previous, current, fraction):
 
 
 def run(args):
-    if not args.smoke and not args.train:
-        from .duel import choose_mode
-        if not choose_mode(args):
+    """Menu -> solo game; Esc in the game returns to the menu, as in the relayed modes."""
+    while True:
+        if not args.smoke and not args.train:
+            from .duel import choose_mode
+            if not choose_mode(args):
+                return 0
+        result = _run_display(args)
+        while result == 'train':
+            from .app import run as run_training
+            training = copy.copy(args)
+            training.device_game = False
+            training.train = not args.recorded_database
+            training.demo = False
+            run_training(training)
+            result = _run_display(args)
+        if result != 'menu' or args.smoke:
+            import pygame
+            pygame.quit()
             return 0
-    while _run_display(args):
-        from .app import run as run_training
-        training = copy.copy(args)
-        training.device_game = False
-        training.train = not args.recorded_database
-        training.demo = False
-        run_training(training)
-    return 0
 
 
 def _run_display(args):
@@ -167,14 +174,14 @@ def _run_display(args):
     import pygame
     import serial
     from .render import Renderer
-    from .audio import HitSound, recorded_stroke
+    from .audio import HitSound, hit_stroke, recorded_stroke
     from .sources import find_pico_port
 
-    pygame.init()
+    from .duel import window
+    screen = window(args)          # the menu's window: resizable, F11 fullscreen
     hit_sound = HitSound()
-    screen = pygame.display.set_mode((C.WIDTH, C.HEIGHT), pygame.SCALED | (pygame.FULLSCREEN if args.fullscreen else 0))
-    pygame.display.set_caption('PICOL-ball — Pico simulation')
-    renderer = Renderer(screen)
+    renderer = Renderer(screen, fit_viewport=True)   # same court zoom as the 2-player and 2v2 views
+    renderer.exit_hint = 'Esc menu'
     clock = pygame.time.Clock()
     link = None
     opening = None
@@ -186,7 +193,6 @@ def _run_display(args):
     last_send = last_received = 0.0
     last_sent_sequence = -1
     training_sequence = None
-    training_requested = False
     expected_configs = compatible_config_ids()
     previous_match = None
     previous_now = 0.0
@@ -198,6 +204,7 @@ def _run_display(args):
                              display_pose=((0, 1, 0), (0, 0, 1)), stroke='forehand',
                              status_line='Waiting for Pico game firmware', detection_status='')
     running = True
+    result = 'quit'
     reconnect_at = 0.0
     frame = 0
     try:
@@ -209,7 +216,7 @@ def _run_display(args):
                     running = False
                 elif event.type == pygame.KEYDOWN:
                     if event.key == pygame.K_ESCAPE:
-                        running = False
+                        running, result = False, 'menu'
                     elif event.key == pygame.K_F1:
                         debug = not debug
                     elif event.key == pygame.K_F3:
@@ -282,7 +289,7 @@ def _run_display(args):
                         previous_match, previous_now = match, now
                         match, now = candidate, packet['now']
                         if previous_match is not None:
-                            stroke = recorded_stroke(packet) if match.receiver == 'ai' else None
+                            stroke = hit_stroke(match, (recorded_stroke(packet),))   # None: a CPU hit
                             hit_sound.update(previous_match.state, previous_match.rally, match, stroke)
                         paddle.ready = paddle.game_ready = packet['ready']
                         paddle.display_pose = packet['pose']
@@ -296,7 +303,7 @@ def _run_display(args):
                             timing = packet['timing']
                             paddle.stats = SimpleNamespace(sample_hz=round(timing['samples'] * 1000 / max(1, timing['elapsed_ms'])), missed=timing['missed'])
                         if training_sequence is not None and packet['ack'] >= training_sequence:
-                            training_requested = True
+                            result = 'train'
                             running = False
                         last_received = host
                     if len(pending) > C.DEVICE_LINE_LIMIT:
@@ -324,6 +331,10 @@ def _run_display(args):
                 paddle.ready = paddle.game_ready = False
                 if link is not None:
                     paddle.status_line = 'Device state unavailable / reconnect and recenter'
+            screen = pygame.display.get_surface()
+            if screen.get_size() != (renderer.w, renderer.h):   # resized, maximized or F11
+                renderer = Renderer(screen, fit_viewport=True)
+                renderer.exit_hint = 'Esc menu'
             if match:
                 display_now = now + host - last_received - C.DEVICE_INTERPOLATION_S
                 fraction = (display_now - previous_now) / max(.001, now - previous_now)
@@ -350,5 +361,4 @@ def _run_display(args):
             opening.add_done_callback(close_unused_port)
         if link:
             link.close()
-        pygame.quit()
-    return training_requested
+    return result

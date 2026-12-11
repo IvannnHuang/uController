@@ -90,6 +90,7 @@ POINT_PAUSE = 1.6
 
 # ---- window / timing ----
 WIDTH, HEIGHT = 1280, 720
+AUTO_MAXIMIZE = True        # picking a mode on the menu maximizes the window (title bar stays; F11 = full screen)
 FPS = 120
 CAMERA_POS = (0.0, -14.5, 6.3)
 CAMERA_TARGET = (0.0, -1.5, 0.0)
@@ -183,6 +184,9 @@ SMASH_OVERHIT_LONG = 2.5    # m past the target at full depth and full pace: wel
 # 2v2 against two CPUs and the two-ball option (plan M1-P2-doubles-two-balls).
 TEAM_HOME_X = 1.5           # each teammate / CPU waits this far left or right of the center line
 BALL2_DELAY = 1.2           # s after the serve until the CPU puts the second ball in play
+# Two balls in player vs player (plan M1-P2-versus-two-balls): each player serves their own ball.
+SERVE_AUTO_S = 3.0          # a player who has not served this long after the other is served for
+SERVE_AUTO_POWER = 0.5
 
 # Gesture rules in the calibrated paddle frame; tune with labeled physical trials.
 GESTURE_START_DPS = 65.0

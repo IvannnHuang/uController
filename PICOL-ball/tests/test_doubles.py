@@ -51,12 +51,12 @@ def flight(m, index):
     return state
 
 
-def autoplay(team, balls, frames, seed=None):
+def autoplay(team, balls, frames, seed=None, versus=False):
     """Desktop twin of probe 'multi': each seat swings at its own incoming ball."""
     from native_reference import Random
     m = Match()
     m.rng = Random(1) if seed is None else Random(seed)
-    m.set_mode(team, balls)
+    m.set_mode(team, balls, versus)
     m.live_pose = aim_vectors(0, 0)
     m.set_live(1, aim_vectors(0, 0))
     m.start(0)
@@ -66,7 +66,7 @@ def autoplay(team, balls, frames, seed=None):
         swings = {}
         for f in range(m.flights):
             m._activate(f)
-            if (f == 0 and m.waiting_serve) or (m.ball is not None and m.receiver == 'player'
+            if m.waiting_serve or (m.ball is not None and m.receiver == 'player'
                                                 and m.contact and now >= m.contact[0]):
                 swings[m.ball_seat] = Swing(now, .5, 500, stroke='forehand', decision_time=now, seat=m.ball_seat)
         m._rest()
@@ -173,6 +173,126 @@ class Team(unittest.TestCase):
         self.assertFalse(m.seat_view(0)['net'])
 
 
+def versus2(seed=8):
+    m = Match(seed)
+    m.set_mode(False, 2, versus=True)
+    m.live_pose = aim_vectors(0, 0)
+    m.set_live(1, aim_vectors(0, 0))
+    m.start(0)
+    return m
+
+
+class VersusTwoBalls(unittest.TestCase):
+    """Plan M1-P2-versus-two-balls: each player serves their own ball; P2 hits like P1."""
+
+    def test_each_player_serves_their_own_ball(self):
+        m = versus2()
+        self.assertEqual((m.state, flight(m, 0)['ball_seat'], flight(m, 1)['ball_seat']), ('serve_wait', 0, 1))
+        m.update(0.0, .01, [Swing(0.0, .5, 500, stroke='forehand', seat=0)])
+        for tick in range(1, 30):
+            m.update(tick * .01, .01, [])
+        first, second = flight(m, 0), flight(m, 1)
+        self.assertEqual((first['hitter'], first['ball_seat'], first['receiver']), ('ai', 1, 'player'))
+        self.assertGreater(first['ball'].pos[1], 0)              # now in P2's frame, coming at P2
+        m._use_flight(1)
+        self.assertTrue(m.waiting_serve)                          # P1's swing did not serve P2's ball
+        m._rest()
+        m.update(.3, .01, [Swing(.3, .5, 500, stroke='forehand', seat=1)])
+        for tick in range(31, 60):
+            m.update(tick * .01, .01, [])
+        self.assertEqual((flight(m, 1)['hitter'], flight(m, 1)['ball_seat']), ('ai', 0))
+
+    def test_a_player_who_does_not_serve_is_served_for(self):
+        m = versus2()
+        m.update(0.0, .01, [Swing(0.0, .5, 500, stroke='forehand', seat=0)])
+        tick = 1
+        while tick * .01 < .2 + C.SERVE_AUTO_S - .05:
+            m.update(tick * .01, .01, [])
+            tick += 1
+        m._use_flight(1)
+        self.assertTrue(m.waiting_serve)
+        m._rest()
+        for _ in range(40):
+            m.update(tick * .01, .01, [])
+            tick += 1
+        self.assertEqual(flight(m, 1)['hitter'], 'ai')            # served toward P1
+
+    def test_a_waiting_serve_takes_the_swing_before_an_incoming_ball(self):
+        m = versus2()
+        m.update(0.0, .01, [Swing(0.0, .5, 500, stroke='forehand', seat=0)])
+        tick = 1
+        while flight(m, 0)['contact'] is None or tick * .01 < flight(m, 0)['contact'][0]:
+            m.update(tick * .01, .01, [])
+            tick += 1
+        now = tick * .01
+        m.update(now, .01, [Swing(now, .5, 500, stroke='forehand', seat=1)])
+        m._use_flight(1)
+        self.assertIsNotNone(m._pending_swing)                    # P2's swing served their ball
+        m._use_flight(0)
+        self.assertEqual(m._swing_buffer, [])                     # and was not used on ball 1
+        m._rest()
+
+    def test_winners_are_players_and_only_a_sweep_scores(self):
+        m = versus2()
+        m.state = 'rally'
+        m._use_flight(0)
+        m.ball_seat = 1
+        m._finish('ai', 'MISSED', 1.0)                            # P2 missed in P2's frame: P1 wins it
+        m._use_flight(1)
+        m.ball_seat = 0
+        m._finish('player', 'WINNER!', 1.2)                       # P1 won in P1's frame
+        m._rest()
+        self.assertEqual((m.state, m.score['player'], m.feedback[0]), ('point', 1, 'P1 TAKES BOTH'))
+        m = versus2()
+        m.state = 'rally'
+        m._use_flight(0)
+        m.ball_seat = 1
+        m._finish('player', 'WINNER!', 1.0)                       # P2 won ball 1
+        m._use_flight(1)
+        m.ball_seat = 0
+        m._finish('player', 'WINNER!', 1.2)                       # P1 won ball 2
+        m._rest()
+        self.assertEqual((m.state, m.score, m.feedback[0]), ('point', {'player': 0, 'ai': 0}, 'TIE'))
+
+
+class HitSounds(unittest.TestCase):
+    """Each hit plays the stroke of the player who hit it; CPU hits play the generic sound."""
+
+    def test_snapshot_hits_use_the_hitters_own_label(self):
+        from types import SimpleNamespace
+        from desktop.audio import hit_stroke
+        fresh = C.CONTACT_HOLD_S + C.CONTACT_RECOVERY_S - .05
+
+        def snap(p1, p2, mode='team', feedback='GOOD'):
+            return SimpleNamespace(contact_flash=p1, feedback=[feedback, 'good', 9.0],
+                                   extra=SimpleNamespace(mode=mode, balls=2, flash2=p2))
+        labels = ('forehand', 'smash')                     # P1's latest swing, P2's relayed swing
+        self.assertEqual(hit_stroke(snap(0, fresh), labels), 'smash')
+        self.assertEqual(hit_stroke(snap(fresh, 0), ('dink', 'smash')), 'dink')
+        self.assertIsNone(hit_stroke(snap(.1, 0), labels))                      # a CPU hit after P1's
+        self.assertEqual(hit_stroke(snap(0, fresh, 'versus'), labels), 'smash')  # two-ball versus
+        self.assertEqual(hit_stroke(snap(fresh, 0, feedback='SERVE'), ('dink', None)), 'forehand')
+        solo = SimpleNamespace(contact_flash=fresh, feedback=['PERFECT', 'good', 9.0], extra=None)
+        self.assertEqual(hit_stroke(solo, ('backhand',)), 'backhand')
+
+    def test_desktop_2v2_p2_smash_sounds_as_a_smash(self):
+        from desktop.audio import hit_stroke
+        m = rally(True, 1)
+        incoming(m, 0, 1.5, land_x=2.5)                     # to P2 on the right
+        played = []
+        swing = Swing(m.ideal_time, .8, 600, stroke='smash', seat=1)
+        pending, dt = [swing], .005
+        for tick in range(1, int(3.0 / dt)):
+            now = tick * dt
+            ready = [s for s in pending if now >= s.time + .04]
+            pending = [s for s in pending if s not in ready]
+            rally_before = m.rally
+            m.update(now, dt, ready)
+            if m.rally > rally_before:
+                played.append(hit_stroke(m, (m.stroke, m.seat_view(1)['stroke'])))
+        self.assertEqual(played[:1], ['smash'])
+
+
 @unittest.skipUnless(importlib.util.find_spec('ziglang'), 'native tests require ziglang')
 class NativeMultiParity(unittest.TestCase):
     @classmethod
@@ -185,8 +305,8 @@ class NativeMultiParity(unittest.TestCase):
     def tearDownClass(cls):
         cls.native.tearDownClass()
 
-    def probe(self, team, balls, frames):
-        result = subprocess.run([str(self.native.executable), 'multi', str(team), str(balls), str(frames)],
+    def probe(self, team, balls, frames, versus=0):
+        result = subprocess.run([str(self.native.executable), 'multi', str(team), str(balls), str(frames), str(versus)],
                                 text=True, capture_output=True, check=True)
         return [[float(value) for value in row.split()] for row in result.stdout.splitlines()]
 
@@ -194,8 +314,8 @@ class NativeMultiParity(unittest.TestCase):
         # Each ball and the players are compared on their own: float32 deadlines can shift either
         # ball's events by a fixed step independently.
         parts = ((0, 5, 0), (5, 13, .06), (13, 21, .06), (21, 25, .06))
-        for team, balls in ((0, 2), (1, 1), (1, 2)):
-            native, desktop = self.probe(team, balls, 340), autoplay(team, balls, 340)
+        for team, balls, versus in ((0, 2, 0), (1, 1, 0), (1, 2, 0), (0, 2, 1)):
+            native, desktop = self.probe(team, balls, 340, versus), autoplay(team, balls, 340, versus=versus)
             for i, row in enumerate(native):
                 nearby = desktop[max(0, i - 3):i + 4]
                 for low, high, tolerance in parts:
@@ -204,8 +324,8 @@ class NativeMultiParity(unittest.TestCase):
 
     def test_two_ball_points_score_only_a_sweep(self):
         sweeps = ties = 0
-        for team in (0, 1):
-            rows = self.probe(team, 2, 6000)
+        for team, versus in ((0, 0), (1, 0), (0, 1)):
+            rows = self.probe(team, 2, 6000, versus)
             for before, row in zip(rows, rows[1:]):
                 both = row[6] and row[14]
                 if not both or (before[6] and before[14]):
@@ -254,6 +374,33 @@ class Display(unittest.TestCase):
             with self.assertRaises(ValueError):
                 decode(json.dumps(broken))
 
+    def test_2v2_hit_boxes_follow_the_player_who_hit_or_missed(self):
+        import os
+        os.environ.setdefault('SDL_VIDEODRIVER', 'dummy')
+        import pygame
+        from types import SimpleNamespace
+        from desktop.render import Renderer
+        pygame.init()
+        self.addCleanup(pygame.quit)
+        renderer = Renderer(pygame.display.set_mode((C.WIDTH, C.HEIGHT)))
+        paddle = SimpleNamespace(stroke='forehand', stroke2='backhand')
+        extra = SimpleNamespace(mode='team', balls=1, seat=[1, 0], paddle2=(1, -6, 1), pose2=((0, 1, 0), (0, 0, 1)),
+                                flash2=0.0, cpu2=(1, 6))
+        ball = SimpleNamespace(pos=(0, -3, 1), vel=(0, -5, 0), trail=[])
+        snap = SimpleNamespace(paddle_pos=(-1, -6, 1), display_pose=((0, 1, 0), (0, 0, 1)), contact_flash=0.0,
+                               ai_pos=(-1, 6), extra=extra, ball=ball, receiver='player', contact=None,
+                               feedback=None, last_shot=((0, 5), 2, 8.0))
+        renderer._track_result(snap, paddle)                    # P2 is receiving
+        snap.feedback, extra.flash2, snap.receiver = ['GOOD', 'good', 5.0], .3, 'ai'
+        renderer._track_result(snap, paddle)                    # P2's paddle flashed: P2 hit
+        self.assertEqual(renderer._results, {1: ('backhand', 'GOOD', 28.8)})
+        extra.seat, snap.receiver, extra.flash2 = [0, 0], 'player', 0.0
+        renderer._track_result(snap, paddle)                    # now P1 is receiving
+        snap.feedback, snap.receiver = ['MISSED', 'bad', 9.0], 'ai'
+        renderer._track_result(snap, paddle)
+        self.assertEqual(renderer._results[0], (None, 'MISS', None))
+        self.assertEqual(renderer._results[1][1], 'GOOD')
+
     def test_demo_draws_team_and_two_balls(self):
         import os
         os.environ.setdefault('SDL_VIDEODRIVER', 'dummy')
@@ -273,6 +420,86 @@ class Display(unittest.TestCase):
             renderer.draw(m, paddle, tick * .02)
         self.assertIn(('near', 1), renderer._figure_motion)
         self.assertIn(('cpu', 1), renderer._figure_motion)
+
+    def test_two_ball_versus_results_go_to_the_player(self):
+        from types import SimpleNamespace
+        from desktop import duel
+        host = duel.Endpoint('host')
+        host.peer_stroke = 'backhand'
+
+        def report(message, until, flash=(0, 0), done=(False, False), seat=(1, 0)):
+            extra = SimpleNamespace(**{**extra_state('versus', 2), 'flash2': flash[1], 'done': list(done),
+                                       'seat': list(seat)})
+            match = SimpleNamespace(feedback=[message, 'good', until], contact_flash=flash[0], extra=extra)
+            host.remember_result(dict(role='host', near=1, now=until - 1, event=[3, 0, 9, .5]), match)
+        report('PERFECT', 10, flash=(.3, 0))                    # P1's paddle flashed
+        report('GOOD', 11, flash=(0, .3))                       # P2's paddle flashed
+        self.assertEqual(host.results, {1: ('forehand', 'PERFECT'), 2: ('backhand', 'GOOD')})
+        report('MISSED', 12, done=(False, True), seat=(1, 0))  # ball 2 died on P1's side
+        self.assertEqual(host.results[1], (None, 'MISS'))
+        report('MISSED', 13, done=(True, True), seat=(1, 0))   # then ball 1 on P2's side
+        self.assertEqual(host.results[2], (None, 'MISS'))
+
+    def test_two_ball_versus_point_result_is_bold_in_each_half(self):
+        from types import SimpleNamespace
+        from desktop import duel
+        from desktop.render import AMBER, GREEN, RED
+        shown = []
+        view = SimpleNamespace(banner=lambda message, color, now, until: shown.append((message, color)))
+        for message in ('P1 TAKES BOTH', 'P2 TAKES BOTH', 'TIE', 'PERFECT'):
+            for index in (0, 1):
+                duel.point_banner(view, index, SimpleNamespace(feedback=[message, 'good', 5.0]), 4.0)
+        self.assertEqual(shown, [('WINNING POINT!', GREEN), ('POINT TO PLAYER 1', RED),
+                                 ('POINT TO PLAYER 2', RED), ('WINNING POINT!', GREEN),
+                                 ('TIE - NO POINT', AMBER), ('TIE - NO POINT', AMBER)])
+        shown.clear()
+        duel.point_banner(view, 0, SimpleNamespace(feedback=['TIE', 'warn', 5.0]), 5.1)   # expired
+        self.assertEqual(shown, [])
+
+    def test_two_player_menu_with_two_balls_draws_both_courts(self):
+        import json
+        import os
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from test_duel import SerialBoard
+        from desktop import duel
+        os.environ.setdefault('SDL_VIDEODRIVER', 'dummy')
+        pg = duel.pygame
+        pg.init()
+        self.addCleanup(pg.quit)
+        pg.display.set_mode((960, 540))
+        boards = [SerialBoard('first', False), SerialBoard('second', True)]
+        for board in boards:
+            board.state['extra'] = extra_state('solo', 1)
+        written = SerialBoard.write
+
+        def firmware_write(board, line):
+            count = written(board, line)
+            message = json.loads(line)
+            if message['action'] == 'mode':
+                team, balls = map(int, message['data'].split())
+                board.state['extra'] = {**extra_state('versus', balls), 'receiver2': 'ai',
+                                        'serve': [False, False]}
+            return count
+        scenes = []
+        ports = [SimpleNamespace(device=f'COM{i+3}', vid=0x2e8a, pid=9, serial_number=s.state['session'])
+                 for i, s in enumerate(boards)]
+        count = 0
+
+        def events():
+            nonlocal count
+            count += 1
+            keys = {1: pg.K_b, 2: pg.K_2, 30: pg.K_ESCAPE, 31: pg.K_ESCAPE}
+            return [pg.event.Event(pg.KEYDOWN, key=keys[count])] if count in keys else []
+        scene = duel.versus_scene
+        with patch.object(duel.list_ports, 'comports', return_value=ports), \
+             patch.object(duel.serial, 'Serial', side_effect=boards), \
+             patch.object(SerialBoard, 'write', firmware_write), \
+             patch.object(duel, 'versus_scene', lambda view, index, *a: (scenes.append(index), scene(view, index, *a))), \
+             patch.object(pg.event, 'get', side_effect=events):
+            self.assertEqual(duel.choose_mode(SimpleNamespace(port=None, port2=None, fullscreen=False)), 0)
+        self.assertIn(('mode', '0 2'), [(m['action'], m.get('data')) for m in boards[0].actions])
+        self.assertEqual(set(scenes), {0, 1})                   # both halves drew the two-ball court
 
     def test_team_menu_sends_mode_to_the_host(self):
         import json

@@ -62,6 +62,22 @@ class DuelTests(unittest.TestCase):
         report('WINNER!', 2, 13)                             # other point texts change nothing
         self.assertEqual(host.results[2], ('backhand', 'LATE'))
 
+    def test_picking_a_mode_maximizes_the_window(self):
+        os.environ.setdefault('SDL_VIDEODRIVER', 'dummy')
+        pg = duel.pygame
+        pg.init()
+        self.addCleanup(pg.quit)
+        pg.display.set_mode((960, 540), pg.RESIZABLE)
+        args = SimpleNamespace(port=None, port2=None, fullscreen=False)
+        window = SimpleNamespace(maximize=lambda: calls.append('max'))
+        for choice, full, expected in ((1, False, ['max']), (1, True, []), (0, False, [])):
+            calls = []
+            with patch.object(duel, 'menu', return_value=(choice, 1)), \
+                 patch.object(pg.display, 'is_fullscreen', return_value=full), \
+                 patch.object(pg, 'Window', SimpleNamespace(from_display_module=lambda: window)):
+                self.assertEqual(duel.choose_mode(args), choice)
+            self.assertEqual(calls, expected, (choice, full))   # full screen and quitting stay as they are
+
     def test_menu_usb_clock_translation_and_two_viewports(self):
         os.environ.setdefault('SDL_VIDEODRIVER', 'dummy')
         pg = duel.pygame

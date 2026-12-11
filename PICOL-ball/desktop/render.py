@@ -4,19 +4,18 @@ Style: dark graphite HUD, ice-blue accent, amber = warning, red = error, green =
 monospace digits. The court is a lit night court so the ball reads clearly.
 """
 import math
+from collections import Counter
 
 import pygame
 
 from . import config as C
-from . import venue_art
+from . import sky_art, venue_art
 from .ball_spin import Spin
 from .court_art import ball_art, head_art, jersey_art, resized, tint
 from .game.physics import net_height
 from .game.shots import preview
 from .paddle import paddle_face_center
 
-BG_TOP = (12, 23, 39)
-BG_BOTTOM = (25, 46, 64)
 SURROUND = (31, 65, 69)
 COURT = (39, 104, 149)
 KITCHEN = (48, 124, 161)
@@ -142,6 +141,7 @@ class Renderer:
     debug = False
     show_figures = True    # F3 toggles back to the paddle-only view (shared by all views)
     show_venue = True      # F4 toggles the stands, crowd and props (plan M1-P2-venue-audience)
+    exit_hint = "Esc exit"  # the device game says "Esc menu": Esc returns to the mode menu
 
     def __init__(self, screen, *, fit_viewport=False):
         self.screen = screen
@@ -160,35 +160,29 @@ class Renderer:
         self.big = pygame.font.SysFont("segoeui", 46, bold=True)
         self.mono = pygame.font.SysFont("consolas", 18)
         self.score_font = pygame.font.SysFont("consolas", 40, bold=True)
-        self._sky = self._background()
         self._static_layers()
         self._figure_motion = {}
-        self._result = self._result_key = None
-
-    def _background(self):
-        surf = pygame.Surface((self.w, self.h))
-        for y in range(self.h):
-            t = y / self.h
-            surf.fill(tuple(int(a + (b - a) * t) for a, b in zip(BG_TOP, BG_BOTTOM)), (0, y, self.w, 1))
-        return surf
+        self._results, self._result_key, self._receiving = {}, None, []   # last hit or miss per seat
 
     @property
     def background(self):
         return self._venue if self.show_venue else self._plain
 
     def _static_layers(self):
-        """Court, net and venue never move: draw them once at double resolution and smooth them down."""
+        """Sky, court, net and venue never move: draw them once at double resolution and smooth them down."""
         target, camera, size = self.screen, self.cam, (self.w, self.h)
         self.cam = Camera(self.w * SUPERSAMPLE, self.h * SUPERSAMPLE)
         self.cam.f = camera.f * SUPERSAMPLE
         self.ss = SUPERSAMPLE
         try:
+            sky = pygame.Surface((self.w * SUPERSAMPLE, self.h * SUPERSAMPLE))
+            sky_art.draw(sky, self.cam)
             for venue in (False, True):
-                self.screen = pygame.transform.scale(self._sky, (self.w * SUPERSAMPLE, self.h * SUPERSAMPLE))
+                self.screen = sky.copy()
                 self.court(venue)
                 layer = pygame.transform.smoothscale(self.screen, size)
+                venue_art.hud_scrim(layer)
                 if venue:
-                    venue_art.hud_scrim(layer)
                     self._venue = layer
                 else:
                     self._plain = layer
@@ -506,15 +500,16 @@ class Renderer:
         return next((action for action, _, rect in self.control_buttons(paddle, match)
                      if rect.collidepoint(pos)), None)
 
-    def result_chip(self, stroke, grade, speed, pos, anchor="bottomleft"):
-        """Last completed hit (stroke, timing grade, speed) or MISS. Misses carry no timing grade."""
+    def result_chip(self, stroke, grade, speed, pos, anchor="bottomleft", who=""):
+        """Last completed hit (stroke, timing grade, speed) or MISS. Misses carry no timing grade.
+        `who` ("P1", "P2") prefixes the label in 2v2."""
         miss = grade == "MISS"
         color = RED if miss else GREEN if grade in ("PERFECT", "GOOD", "SERVE") else AMBER
         parts = [] if miss or not stroke else [stroke.title()]
         parts.append(grade)
         if speed and not miss:
             parts.append("{:.0f} km/h".format(speed))
-        label = self.small.render("LAST" if miss else "LAST HIT", True, MUTED)
+        label = self.small.render(" ".join(filter(None, (who, "LAST" if miss else "LAST HIT"))), True, MUTED)
         value = self.font.render("  ·  ".join(parts), True, color)
         rect = pygame.Rect(0, 0, max(label.get_width(), value.get_width()) + 28, 58)
         setattr(rect, anchor, pos)
@@ -524,6 +519,11 @@ class Renderer:
         self.screen.blit(value, (rect.x + 14, rect.y + 25))
 
     def _track_result(self, match, paddle):
+        """Remember the last hit or miss per seat. In 2v2 the hitter is the seat whose paddle
+        flash is freshest; a miss belongs to the seat whose ball stopped coming to it."""
+        seats, _, balls = scene(match)
+        receiving = [seat for _, receiver, _, seat, _ in balls if receiver == "player"]
+        previous, self._receiving = self._receiving, receiving
         if not match.feedback or tuple(match.feedback[::2]) == self._result_key:
             return
         self._result_key = tuple(match.feedback[::2])
@@ -531,9 +531,25 @@ class Renderer:
         if result is None:
             return
         kind, grade = result
-        stroke = getattr(match, "stroke", None) or paddle.stroke
+        if kind == "hit":
+            seat = max(seats, key=lambda s: s[2])[3]
+        else:
+            gone = list((Counter(previous) - Counter(receiving)).elements())
+            seat = (gone or previous or [0])[0]
+        stroke = getattr(match, "stroke", None) or (paddle.stroke if seat == 0 else getattr(paddle, "stroke2", None))
         speed = match.last_shot[2] * 3.6 if kind == "hit" and match.last_shot else None
-        self._result = (stroke if kind == "hit" else None, grade, speed)
+        self._results[seat] = (stroke if kind == "hit" else None, grade, speed)
+
+    def banner(self, message, color, now, until):
+        """One large bold message below the court, fading out at `until`."""
+        surf = self.big.render(message, True, color)
+        y, room = self._grade_slot()
+        if surf.get_height() > room:                    # a tight split or 2v2 view: shrink to fit
+            surf = pygame.transform.smoothscale_by(surf, max(.55, room / surf.get_height()))
+        if surf.get_width() > self.w - 24:              # and keep it inside a narrow half
+            surf = pygame.transform.smoothscale_by(surf, (self.w - 24) / surf.get_width())
+        surf.set_alpha(int(255 * max(0.0, min(1.0, (until - now) / .35))))
+        self.screen.blit(surf, surf.get_rect(center=(self.w // 2, y)))
 
     def _grade_slot(self):
         """(center y, height) of the space below the court, between the near baseline and the
@@ -571,13 +587,7 @@ class Renderer:
         # One large message: the timing grade after a hit, MISSED, or the point result.
         if match.feedback and now < match.feedback[2]:
             message, kind, until = match.feedback
-            message = "MISSED" if message in MISS_TEXTS else message
-            surf = self.big.render(message, True, FEEDBACK[kind])
-            y, room = self._grade_slot()
-            if surf.get_height() > room:                # a tight split or 2v2 view: shrink to fit
-                surf = pygame.transform.smoothscale_by(surf, max(.55, room / surf.get_height()))
-            surf.set_alpha(int(255 * max(0.0, min(1.0, (until - now) / .35))))
-            self.screen.blit(surf, surf.get_rect(center=(self.w // 2, y)))
+            self.banner("MISSED" if message in MISS_TEXTS else message, FEEDBACK[kind], now, until)
         prompt = None
         if not paddle.ready:
             prompt = paddle.status_line
@@ -589,11 +599,15 @@ class Renderer:
             prompt = "Ready when you are  /  press Enter"
         elif match.waiting_serve:
             prompt = "P{}: swing to serve".format(seat + 1) if team else "Swing to serve"
-        if prompt:
-            self.text(prompt, (self.w // 2, 176), self.font, TEXT, "center")
+        if prompt:   # under the score bar, on a panel, clear of the far players in every zoom
+            surf = self.font.render(prompt, True, TEXT)
+            rect = surf.get_rect(midtop=(self.w // 2, 78))
+            self.panel(rect.inflate(24, 8), 170)
+            self.screen.blit(surf, rect)
         self._track_result(match, paddle)
-        if self._result:
-            self.result_chip(*self._result, (24, self.h - 66))
+        for seat, result in self._results.items():          # P1 bottom left; P2 (2v2) bottom right
+            corner, anchor = ((24, self.h - 66), "bottomleft") if seat == 0 else ((self.w - 24, self.h - 66), "bottomright")
+            self.result_chip(*result, corner, anchor, "P{}".format(seat + 1) if team else "")
         mouse = pygame.mouse.get_pos()
         for action, label, rect in self.control_buttons(paddle, match):
             fill = (48, 88, 108) if rect.collidepoint(mouse) else PANEL
@@ -603,7 +617,8 @@ class Renderer:
             pygame.draw.rect(self.screen, BORDER, rect, 1, border_radius=8)
             self.text(label, rect.center, self.small, TEXT, "center")
         hint = "1-5 stroke  |  Space swing" if paddle.label == "DEMO" else "T Motion Lab  |  R ready pose  |  C calibrate"
-        self.text(hint + "  |  F3 figures  |  F4 venue  |  F1 diagnostics  |  Esc exit", (self.w // 2, self.h - 12),
+        self.text(hint + "  |  F3 figures  |  F4 venue  |  F11 full screen  |  F1 diagnostics  |  " + self.exit_hint,
+                  (self.w // 2, self.h - 12),
                   self.small, MUTED, "center")
         if debug:
             face, head = paddle.display_pose

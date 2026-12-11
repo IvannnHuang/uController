@@ -23,7 +23,8 @@ struct Contact {
 // Per-ball state for the two-ball option (plan M1-P2-doubles-two-balls). The Game's own fields
 // hold the active ball; use_flight() exchanges it with the spare, so the one-ball code is unchanged.
 struct Flight {
-    bool has_ball = false, is_serve = true, ai_miss = false, blending = false, done = false;
+    bool has_ball = false, is_serve = true, ai_miss = false, blending = false, done = false,
+         waiting = false;
     Ball ball;
     Side hitter = NONE, receiver = NONE, won = NONE;
     int bounced = 0, shots = 0, buffered = 0, ball_seat = 0, ball_cpu = 0;
@@ -56,6 +57,7 @@ struct Game {
     Side won = NONE;                      // and who won it
     int ball_seat = 0, ball_cpu = 0;      // near player and CPU this ball concerns
     float second_at = -1;                 // when the CPU puts the second ball in play
+    float served_at = -1;                 // two-ball versus: the first serve of the point
     void use_flight(int index);
     void use_seat(int index);
     void use_cpu(int index);
@@ -73,8 +75,15 @@ struct Game {
         return balls == 2 ? 2 : 1;
     }
     int seats() const {
-        return team ? 2 : 1;
+        return team || versus2() ? 2 : 1;
     }
+    // Two balls in player vs player (plan M1-P2-versus-two-balls): seat 1 is P2, and each ball is
+    // simulated in the frame of the player it flies to (ball_seat), so P2 hits like P1. The court
+    // never turns; to_p1_frame() converts a copy for the snapshot.
+    bool versus2() const {
+        return versus && balls == 2;
+    }
+    void to_p1_frame();
     float home_x(int index) const {
         return team ? (index ? C::TEAM_HOME_X : -C::TEAM_HOME_X) : 0.0f;
     }

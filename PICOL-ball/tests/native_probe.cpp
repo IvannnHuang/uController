@@ -278,8 +278,10 @@ int main(int argc, char **argv) {
             printf("%.9g %d\n", game.ball.pos.z, game.hits);
         }
     } else if (argc > 3 && !strcmp(argv[1], "multi")) {
-        // Team and two-ball autoplay: each seat swings at its own incoming ball (plan M1-P2-doubles).
+        // Team, two-ball and two-ball versus autoplay: each seat swings at its own incoming ball
+        // (plans M1-P2-doubles, M1-P2-versus-two-balls). Args: team balls [frames] [versus].
         Game game;
+        game.versus = argc > 5 && atoi(argv[5]) != 0;
         game.set_mode(atoi(argv[2]) != 0, atoi(argv[3]));
         game.live_pose = {};
         game.set_live(1, {});
@@ -290,7 +292,7 @@ int main(int argc, char **argv) {
             Swing swings[2]{};
             for (int f = 0; f < game.flights(); ++f) {
                 game.activate(f);
-                if ((f == 0 && game.waiting) ||
+                if (game.waiting ||
                     (game.has_ball && game.receiver == PLAYER && game.contact.valid && now >= game.contact.time))
                     swings[game.ball_seat] = {true, 0, 500, now, now, .5f};
             }

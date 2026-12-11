@@ -64,11 +64,20 @@ class Venue(unittest.TestCase):
             self.assertIs(renderer.background, renderer._venue)
         finally:
             self.Renderer.show_venue = True
-        # The stands add detail around the court, and the score bar stays dark.
-        top = pygame.Rect(0, 0, C.WIDTH, 60)
-        venue = pygame.transform.average_color(renderer._venue, top)
-        self.assertLess(sum(venue[:3]) / 3, 40)
+        # The stands add detail around the court; the score bar stays darker than the open sky.
+        def brightness(layer, rect):
+            return sum(pygame.transform.average_color(layer, pygame.Rect(rect))[:3]) / 3
+        for layer in (renderer._venue, renderer._plain):
+            self.assertLess(brightness(layer, (0, 0, C.WIDTH, 60)) + 40, brightness(layer, (0, 110, 200, 40)))
         self.assertNotEqual(pygame.image.tobytes(renderer._venue, 'RGB'), pygame.image.tobytes(renderer._plain, 'RGB'))
+
+    def test_sky_above_the_tree_line_and_grass_below(self):
+        from desktop import sky_art
+        line = sky_art.skyline(self.renderer.cam, C.HEIGHT)
+        r, g, b, _ = self.renderer._plain.get_at((20, line - 25))
+        self.assertGreater(b, r + 40)                                # blue sky
+        r, g, b, _ = self.renderer._plain.get_at((20, line + 60))
+        self.assertGreater(g, max(r, b))                             # grass
 
     def test_crowd_clips_are_bounded_stereo_samples(self):
         for kind in ('cheer', 'groan'):

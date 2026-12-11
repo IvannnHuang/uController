@@ -253,7 +253,7 @@ class SdkTests(unittest.TestCase):
         from desktop.paddle import swing_stroke
         cases = [((1, 0), 'forehand'), ((-1, 0), 'backhand'), ((.1, -1), 'smash'), ((.1, 1), 'dink'),
                  ((.77, -.61), 'forehand'), ((-.6, .65), 'backhand'), ((-.33, .93), 'dink'),
-                 ((.55, -.8), 'forehand'), ((-.5, -.85), 'backhand'), ((.3, -1), 'smash')]  # -55, -120, -73 deg
+                 ((.55, -.8), 'forehand'), ((-.65, -.8), 'backhand'), ((.3, -1), 'smash')]  # -55, -129, -73 deg
         rows = self.probe('label', [pair for pair, _ in cases])
         for ((yaw, pitch), name), (label,) in zip(cases, rows):
             with self.subTest(yaw=yaw, pitch=pitch):

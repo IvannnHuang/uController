@@ -51,6 +51,35 @@ def recorded_stroke(packet):
     return packet.get("motion")
 
 
+def hitter(match):
+    """Near seat (0 = P1, 1 = P2) whose paddle just hit, or None for a CPU hit. The game sets a
+    seat's contact flash to CONTACT_HOLD_S + CONTACT_RECOVERY_S at contact; only a fresh one counts.
+    Works for the Pico snapshot (extra.flash2) and the desktop Match (seat_view)."""
+    flashes = [match.contact_flash]
+    extra = getattr(match, "extra", None)
+    if extra is not None:
+        if extra.mode == "team" or (extra.mode == "versus" and extra.balls == 2):
+            flashes.append(extra.flash2)
+    elif getattr(match, "seats", 1) == 2:
+        flashes.append(match.seat_view(1)["contact_flash"])
+    seat = max(range(len(flashes)), key=flashes.__getitem__)
+    return seat if flashes[seat] > C.CONTACT_RECOVERY_S else None
+
+
+def as_played(match, stroke):
+    """A serve is played as a forehand or backhand whatever the swing's label (Game::accept)."""
+    if stroke and match.feedback and match.feedback[0] == "SERVE" and stroke not in ("forehand", "backhand"):
+        return "forehand"
+    return stroke
+
+
+def hit_stroke(match, strokes):
+    """Sound for the hit that just raised the rally: the label of the near player who hit
+    (`strokes[seat]`, their own latest swing), or None (the generic hit) for a CPU."""
+    seat = hitter(match)
+    return None if seat is None or seat >= len(strokes) else as_played(match, strokes[seat])
+
+
 class HitSound:
     def __init__(self):
         assets = Path(__file__).with_name("assets")

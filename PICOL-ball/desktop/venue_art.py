@@ -13,7 +13,7 @@ from . import config as C
 from .court_art import tint
 
 SEED = 7
-GROUND = (22, 41, 50)
+GROUND = (60, 72, 78)        # paved concourse
 RISER = (36, 47, 60)
 PLANK = (58, 71, 86)
 STEEL = (78, 92, 104)
@@ -211,11 +211,11 @@ def _arms(r, person, kind, frame):
             pygame.draw.circle(r.screen, color, b[:2], thickness * 1.2)
 
 
-def hud_scrim(surface, height=96):
-    """Darken the top of the venue so the score bar stays readable over the stands."""
+def hud_scrim(surface, height=108):
+    """Darken the top of the view so the score bar stays readable over the sky and stands."""
     shade = pygame.Surface((surface.get_width(), height), pygame.SRCALPHA)
     for y in range(height):
-        alpha = round(205 * (1 - y / height) ** 1.4)
+        alpha = round(205 * (1 - y / height) ** 1.1)
         shade.fill((10, 18, 30, alpha), (0, y, surface.get_width(), 1))
     surface.blit(shade, (0, 0))
 

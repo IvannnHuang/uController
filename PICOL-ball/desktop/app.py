@@ -106,7 +106,7 @@ def run(args):
 
     from . import config as C
     from .game.match import Match
-    from .audio import HitSound
+    from .audio import HitSound, hit_stroke
     from .render import Renderer
     from .sources import DemoPaddle, LivePaddle
 
@@ -271,7 +271,8 @@ def run(args):
             match.set_aim(0, 0)
             old_state, old_rally = match.state, match.rally
             match.update(now, dt, swings, ready=(paddle.game_ready and not training_open) if trainer else paddle.ready)
-            hit_sound.update(old_state, old_rally, match, match.stroke if match.receiver == "ai" else None)
+            strokes = (match.stroke, match.seat_view(1)["stroke"] if match.seats == 2 else None)
+            hit_sound.update(old_state, old_rally, match, hit_stroke(match, strokes))
             if training_open:
                 renderer.training_screen(trainer,paddle,now)
             else:
