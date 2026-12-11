@@ -1671,3 +1671,9 @@ There are 462 spectators (was 177). The view rebuilds once per window size: abou
 **Summary:** File names shown on the site now read main.c, motion.c and game.c, and the rally code snippets drop C++-only prefixes. The intro, tradeoffs card and "what runs where" diagram now say the core of the project is C on the Pico W and the PC (Python) is display only. Borrowed code separates the C library (Pico SDK) from the Python libraries (PC only) and gives one-line explanations of the Mahony filter and Dynamic Time Warping. Removed the MicroPython entry and the "Why a paddle" section (the Design nav link now goes to the block diagram). Added the "Drift is crazy" and "Gyroscopes are hard (again)" lessons.
 **Files:** report/web/index.html, report/web/report.js, PROMPT_LOG.md; portfolio picolball.html and assets/picolball/report.js.
 **Tests:** `node --check report.js` passed. Headless Chrome at 1280 and 500 px: no script errors, no sideways scrolling; build section screenshotted.
+
+## Report site: SDK reference title, 2026-12-11
+**Prompt:** Shorten the "Pico-series C/C++ SDK" reference to "Pico C SDK".
+**Summary:** Renamed the reference; the site no longer mentions C++.
+**Files:** report/web/index.html, PROMPT_LOG.md; portfolio picolball.html.
+**Tests:** Text-only change; checked the new title appears once in both pages.
