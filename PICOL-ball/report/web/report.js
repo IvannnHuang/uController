@@ -187,7 +187,7 @@
   var STAGES = [
     ["MPU-6050", "pico", "Accel and gyro, 200 Hz, I²C 400 kHz"], ["Calibrate", "pico", "2 s still: gyro bias and rest gravity"],
     ["Fuse", "pico", "Quaternion, gated gravity feedback"], ["Segment", "pico", "Rotation burst becomes a swing window"],
-    ["Match", "pico", "Banded DTW against 33 templates"], ["Shot", "pico", "Stroke, timing, power become a launch"],
+    ["Match", "pico", "Banded DTW against templates, then a stroke check"], ["Shot", "pico", "Stroke, timing, power become a launch"],
     ["Play", "pico", "Physics, rules, opponent, score at 100 Hz"], ["Snapshot", "pc", "JSON over USB at 20 Hz"],
     ["Render", "pc", "pygame draws with a 50 ms buffer"], ["Train", "pc", "Motion Lab records new templates"]];
   story("pipeline", {
@@ -311,6 +311,65 @@
     }
   });
 
+  // ---------- gate: Dec 10 benchmark. A motion walks through the stroke check ----------
+  // Thresholds and the close-call margin are from the firmware/config and PROMPT_LOG;
+  // the twist and compact-stroke meter values are illustrative.
+  function meter(id, value, max, fmt, state) {
+    var el = $(id);
+    el.style.setProperty("--fill", Math.min(100, value / max * 100).toFixed(1) + "%");
+    $(".mv", el).textContent = fmt(value);
+    el.classList.toggle("pass", state === "pass"); el.classList.toggle("fail", state === "fail");
+    el.classList.toggle("dim", state === "dim");
+  }
+  story("gate", {
+    update: function (p) {
+      var deg = function (v) { return v.toFixed(0) + "°"; }, ms = function (v) { return v.toFixed(0) + " ms"; }, mg = function (v) { return v.toFixed(4); };
+      var name, note, verdict, vcol, sub = "", sw = [0, "dim"], ac = [0, "dim"], mr = [0, "dim"], peakGone = p >= 0.64;
+      if (p < 0.12) {
+        name = "Ready pose"; note = "edge-on, head up, thin edge toward the screen"; verdict = "READY"; vcol = "#94a3b8"; sub = "press R to recenter";
+      } else if (p < 0.3) {
+        var t = ease(seg(p, 0.13, 0.26));
+        name = "Wrist twist"; note = "fast spin about the handle, little sweep";
+        sw = [5 * t, "fail"]; ac = [20 * t, "fail"];
+        verdict = "NO HIT"; vcol = "#ff8a3d"; sub = "fails both checks";
+      } else if (p < 0.48) {
+        var u = ease(seg(p, 0.31, 0.44));
+        name = "Compact forehand"; note = "short, but the blade really travels";
+        sw = [18 * u, u > 0.67 ? "pass" : "fail"]; ac = [70 * u, u > 0.64 ? "pass" : "fail"];
+        var ok = u > 0.67;
+        verdict = ok ? "FOREHAND" : "…"; vcol = ok ? "#10b981" : "#94a3b8"; sub = ok ? "passes the stroke check" : "";
+      } else if (p < 0.64) {
+        var w = ease(seg(p, 0.49, 0.6));
+        name = "Edge-on forehand"; note = "smash template scored almost as close";
+        sw = [18, "pass"]; ac = [70, "pass"]; mr = [0.0066 * w, "fail"];
+        verdict = "UNKNOWN"; vcol = "#ff8a3d"; sub = "margin 0.0066 < 0.015";
+      } else if (p < 0.8) {
+        name = "Same forehands, rescored"; note = "peak speed weight 0.05 → 0";
+        verdict = "+1"; vcol = "#d9f24a"; sub = "forehand recovered";
+      } else {
+        name = "10 recorded checks"; note = "2 per stroke, 4 forehands";
+        verdict = "0"; vcol = "#10b981"; sub = "extra hits";
+      }
+      meter("#mSweep", sw[0], 24, deg, sw[1]);
+      meter("#mAccel", ac[0], 90, ms, ac[1]);
+      meter("#mMargin", mr[0], 0.03, mg, mr[1]);
+      $("#gateName").textContent = name; $("#gateNote").textContent = note;
+      var v = $("#gateVerdict"); v.innerHTML = verdict + (sub ? "<small>" + sub + "</small>" : ""); v.style.color = vcol;
+      $("#gateWeights").classList.toggle("dim", p < 0.64);
+      $("#wPeak").classList.toggle("gone", peakGone);
+      $("#wPeak b").textContent = peakGone ? "0" : "0.05";
+      // Results grid fills one dot at a time.
+      var dots = $$("#gateTrials i"), shown = Math.round(seg(p, 0.8, 0.95) * dots.length), hits = 0;
+      dots.forEach(function (d, i) {
+        var on = i < shown, good = d.dataset.ok === "1";
+        d.className = on ? (good ? "ok" : "miss") : "";
+        if (on && good) hits++;
+      });
+      $("#gateTrials").classList.toggle("dim", p < 0.8);
+      $("#gateSum").innerHTML = hits + " / " + dots.length + "<small>recognised · no extra hits</small>";
+    }
+  });
+
   // ---------- timing: the ball rides along the hit window ----------
   var ZONES = [[-750, -610, 0.06, COL.grey], [-610, -200, 0.35, COL.orange], [-200, -45, 0.65, COL.cyan],
     [-45, 45, 1.05, COL.ball], [45, 200, 0.65, COL.cyan], [200, 560, 0.35, COL.orange], [560, 700, 0.06, COL.grey]];
@@ -366,7 +425,7 @@
   // ---------- results: pillars rise and count ----------
   var PILLARS = [[199.66, 2, " Hz", "paddle 1 sampling", 3 * 199.66 / 200, COL.cyan], [200.38, 2, " Hz", "paddle 2 sampling", 3 * 200.38 / 200, COL.cyan],
     [0, 0, "", "I²C errors", 0.03, COL.green], [0, 0, "", "game overruns", 0.03, COL.green],
-    [99, 0, "", "tests passing", 2.3, COL.ball], [33, 0, "", "templates", 1.4, COL.purple]];
+    [104, 0, "", "tests passing", 2.4, COL.ball], [33, 0, "", "templates", 1.4, COL.purple]];
   story("numbers", {
     build: function (sc) {
       sc.set({ yaw: -25, pitch: 20, dist: 13, target: [0, 0, 1.3], near: 0.05, far: 300, fit: 1.6 });

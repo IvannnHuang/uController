@@ -1174,3 +1174,9 @@ The native launch handoff now honors the recorded-database flag when switching t
 **Files:** Pending PICOL-ball source, tests, documentation and plans.
 
 **Tests:** Ran the light suite and documentation checker before committing.
+
+## Report site: Dec 10 benchmark story, 2026-12-10
+**Prompt:** Pull the latest code and update the project web page for the demo showcase. Keep the scroll-driven design and apply the same changes to the portfolio page.
+**Summary:** Added a scroll story to `report/web` (#gate, "Not every twist is a swing"). It shows the edge-on ready pose, the forehand/backhand stroke check (12 degree sweep or 45 ms of acceleration change of 0.12 g or more), the forehand/smash margin, the removed peak-speed term, and the 8 of 10 recorded checks with no extra hits. Updated the intro, matching equation, what-runs-where table (audio), tricky parts, what-did-not-work, accuracy card, test counts (104) and conclusions. Published with `tools/publish_portfolio.py`.
+**Files:** report/web/index.html, report/web/report.css, report/web/report.js, PROMPT_LOG.md; portfolio picolball.html and assets/picolball/report.{css,js} (not committed).
+**Tests:** `node --check report.js` passed. Headless Chrome at 1280 and 500 px: every phase of the new story renders, no script errors, no sideways scrolling. Python light tests not run (web-only change; Windows venv).

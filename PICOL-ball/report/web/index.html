@@ -88,7 +88,7 @@
 <!-- INTRODUCTION -->
 <section class="section" id="intro" data-nav="intro">
   <div class="wrap">
-    <p class="draft"><b>Draft · 2026-12-04.</b> Orange <mark class="todo">TODO</mark> boxes mark what is still missing.</p>
+    <p class="draft"><b>Draft · updated 2026-12-10.</b> Orange <mark class="todo">TODO</mark> boxes mark what is still missing.</p>
     <span class="kick">Project introduction</span>
     <h2>Real swings. <span class="grad">No camera.</span></h2>
     <p class="lede">A 3D-printed paddle with a Raspberry Pi Pico W and an MPU-6050 that recognises forehands, backhands, smashes and dinks, and plays pickleball against you.</p>
@@ -101,7 +101,8 @@
     <ul class="tight">
       <li><b>You pick</b> the stroke; <b>timing</b> sets how clean; <b>swing speed</b> sets pace and depth.</li>
       <li>The paddle moves to the ball for you: an IMU can't measure position (drift story below).</li>
-      <li>The PC only draws; the Pico decides every hit and point.</li>
+      <li>The PC only draws (and plays a <b>different hit sound</b> for each stroke); the Pico decides every hit and point.</li>
+      <li><b>New Dec 10:</b> an edge-on ready pose and a stroke check that ignores wrist twists (story below).</li>
     </ul>
   </div>
 </section>
@@ -193,8 +194,8 @@
         <p>Mahony-style proportional feedback [7], paused during swings.</p></div>
       <div class="mcard"><h4>Swing matching (DTW)</h4>
         <math display="block"><mi>D</mi><mo>(</mo><mi>i</mi><mo>,</mo><mi>j</mi><mo>)</mo><mo>=</mo><mfrac><mrow><mo>‖</mo><msub><mi>S</mi><mi>i</mi></msub><mo>−</mo><msub><mi>T</mi><mi>j</mi></msub><mo>‖</mo></mrow><msqrt><mn>6</mn></msqrt></mfrac><mo>+</mo><mo>min</mo><mrow><mo>{</mo><mi>D</mi><mo>(</mo><mi>i</mi><mo>−</mo><mn>1</mn><mo>,</mo><mi>j</mi><mo>)</mo><mo>,</mo><mi>D</mi><mo>(</mo><mi>i</mi><mo>,</mo><mi>j</mi><mo>−</mo><mn>1</mn><mo>)</mo><mo>,</mo><mi>D</mi><mo>(</mo><mi>i</mi><mo>−</mo><mn>1</mn><mo>,</mo><mi>j</mi><mo>−</mo><mn>1</mn><mo>)</mo><mo>}</mo></mrow></math>
-        <math display="block"><mi>s</mi><mo>=</mo><mfrac><mrow><mi>D</mi><mo>(</mo><mn>20</mn><mo>,</mo><mn>20</mn><mo>)</mo></mrow><mn>20</mn></mfrac><mo>+</mo><mn>0.05</mn><mrow><mo>|</mo><mi>ln</mi><mfrac><msub><mi>p</mi><mi>S</mi></msub><msub><mi>p</mi><mi>T</mi></msub></mfrac><mo>|</mo></mrow><mo>+</mo><mn>0.05</mn><mrow><mo>|</mo><mi>ln</mi><mfrac><msub><mi>d</mi><mi>S</mi></msub><msub><mi>d</mi><mi>T</mi></msub></mfrac><mo>|</mo></mrow></math>
-        <p>20 points × 6 channels, band |i − j| ≤ 6 [8]. Too far from every template means no hit.</p></div>
+        <math display="block"><mi>s</mi><mo>=</mo><mfrac><mrow><mi>D</mi><mo>(</mo><mn>20</mn><mo>,</mo><mn>20</mn><mo>)</mo></mrow><mn>20</mn></mfrac><mo>+</mo><mn>0.05</mn><mrow><mo>|</mo><mi>ln</mi><mfrac><msub><mi>d</mi><mi>S</mi></msub><msub><mi>d</mi><mi>T</mi></msub></mfrac><mo>|</mo></mrow></math>
+        <p>20 points × 6 channels, band |i − j| ≤ 6 [8]. Too far from every template, or too close to a second one, means no hit. Since Dec 10 peak speed is not scored; it only sets shot power.</p></div>
       <div class="mcard"><h4>Shot solver</h4>
         <math display="block"><msub><mi>v</mi><mi>z</mi></msub><mo>=</mo><msqrt><mn>2</mn><mi>g</mi><mo>(</mo><mi>h</mi><mo>−</mo><msub><mi>z</mi><mn>0</mn></msub><mo>)</mo></msqrt><mo>,</mo><mspace width="0.6em"></mspace><msub><mi>t</mi><mi>f</mi></msub><mo>=</mo><mfrac><msub><mi>v</mi><mi>z</mi></msub><mi>g</mi></mfrac><mo>+</mo><msqrt><mfrac><mrow><mn>2</mn><mo>(</mo><mi>h</mi><mo>−</mo><mi>r</mi><mo>)</mo></mrow><mi>g</mi></mfrac></msqrt><mo>,</mo><mspace width="0.6em"></mspace><msub><mi>v</mi><mrow><mi>x</mi><mi>y</mi></mrow></msub><mo>=</mo><mfrac><mi>d</mi><msub><mi>t</mi><mi>f</mi></msub></mfrac></math>
         <p>Each stroke picks a target and apex height <i>h</i>, raised until the arc clears the net.</p></div>
@@ -226,6 +227,46 @@
   </div>
 </section>
 <p class="wrap note">Real trials from <code>data/motion-training</code> (gyro speed, ready frame). The DTW view uses gyro speed only, for display.</p>
+
+<!-- GATE: Dec 10 motion detection benchmark. Scroll steps a motion through the stroke check. -->
+<section class="story" id="gate" style="--h:440vh">
+  <div class="stage">
+    <div class="stage-head"><span class="kick">Recognition · Dec 10 benchmark</span><h2>Not every twist <span>is a swing</span>.</h2></div>
+    <div class="stage-body">
+      <div class="gate">
+        <div class="gate-motion"><span class="gk">Motion</span><b id="gateName">Wrist twist</b><small id="gateNote">a quick face adjustment in the ready pose</small></div>
+        <div class="meter" id="mSweep"><span class="gk">Sweep ⟂ handle</span><div class="track"><i></i><em style="left:50%"></em></div><span class="mv">0°</span><span class="th">needs 12°</span></div>
+        <div class="meter" id="mAccel"><span class="gk">Sustained accel ≥ 0.12 g</span><div class="track"><i></i><em style="left:50%"></em></div><span class="mv">0 ms</span><span class="th">or 45 ms</span></div>
+        <div class="meter" id="mMargin"><span class="gk">Forehand vs smash margin</span><div class="track"><i></i><em style="left:50%"></em></div><span class="mv">0.000</span><span class="th">needs 0.015</span></div>
+        <div class="weights" id="gateWeights">
+          <span class="gk">Score terms</span>
+          <div><span>shape (DTW)</span><b>1</b></div><div><span>duration</span><b>0.05</b></div><div id="wPeak"><span>peak speed</span><b>0.05</b></div>
+        </div>
+        <p class="verdict" id="gateVerdict">NO HIT</p>
+        <div class="trials" id="gateTrials" aria-label="Ten recorded checks: forehand 2 of 4, backhand, smash and dink 2 of 2 each">
+          <span class="gk">Recorded checks, edge-on</span>
+          <div class="trow"><span>forehand</span><i data-ok="1"></i><i data-ok="0"></i><i data-ok="1"></i><i data-ok="0"></i></div>
+          <div class="trow"><span>backhand</span><i data-ok="1"></i><i data-ok="1"></i></div>
+          <div class="trow"><span>smash</span><i data-ok="1"></i><i data-ok="1"></i></div>
+          <div class="trow"><span>dink</span><i data-ok="1"></i><i data-ok="1"></i></div>
+          <p class="tsum" id="gateSum">0 / 10</p>
+        </div>
+      </div>
+    </div>
+    <p class="caption"></p>
+    <ol class="pills">
+      <li data-at="0" data-caption="Ready pose is now <b>edge-on</b>: head up, thin edge to the screen, like a real racket.">Ready</li>
+      <li data-at="0.12" data-caption="A <b>wrist twist</b> spins fast but barely sweeps: no hit.">Twist</li>
+      <li data-at="0.3" data-caption="A <b>compact forehand</b> clears the 12° sweep check: hit.">Stroke</li>
+      <li data-at="0.48" data-caption="Too close to <b>smash</b>? Call it <b>unknown</b>: no hit beats the wrong hit.">Close call</li>
+      <li data-at="0.64" data-caption="<b>Peak speed</b> leaves the score: shape decides the stroke, speed only sets power.">Speed out</li>
+      <li data-at="0.8" data-caption="<b>8 / 10</b> recorded checks, <b>zero</b> extra hits. Forehand is the weak spot.">Result</li>
+    </ol>
+    <div class="bar"><i></i></div>
+    <p class="hint">Keep scrolling</p>
+  </div>
+</section>
+<p class="wrap note">Forehand and backhand need ≥ 12° of rotation perpendicular to the handle <i>or</i> ≥ 45 ms of acceleration change ≥ 0.12 g; smash and dink keep their own path. The 8 / 10 used the same edge-on recordings that guided the tuning, so it is not an independent test; that build was not on the paddles yet. Twist and compact-stroke meter values are illustrative; the 0.0066 margin is a real missed forehand. Code: <code>firmware/sdk/motion.cpp</code>, <code>desktop/config.py</code>.</p>
 
 <!-- TIMING -->
 <section class="story" id="timing" style="--h:320vh">
@@ -286,6 +327,7 @@
       <tr><td>Link</td><td>USB CDC</td><td>JSON snapshots at 20 Hz; acked, numbered commands</td></tr>
       <tr><td>Display</td><td><code>desktop/device.py</code></td><td>pygame-ce render, 50 ms interpolation</td></tr>
       <tr><td>Two players</td><td><code>desktop/duel.py</code></td><td>Paddle 1 hosts; clock offsets for paddle 2</td></tr>
+      <tr><td>Audio</td><td><code>desktop/audio.py</code></td><td>Forehand, backhand, smash and dink sounds on each hit</td></tr>
       <tr><td>Training</td><td><code>desktop/training.py</code></td><td>Motion Lab: record, build, validate</td></tr>
     </table></div>
     <h3>Tricky parts</h3>
@@ -295,6 +337,8 @@
       <li><b>Exactly-once commands:</b> boot session + sequence numbers; heartbeat loss pauses and asks for a recenter.</li>
       <li><b>Python ↔ C++ parity:</b> differential tests against the desktop engine; one config exported to firmware with a hash check.</li>
       <li><b>Two clocks:</b> the PC estimates each board's offset so paddle 2's timing is judged fairly.</li>
+      <li><b>Wrist twists vs. swings:</b> a fast face adjustment crosses the gyro trigger, so forehand/backhand also need real sweep or sustained acceleration.</li>
+      <li><b>Which way is the screen?</b> Edge-on, the IMU can't tell the two edges apart, so the recenter prompt fixes which face points where.</li>
     </ul>
 
     <h3>Hardware</h3>
@@ -353,6 +397,7 @@
     <div class="timeline">
       <div><h4>Position tracking</h4><p>Double integration drifted metres in seconds.</p></div>
       <div><h4>Threshold stroke labels</h4><p>Replaced by recorded templates that adapt to each player.</p></div>
+      <div><h4>Speed in the stroke score</h4><p>Close forehands lost to smash; dropping the speed term recovered one. Speed now only sets power (Dec 10).</p></div>
       <div><h4>Face-angle aiming</h4><p>Replaced by stroke + timing + strength (Dec 3).</p></div>
       <div><h4>MicroPython runtime</h4><p>Missed the 200 Hz budget; ported to C++.</p></div>
       <div><h4>CAD lids</h4><p>Bolt-on head (no M2 bolts), slide and snap lids, slits, loose pins → one piece with a solid hinged lid.</p></div>
@@ -362,7 +407,7 @@
     <ul class="tight">
       <li><b>Tools:</b> Anthropic Claude (Claude Code) and OpenAI GPT models. <mark class="todo">TODO: exact products</mark></li>
       <li><b>Did:</b> plan reviews, firmware port, desktop game, tests, CAD scripts, docs, this site. The team made every design decision.</li>
-      <li><b>Checked by:</b> 99 automated tests, smoke runs, on-board measurements; every session logged in <code>PROMPT_LOG.md</code> (~80 entries).</li>
+      <li><b>Checked by:</b> 104 automated tests, smoke runs, on-board measurements; every session logged in <code>PROMPT_LOG.md</code> (~80 entries).</li>
       <li><b>Went wrong:</b> pins and registers quoted from memory (now checked against the datasheet); an assistant substituted its own lid design.</li>
     </ul>
     <p><mark class="todo">TODO: each member's own AI notes</mark></p>
@@ -429,7 +474,7 @@
     <ol class="pills">
       <li data-at="0" data-caption="Both paddles sampled the real IMU while running synthetic rallies.">Sampling</li>
       <li data-at="0.3" data-caption="<b>Zero</b> I²C errors, <b>zero</b> game-loop overruns.">Reliability</li>
-      <li data-at="0.56" data-caption="Software checks and the stroke database.">Software</li>
+      <li data-at="0.56" data-caption="<b>104</b> software checks and the stroke database.">Software</li>
     </ol>
     <div class="bar"><i></i></div>
     <p class="hint">Keep scrolling</p>
@@ -446,7 +491,7 @@
     <p class="note">60 s, both boards with real IMUs, Dec 4 2026. Synthetic swings: timing under load, not recognition accuracy. <mark class="todo">TODO: scope traces (I²C, loop GPIO)</mark></p>
     <div class="cards">
       <div class="card"><span class="tag">Speed</span><h4>200 / 100 / 20 Hz</h4><p>Sample / game / snapshot rates; 50 ms display buffer. End-to-end latency <b>not measured yet</b>. <mark class="todo">TODO slow-mo video</mark></p></div>
-      <div class="card"><span class="tag">Accuracy</span><h4>33 / 33, 3 false triggers</h4><p>Training cross-validation; recovery motions triggered 3 strokes. Not independent. <mark class="todo">TODO fresh validation set</mark></p></div>
+      <div class="card"><span class="tag">Accuracy</span><h4>8 / 10, 0 extra hits</h4><p>Dec 10, edge-on recordings: forehand 2 / 4, others 2 / 2. These trials also guided tuning, so not independent. <mark class="todo">TODO fresh validation set</mark></p></div>
       <div class="card"><span class="tag">Safety</span><h4>Low voltage, no battery</h4><p>USB 5 V / 3.3 V logic; rounded, closed grip; heartbeat loss pauses play. <mark class="todo">TODO strap, play area</mark></p></div>
       <div class="card"><span class="tag">Usability</span><h4>Gentle start</h4><p>Rally pace ramps to 1.57× from 5–45 s, resets each point; serves wait for you. <mark class="todo">TODO new-player test</mark></p></div>
     </div>
@@ -458,7 +503,7 @@
   <div class="wrap">
     <span class="kick">Conclusions</span>
     <h2>What we learned</h2>
-    <p>Goal: a new player rallies 3 returns. Timing budget met on both boards; recognition, game and two-player run on the Pico. Physical acceptance is next. <mark class="todo">TODO verdict after demo</mark></p>
+    <p>Goal: a new player rallies 3 returns. Timing budget met on both boards; recognition, game and two-player run on the Pico. Dec 10: edge-on firmware on both paddles, wrist twists rejected, 8 / 10 on recorded checks; forehand vs smash is the last close call. <mark class="todo">TODO verdict after demo</mark></p>
     <p><b>Next time:</b> drop position tracking sooner, start in C++, collect multi-player validation data from day one, build a latency GPIO pulse into the firmware.</p>
     <div class="two">
       <div><h3>Standards</h3>
