@@ -15,6 +15,7 @@ from .court_art import tint
 SEED = 7
 GROUND = (60, 72, 78)        # paved concourse
 RISER = (36, 47, 60)
+WALL = (30, 39, 51)
 PLANK = (58, 71, 86)
 STEEL = (78, 92, 104)
 BANNER = (28, 92, 105)
@@ -25,7 +26,7 @@ HAIRS = ((52, 40, 38), (92, 60, 42), (176, 136, 80), (40, 40, 48), (150, 150, 15
 SHIRTS = ((228, 96, 92), (92, 156, 232), (246, 200, 84), (110, 200, 150), (200, 130, 220),
           (240, 240, 240), (64, 72, 96), (255, 150, 70))
 MUTE = .72                  # spectators stay darker than the court, players and ball
-BACK_ROWS, SIDE_ROWS = 4, 3
+BACK_ROWS, SIDE_ROWS = 4, 5
 SEAT_GAP = .55
 GROUPS = 3                  # reactions ripple through three seat groups
 RIPPLE_S = .1
@@ -34,6 +35,7 @@ HUD_CLEAR = 84              # display px at the top kept free of spectators for 
 
 HW, HL = C.COURT_W / 2, C.HALF_L
 FENCE_Y = HL + 2.8          # matches Renderer.court()
+NEAR_Y = -HL - 6.0          # side stands run on past the bottom of the view, toward the camera
 
 
 def back_row(k):
@@ -44,6 +46,12 @@ def back_row(k):
 def side_row(k, sign):
     """(x, seat z) of side-stand row k on the left (-1) or right (+1)."""
     return sign * (HW + 3.4 + .8 * k), .45 + .5 * k
+
+
+OUTER_X = side_row(SIDE_ROWS - 1, 1)[0] + .4    # outer edge of the side stands; back stands span it too
+BACK_Y = back_row(BACK_ROWS - 1)[0] + .55       # rear edge of the back stands
+SIDE_FAR_Y = back_row(0)[0] - .4                # side stands reach back to meet the back stands
+WALL_Z = side_row(SIDE_ROWS - 1, 1)[1] + .35    # low outer wall: hides the ground beyond, keeps the sky
 
 
 @lru_cache(maxsize=1)
@@ -58,14 +66,14 @@ def spectators():
                           rng.randrange(GROUPS)))
     for k in reversed(range(BACK_ROWS)):
         y, z = back_row(k)
-        count = int((2 * (HW + 3) - .4) / SEAT_GAP)
+        count = int((2 * OUTER_X - .4) / SEAT_GAP)
         for i in range(count):
-            person("back", -HW - 2.8 + SEAT_GAP * (i + .5) + rng.uniform(-.06, .06), y, z)
+            person("back", -OUTER_X + .2 + SEAT_GAP * (i + .5) + rng.uniform(-.06, .06), y, z)
     for sign in (-1, 1):
         for k in reversed(range(SIDE_ROWS)):
             x, z = side_row(k, sign)
-            y = FENCE_Y - .4
-            while y > -2.0:
+            y = SIDE_FAR_Y - .3
+            while y > NEAR_Y:
                 person("left" if sign < 0 else "right", x, y + rng.uniform(-.06, .06), z)
                 y -= SEAT_GAP
     return tuple(crowd)
@@ -73,8 +81,7 @@ def spectators():
 
 def draw_ground(r):
     """Concourse under the stands, so they stand on something."""
-    r.poly([(-HW - 9, -HL - 3, 0), (HW + 9, -HL - 3, 0), (HW + 9, FENCE_Y + 6, 0), (-HW - 9, FENCE_Y + 6, 0)],
-           GROUND)
+    r.poly([(-OUTER_X, NEAR_Y, 0), (OUTER_X, NEAR_Y, 0), (OUTER_X, BACK_Y, 0), (-OUTER_X, BACK_Y, 0)], GROUND)
 
 
 def _spectator(r, person):
@@ -101,25 +108,45 @@ def _spectator(r, person):
 def draw_back_stands(r):
     """Bleachers behind the back fence; call before the fence so it hides their base."""
     crowd = [p for p in spectators() if p[0] == "back"]
+    x = OUTER_X
     for k in reversed(range(BACK_ROWS)):
         y, z = back_row(k)
         low = back_row(k - 1)[1] if k else 0.0
-        r.poly([(-HW - 3, y - .35, low), (HW + 3, y - .35, low), (HW + 3, y - .35, z), (-HW - 3, y - .35, z)], RISER)
-        r.poly([(-HW - 3, y - .35, z), (HW + 3, y - .35, z), (HW + 3, y + .55, z), (-HW - 3, y + .55, z)], PLANK)
+        r.poly([(-x, y - .35, low), (x, y - .35, low), (x, y - .35, z), (-x, y - .35, z)], RISER)
+        r.poly([(-x, y - .35, z), (x, y - .35, z), (x, y + .55, z), (-x, y + .55, z)], PLANK)
         for person in crowd:
             if abs(person[2] - y) < .2:
                 _spectator(r, person)
 
 
+def _light_towers(r):
+    """Light towers just outside the far corners of the stands; the outer walls hide their base."""
+    for sign in (-1, 1):
+        x, y = sign * (OUTER_X + .3), FENCE_Y - 1
+        r.line((x, y, 0), (x, y, 4.4), STEEL, 3)
+        for i in range(4):
+            lamp = r.cam.scale((x + (i - 1.5) * .3, y, 4.5), .13)
+            if lamp:
+                glow = pygame.Surface((lamp[2] * 8, lamp[2] * 8), pygame.SRCALPHA)
+                pygame.draw.circle(glow, (*LAMP, 40), (lamp[2] * 4, lamp[2] * 4), lamp[2] * 4)
+                r.screen.blit(glow, (lamp[0] - lamp[2] * 4, lamp[1] - lamp[2] * 4))
+                pygame.draw.circle(r.screen, LAMP, lamp[:2], lamp[2])
+
+
 def draw_side_stands(r):
+    """Bleachers along both sidelines, from the back stands to past the bottom of the view."""
+    far, near = SIDE_FAR_Y, NEAR_Y
+    _light_towers(r)
     for sign, stand in ((-1, "left"), (1, "right")):
         crowd = [p for p in spectators() if p[0] == stand]
+        wall = sign * OUTER_X
+        r.poly([(wall, BACK_Y, 0), (wall, near, 0), (wall, near, WALL_Z), (wall, BACK_Y, WALL_Z)], WALL)
         for k in reversed(range(SIDE_ROWS)):
             x, z = side_row(k, sign)
             low = side_row(k - 1, sign)[1] if k else 0.0
             inner, outer = x - sign * .4, x + sign * .4
-            r.poly([(inner, FENCE_Y, low), (inner, -2.3, low), (inner, -2.3, z), (inner, FENCE_Y, z)], RISER)
-            r.poly([(inner, FENCE_Y, z), (inner, -2.3, z), (outer, -2.3, z), (outer, FENCE_Y, z)], PLANK)
+            r.poly([(inner, far, low), (inner, near, low), (inner, near, z), (inner, far, z)], RISER)
+            r.poly([(inner, far, z), (inner, near, z), (outer, near, z), (outer, far, z)], PLANK)
             for person in sorted((p for p in crowd if abs(p[1] - x) < .2), key=lambda p: -p[2]):
                 _spectator(r, person)
 
@@ -150,17 +177,7 @@ def draw_banner(r):
 
 
 def draw_props(r):
-    """Light towers, umpire chair at the net post, and a bench with a ball basket."""
-    for sign in (-1, 1):            # light towers behind the outer corners of the side stands
-        x, y = sign * (HW + 6.2), FENCE_Y - 1
-        r.line((x, y, 0), (x, y, 4.4), STEEL, 3)
-        for i in range(4):
-            lamp = r.cam.scale((x + (i - 1.5) * .3, y, 4.5), .13)
-            if lamp:
-                glow = pygame.Surface((lamp[2] * 8, lamp[2] * 8), pygame.SRCALPHA)
-                pygame.draw.circle(glow, (*LAMP, 40), (lamp[2] * 4, lamp[2] * 4), lamp[2] * 4)
-                r.screen.blit(glow, (lamp[0] - lamp[2] * 4, lamp[1] - lamp[2] * 4))
-                pygame.draw.circle(r.screen, LAMP, lamp[:2], lamp[2])
+    """Umpire chair at the net post, and a bench with a ball basket."""
     # Umpire chair beside the left net post, with the umpire looking across the net.
     x = -C.NET_POST_X - .6
     for dx in (-.25, .25):

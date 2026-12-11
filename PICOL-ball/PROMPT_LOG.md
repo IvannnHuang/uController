@@ -1646,3 +1646,16 @@ The proposal covers:
 **Summary:** Added a scroll story (#rally, "One rally, step by step") after the game story, with a nav link. A JS port of `ball_step`, `solve_launch` and the contact rule (firmware constants) simulates one point on side and top court views. Ten steps: clocks, CPU shot, contact prediction, paddle auto-move, flight and net check, bounce, swing detection (gyro inset), timing grade and return, snapshot to the PC (50 ms late copy), CPU reply. A Pico (C++) vs PC (Python) panel lights the active tasks and shows the real code for each step. Also fixed double-spaced code blocks in the math cards.
 **Files:** report/web/index.html, report/web/report.css, report/web/report.js, PROMPT_LOG.md; portfolio picolball.html and assets/picolball/report.{css,js} (not committed).
 **Tests:** `node --check report.js` passed. Headless Chrome at 500 and 1280 px: every step screenshotted, no script errors, no sideways scrolling.
+
+## Bleachers to the screen edge, 2026-12-10
+**Prompt:** extend the bleachers background so it continues to the edge of the screen
+**Summary:** The side stands ended halfway down the court and only reached part of the way out, so the bare concourse and the tree line showed beside and below them. In desktop/venue_art.py:
+- The side stands now have 5 rows (was 3).
+- They run from the back stands (`SIDE_FAR_Y`) to 6 m past the near baseline (`NEAR_Y`), which is below the bottom of every view.
+- A low outer wall (`WALL_Z`, just above the top row) hides the ground beyond them, and the sky, sun and clouds still show above.
+- The back stands are widened to the stands' outer edge (`OUTER_X`) to close the far corners.
+- The light towers moved just outside the walls and are drawn before them, so the walls hide their bases.
+
+There are 462 spectators (was 177). The view rebuilds once per window size: about 140 ms at 1280x720 and 570 ms at 2560x1369.
+**Files:** desktop/venue_art.py, docs/plans/M1-P2-venue-audience.md, docs/log/2026-12.md, PROMPT_LOG.md.
+**Tests:** 168 light tests pass. The 600-frame smoke passes in all four demo modes. Checked rendered frames: solo and 2v2 at 1280x720 and 2560x1369, and split panes at 640x720.
