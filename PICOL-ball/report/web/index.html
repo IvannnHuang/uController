@@ -18,7 +18,7 @@
   <nav id="nav">
     <a href="#intro">Intro</a>
     <a href="#rally">Live rally</a>
-    <a href="#design">Design</a>
+    <a href="#pipeline">Design</a>
     <a href="#build">Build</a>
     <a href="#model">3D model</a>
     <a href="#conclusions">Conclusions</a>
@@ -93,14 +93,14 @@
     <p class="lede">A 3D-printed paddle with a Raspberry Pi Pico W and an MPU-6050. It reads the timing, force and direction of your swing and plays pickleball with you: solo, head-to-head, or two paddles against two CPU players.</p>
     <div class="facts">
       <div><b>200 Hz</b><span>motion sampling</span></div>
-      <div><b>3</b><span>modes: solo, versus, 2v2</span></div>
+      <div><b>C</b><span>on the microcontroller</span></div>
       <div><b>100%</b><span>game logic on the Pico</span></div>
       <div><b>1–2</b><span>balls in play</span></div>
     </div>
     <ul class="tight">
       <li><b>Timing</b> sets how clean the hit is, <b>force</b> sets pace and depth, and <b>direction</b> picks forehand, backhand, smash or dink.</li>
-      <li>The paddle moves to the ball for you, because an IMU can't measure position (drift story below).</li>
-      <li>The Pico decides every hit and point. The PC only draws the court, crowd and cartoon players, and plays a hit sound for each stroke.</li>
+      <li>The paddle moves to the ball for you, because an IMU can't measure position (see What did not work).</li>
+      <li><b>The heart of the project is C on the Pico W:</b> reading the sensor, tracking the paddle, spotting swings and running the whole game. The PC (Python) only draws the court and players and plays sounds.</li>
     </ul>
   </div>
 </section>
@@ -159,7 +159,7 @@
     <p class="hint">Keep scrolling</p>
   </div>
 </section>
-<p class="wrap note">A simulated point using the firmware's constants: gravity scaled for a 30% slower arcade ball, 240 physics steps a second, bounce 0.62 / 0.85, paddle 5 m/s, CPU 3.6 m/s, contact at 0.9 m on the way down. The shot targets and the swing curve are chosen for the demo; the code beside it is copied from <code>firmware/sdk/game.cpp</code>, <code>motion.cpp</code>, <code>main.cpp</code> and <code>desktop/device.py</code>.</p>
+<p class="wrap note">A simulated point using the firmware's constants: gravity scaled for a 30% slower arcade ball, 240 physics steps a second, bounce 0.62 / 0.85, paddle 5 m/s, CPU 3.6 m/s, contact at 0.9 m on the way down. The shot targets and the swing curve are chosen for the demo; the code beside it is copied from <code>firmware/sdk/game.c</code>, <code>motion.c</code>, <code>main.c</code> and <code>desktop/device.py</code>.</p>
 
 <!-- PIPELINE: 2D block diagram, scroll moves a sample through it -->
 <section class="story" id="pipeline" style="--h:520vh" data-nav="design">
@@ -183,15 +183,6 @@
     </ol>
     <div class="bar"><i></i></div>
     <p class="hint">Keep scrolling</p>
-  </div>
-</section>
-
-<!-- RATIONALE -->
-<section class="section" id="design">
-  <div class="wrap">
-    <span class="kick">High level design · rationale</span>
-    <h2>Why a <span class="grad">paddle</span>?</h2>
-    <p>Pickleball has a few clear strokes, which suits motion sensing. Motion sports games exist (e.g. Wii tennis); we wanted everything, from sensor driver to rules, on a microcontroller we programmed.</p>
   </div>
 </section>
 
@@ -243,7 +234,7 @@
     <p class="hint">Keep scrolling</p>
   </div>
 </section>
-<p class="wrap note">The curve is a sketch of one forehand; the paddle angle on the left is its turn speed added up over time. The thresholds and direction sectors are the game's real settings (<code>desktop/config.py</code>), and the swing is read on the Pico in <code>firmware/sdk/motion.cpp</code>.</p>
+<p class="wrap note">The curve is a sketch of one forehand; the paddle angle on the left is its turn speed added up over time. The thresholds and direction sectors are the game's real settings (<code>desktop/config.py</code>), and the swing is read on the Pico in <code>firmware/sdk/motion.c</code>.</p>
 
 <!-- TIMING -->
 <section class="story" id="timing" style="--h:340vh">
@@ -306,7 +297,7 @@
     <h2>What we gave up, <span>and why</span>.</h2>
     <div class="cards">
       <div class="card"><span class="tag">Where</span><h4>All logic on the Pico</h4><p>PC hiccups can't change a point.</p></div>
-      <div class="card"><span class="tag">Language</span><h4>C over MicroPython</h4><p>MicroPython couldn't keep 200 Hz.</p></div>
+      <div class="card"><span class="tag">Language</span><h4>C on the Pico, Python on the PC</h4><p>The project is about the microcontroller, so everything that decides a point is in C.</p></div>
       <div class="card"><span class="tag">Sensing</span><h4>Orientation, not position</h4><p>The paddle moves itself; easier for beginners.</p></div>
       <div class="card"><span class="tag">Hits</span><h4>Timing over recognition</h4><p>A misread stroke never costs a point.</p></div>
       <div class="card"><span class="tag">Build</span><h4>One printed piece</h4><p>No bolts; the lid hinges on pegs.</p></div>
@@ -320,13 +311,13 @@
     <span class="kick">Program and hardware design</span>
     <h2>What runs <span>where</span>.</h2>
     <div class="arch" role="img" aria-label="Diagram: the Pico W in each paddle runs sensing, swing detection and the game in C; it sends snapshots over USB to the PC, which runs Python for display, sound, the second-paddle relay and Motion Lab">
-      <div class="abox pico"><span class="gk">Pico W · C · in each paddle</span>
-        <div class="amod"><b>main.cpp</b><span>Reads the sensor 200× a second; USB link</span></div>
-        <div class="amod"><b>motion.cpp</b><span>Orientation, swing detection, Dynamic Time Warping</span></div>
-        <div class="amod"><b>game.cpp</b><span>Ball physics, rules, CPU players, score, 100× a second</span></div>
+      <div class="abox pico"><span class="gk">Pico W · C · in each paddle · the core of the project</span>
+        <div class="amod"><b>main.c</b><span>Reads the sensor 200× a second; USB link</span></div>
+        <div class="amod"><b>motion.c</b><span>Orientation, swing detection, Dynamic Time Warping</span></div>
+        <div class="amod"><b>game.c</b><span>Ball physics, rules, CPU players, score, 100× a second</span></div>
       </div>
       <div class="alink"><span>snapshots, 20 / s</span><i class="r"></i><i class="l"></i><span>commands</span><em>USB</em></div>
-      <div class="abox pc"><span class="gk">PC · Python · next to the screen</span>
+      <div class="abox pc"><span class="gk">PC · Python · display only</span>
         <div class="amod"><b>device.py</b><span>Reads snapshots, smooths motion (50 ms)</span></div>
         <div class="amod"><b>render.py</b><span>Draws the court, crowd and players</span></div>
         <div class="amod"><b>audio.py</b><span>Hit and crowd sounds</span></div>
@@ -334,7 +325,7 @@
         <div class="amod"><b>training.py</b><span>Motion Lab: records swings</span></div>
       </div>
     </div>
-    <p class="note">With two paddles, both connect to the PC by USB; paddle 1 runs the match and paddle 2's swings are passed to it.</p>
+    <p class="note">Everything in the green box is our own C code on the Pico W. With two paddles, both connect to the PC by USB; paddle 1 runs the match and paddle 2's swings are passed to it.</p>
     <h3>Tricky parts</h3>
     <ul class="tight">
       <li><b>Never miss a sample:</b> Dynamic Time Warping against every recording takes longer than 5 ms, so the Pico checks one recording per loop pass.</li>
@@ -380,9 +371,11 @@
 
     <h3>Borrowed code and designs</h3>
     <ul class="tight">
-      <li>Pico SDK 2.2.0 (BSD-3); pygame-ce (LGPL), pyserial (BSD); CadQuery (Apache-2.0), trimesh (MIT).</li>
+      <li><b>C library (on the Pico):</b> Raspberry Pi Pico SDK 2.2.0 (BSD-3), for the Pico's I²C, timers and USB.</li>
+      <li><b>Python libraries (PC only):</b> pygame-ce (LGPL) and pyserial (BSD) helped us build the game window, sounds and USB reader; CadQuery (Apache-2.0) and trimesh (MIT) helped us design the 3D-printed paddle.</li>
       <li><b>Lab 3 (1D PID helicopter)</b> shaped this project. There we first brought up the MPU-6050 over I²C and fused gyro and accelerometer with a complementary filter (trust the gyro short-term, let gravity correct it slowly). PICOL-ball's orientation tracking is the 3D version of that idea, and Lab 3's fixed-rate sample loop set the pattern for our 200 Hz loop.</li>
-      <li>Mahony filter [7] and Sakoe-Chiba Dynamic Time Warping [8], implemented ourselves.</li>
+      <li><b>Mahony filter [7]</b>, written by us in C. The gyroscope is quick but slowly wanders off, like a compass that drifts. Gravity always points down but is jumpy. The filter mixes the two so the Pico always knows which way the paddle is tilted.</li>
+      <li><b>Dynamic Time Warping [8]</b>, written by us in C. Two people can do the same swing, one a little slower. It stretches and squeezes the swings in time until they line up, then checks how alike their shapes are.</li>
     </ul>
 
     <h3>What did not work</h3>
@@ -391,7 +384,6 @@
       <div><h4>Threshold stroke labels</h4><p>Replaced by recorded swings.</p></div>
       <div><h4>Hits gated on recognition</h4><p>A forehand that looked like a smash was rejected and lost the point. Hits now come from timing and force.</p></div>
       <div><h4>Face-angle aiming</h4><p>Replaced by stroke + timing + strength.</p></div>
-      <div><h4>MicroPython runtime</h4><p>Missed the 200 Hz budget; rewritten in C.</p></div>
       <div><h4>CAD lids</h4><p>Bolt-on head, slide and snap lids, loose pins → one piece with a solid hinged lid.</p></div>
     </div>
 
@@ -433,7 +425,9 @@
     <ul class="tight">
       <li><b>It works on the Pico:</b> sensing, swing reading and the whole game run at 200 Hz, for one or two players.</li>
       <li><b>Biggest lesson:</b> judge a hit by timing and force, not by naming the stroke first.</li>
-      <li><b>Next time:</b> drop position tracking sooner, start in C, record whole swings from day one, and measure latency.</li>
+      <li><b>Drift is crazy:</b> adding up acceleration twice put the paddle metres away within seconds.</li>
+      <li><b>Gyroscopes are hard (again):</b> after Lab 3 we still fought calibration, axis signs and slow wander.</li>
+      <li><b>Next time:</b> drop position tracking sooner, record whole swings from day one, and measure latency.</li>
     </ul>
     <div class="two">
       <div><h3>Standards</h3>

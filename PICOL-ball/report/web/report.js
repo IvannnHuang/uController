@@ -281,7 +281,7 @@
   });
 
   // ---------- rally: one simulated point, stepped by scroll ----------
-  // Physics is a port of firmware/sdk/game.cpp ball_step / solve_launch with desktop/config.py values.
+  // Physics is a port of firmware/sdk/game.c ball_step / solve_launch with desktop/config.py values.
   var RC = { G: 9.81 * 0.7 * 0.7, R: 0.037, REST: 0.62, FRIC: 0.85, DT: 1 / 240, NET_SIDE: 0.914, NET_MID: 0.864,
     W: 6.10, HALF_L: 6.705, KITCHEN: 2.13, CZ: 0.9, PLAYER_Y: -6.2, AI_Y: 6.0, PADDLE_V: 5.0, AI_V: 3.6 };
   function rSolve(pos, target, apex) {
@@ -310,7 +310,7 @@
     var s1 = rFly(cpuAt, rSolve(cpuAt, [-0.9, -3.2], 2.0), 0, path);           // CPU shot to you
     var hit = s1.at.slice(), n1 = path.length;
     var s2 = rFly(hit, rSolve(hit, [1.7, 3.0], 2.3), s1.end, path);            // your return
-    // Paddle and CPU move toward their predicted contact points, per axis, like toward() in game.cpp.
+    // Paddle and CPU move toward their predicted contact points, per axis, like toward() in game.c.
     var pad = [0, RC.PLAYER_Y], cpu = [0.8, RC.AI_Y], padAt = [], cpuAt2 = [];
     var padGoal = [hit[0], hit[1] - 0.06];
     path.forEach(function (s) {
@@ -330,35 +330,35 @@
   }
   var RSTEPS = [
     { k: ["imu", "fuse", "physics", "send", "recv", "draw"], c: [0, 1, 2], title: "One loop, three clocks",
-      code: "if (now >= game_at + 1000000 / C::DEVICE_GAME_HZ) {\n    uint64_t start = time_us_64();\n    float dt = (now - game_at) / 1e6f;\n    if (dt > .02f)\n        ++game_overruns;\n    game_at = now;",
-      file: "firmware/sdk/main.cpp · main loop (sensor read at 200 Hz, game at 100 Hz)" },
+      code: "if (now >= game_at + 1000000 / DEVICE_GAME_HZ) {\n    uint64_t start = time_us_64();\n    float dt = (now - game_at) / 1e6f;\n    if (dt > .02f)\n        ++game_overruns;\n    game_at = now;",
+      file: "firmware/sdk/main.c · main loop (sensor read at 200 Hz, game at 100 Hz)" },
     { k: ["cpu", "physics"], c: [1], title: "CPU aims its shot",
-      code: "target = {x, uniform(-7.4f, -4), 0};\napex = uniform(1.6f, 2.6f);\n...\nVec solve_launch(Vec pos, Vec target, float apex, float gravity) {\n    apex = std::max(apex, pos.z + .05f);\n    float vz = std::sqrt(2 * gravity * (apex - pos.z));",
-      file: "firmware/sdk/game.cpp · Game::ai_shot, solve_launch" },
+      code: "target = {x, uniform(-7.4f, -4), 0};\napex = uniform(1.6f, 2.6f);\n...\nVec solve_launch(Vec pos, Vec target, float apex, float gravity) {\n    apex = fmaxf(apex, pos.z + .05f);\n    float vz = sqrtf(2 * gravity * (apex - pos.z));",
+      file: "firmware/sdk/game.c · ai_shot, solve_launch" },
     { k: ["predict"], c: [1], title: "Predict the contact point",
-      code: "while (time < C::CONTACT_PREDICTION_S) {\n    Vec previous = ball.pos;\n    Collision event = ball_step(ball, C::PHYSICS_DT);\n    time += C::PHYSICS_DT;\n    ...\n    if (bounced && (time >= latest_ideal || (ball.vel.z <= 0 &&\n                    ball.pos.z <= C::CONTACT_Z) || ...))\n        return {true, time, ball.pos};",
-      file: "firmware/sdk/game.cpp · plan_contact" },
+      code: "while (time < CONTACT_PREDICTION_S) {\n    Vec previous = ball.pos;\n    Collision event = ball_step(ball, PHYSICS_DT);\n    time += PHYSICS_DT;\n    ...\n    if (bounced && (time >= latest_ideal || (ball.vel.z <= 0 &&\n                    ball.pos.z <= CONTACT_Z) || ...))\n        return {true, time, ball.pos};",
+      file: "firmware/sdk/game.c · plan_contact" },
     { k: ["move", "physics"], c: [1], title: "Slide the paddle there",
-      code: "goal = (follow ? ball.pos : contact.pos) -\n       Vec{0, C::BALL_R + C::PADDLE_DRAW_HALF_DEPTH, 0};\n...\nfloat step = flash > C::CONTACT_RECOVERY_S ? 0 : speed * dt;\npaddle = {toward(paddle.x, goal.x, step), toward(paddle.y, goal.y, step),\n          toward(paddle.z, goal.z, step)};",
-      file: "firmware/sdk/game.cpp · Game::move_paddle" },
+      code: "goal = (follow ? ball.pos : contact.pos) -\n       Vec{0, BALL_R + PADDLE_DRAW_HALF_DEPTH, 0};\n...\nfloat step = flash > CONTACT_RECOVERY_S ? 0 : speed * dt;\npaddle = {toward(paddle.x, goal.x, step), toward(paddle.y, goal.y, step),\n          toward(paddle.z, goal.z, step)};",
+      file: "firmware/sdk/game.c · move_paddle" },
     { k: ["physics", "rules", "move"], c: [1], title: "Gravity and the net",
-      code: "if (!ball.rolling)\n    vel.z -= ball.gravity * dt;\nVec next = pos + vel * dt;\nif ((pos.y < 0) != (next.y < 0) && std::fabs(pos.x) < C::NET_POST_X) {\n    ...\n    if (z - C::BALL_R < net_height(x)) {\n        event.net = true;",
-      file: "firmware/sdk/game.cpp · ball_step" },
+      code: "if (!ball.rolling)\n    vel.z -= ball.gravity * dt;\nVec next = pos + vel * dt;\nif ((pos.y < 0) != (next.y < 0) && fabsf(pos.x) < NET_POST_X) {\n    ...\n    if (z - BALL_R < net_height(x)) {\n        event.net = true;",
+      file: "firmware/sdk/game.c · ball_step" },
     { k: ["physics", "rules"], c: [1], title: "Bounce",
-      code: "if (next.z < C::BALL_R && vel.z < 0) {\n    next.z = C::BALL_R;\n    event.bounce = true;\n    event.position = next;\n    vel.z = -vel.z * C::RESTITUTION;\n    vel.x *= C::BOUNCE_FRICTION;\n    vel.y *= C::BOUNCE_FRICTION;",
-      file: "firmware/sdk/game.cpp · ball_step" },
+      code: "if (next.z < BALL_R && vel.z < 0) {\n    next.z = BALL_R;\n    event.bounce = true;\n    event.position = next;\n    vel.z = -vel.z * RESTITUTION;\n    vel.x *= BOUNCE_FRICTION;\n    vel.y *= BOUNCE_FRICTION;",
+      file: "firmware/sdk/game.c · ball_step" },
     { k: ["imu", "fuse", "detect"], c: [0], title: "Find the forward swing",
-      code: "if (!track.active) {\n    if (now < swing_refractory || magnitude < C::SWING_START_DPS)\n        return {};\n    ...\nif (magnitude > track.peak) {\n    track.peak = magnitude;\n    track.peak_time = now;\n...\nif (magnitude >= track.peak * C::SWING_END_FRACTION &&\n    now - track.start < C::SWING_MAX_S)\n    return {};",
-      file: "firmware/sdk/motion.cpp · Motion::detect" },
+      code: "if (!track.active) {\n    if (now < swing_refractory || magnitude < SWING_START_DPS)\n        return {};\n    ...\nif (magnitude > track.peak) {\n    track.peak = magnitude;\n    track.peak_time = now;\n...\nif (magnitude >= track.peak * SWING_END_FRACTION &&\n    now - track.start < SWING_MAX_S)\n    return {};",
+      file: "firmware/sdk/motion.c · detect" },
     { k: ["rules", "physics"], c: [1], title: "Grade the timing, launch the return",
-      code: "for (int i = 0; i < buffered; ++i) {\n    float offset = buffer[i].time - target;\n    if (offset >= -early_limit() && offset <= late_limit() &&\n        buffer[i].peak >= strongest * C::SWING_PREFER_RATIO)\n        pick = i;\n}\n...\npending = buffer[pick];\nerror = offset;",
-      file: "firmware/sdk/game.cpp · Game::choose" },
+      code: "for (int i = 0; i < buffered; ++i) {\n    float offset = buffer[i].time - target;\n    if (offset >= -early_limit() && offset <= late_limit() &&\n        buffer[i].peak >= strongest * SWING_PREFER_RATIO)\n        pick = i;\n}\n...\npending = buffer[pick];\nerror = offset;",
+      file: "firmware/sdk/game.c · choose" },
     { k: ["send", "recv", "interp", "draw", "sound"], c: [2], title: "Draw it on the PC (Python)",
       code: "display_now = now + host - last_received - C.DEVICE_INTERPOLATION_S\nfraction = (display_now - previous_now) / max(.001, now - previous_now)\nrenderer.draw(interpolate(previous_match, match, fraction),\n              paddle, display_now, debug)",
       file: "desktop/device.py · _run_display (sounds: desktop/audio.py)" },
     { k: ["cpu", "predict", "move", "physics"], c: [1], title: "The CPU does the same",
-      code: "ai_goal = contact.pos;\nif (ai_miss)\n    ai_goal.x += std::copysign(C::AI_REACH * 1.6f,\n                               ai_goal.x == 0 ? 1.0f : ai_goal.x);\n...\nai.x = toward(ai.x, ai_goal.x, C::AI_SPEED * dt);\nai.y = toward(ai.y, ai_goal.y, C::AI_SPEED * dt);",
-      file: "firmware/sdk/game.cpp · Game::move_cpu" }];
+      code: "ai_goal = contact.pos;\nif (ai_miss)\n    ai_goal.x += copysignf(AI_REACH * 1.6f,\n                               ai_goal.x == 0 ? 1.0f : ai_goal.x);\n...\nai.x = toward(ai.x, ai_goal.x, AI_SPEED * dt);\nai.y = toward(ai.y, ai_goal.y, AI_SPEED * dt);",
+      file: "firmware/sdk/game.c · move_cpu" }];
   // Simulated-time range [from, to] covered by each step.
   function rTimes() {
     var b = RALLY.s1.bounce.t, c = RALLY.s1.end, e = RALLY.s2.end;
@@ -738,7 +738,7 @@
 
   // ---------- timing: the ball rides along the hit window ----------
   // Zones from desktop/config.py: Perfect ±70, Good ±180, OK -500/+400, Rescue -800/+560 ms.
-  // On screen (firmware/sdk/game.cpp): PERFECT, GOOD, EARLY / LATE, SAVED!, else MISSED.
+  // On screen (firmware/sdk/game.c): PERFECT, GOOD, EARLY / LATE, SAVED!, else MISSED.
   var ZONES = [[-950, -800, 0.06, COL.grey], [-800, -500, 0.3, COL.purple], [-500, -180, 0.5, COL.orange], [-180, -70, 0.75, COL.cyan],
     [-70, 70, 1.05, COL.ball], [70, 180, 0.75, COL.cyan], [180, 400, 0.5, COL.orange], [400, 560, 0.3, COL.purple], [560, 700, 0.06, COL.grey]];
   function zoneAt(ms) { for (var i = 0; i < ZONES.length; i++) if (ms <= ZONES[i][1]) return ZONES[i]; return ZONES[ZONES.length - 1]; }
