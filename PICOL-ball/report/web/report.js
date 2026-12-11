@@ -9,8 +9,8 @@
   var SY = document.documentElement.classList.contains("sy");
   var S3 = window.Scene3D, M = window.PICOL_MODEL, D = window.PICOL_STROKES;
   var hex = S3.hex;
-  var COL = { ball: hex("#d9f24a"), cyan: hex("#00d4ff"), purple: hex("#8b5cf6"), green: hex("#10b981"), orange: hex("#ff8a3d"),
-    cream: [0.93, 0.9, 0.84], lid: [0.55, 0.42, 0.95], dim: hex("#1e3a5f"), grey: hex("#475569") };
+  var COL = { ball: hex("#65a30d"), cyan: hex("#0284c7"), purple: hex("#7c3aed"), green: hex("#059669"), orange: hex("#ea580c"),
+    cream: [0.93, 0.9, 0.84], lid: [0.55, 0.42, 0.95], dim: hex("#cbd5e1"), grey: hex("#94a3b8") };
   function clamp(x, a, b) { return Math.min(b, Math.max(a, x)); }
   function seg(p, a, b) { return clamp((p - a) / (b - a), 0, 1); }
   function ease(t) { return t * t * (3 - 2 * t); }
@@ -149,7 +149,7 @@
     { name: "a forehand", axis: "z", a0: -35, a1: 70, end: [380, -1900, -213], bump: 420 },
     { name: "a backhand", axis: "z", a0: 35, a1: -70, end: [-380, -1900, -213], bump: 420 },
     { name: "a smash", axis: "x", a0: -45, a1: 85, end: [140, -1250, -213], bump: 40 },
-    { name: "a dink", axis: "x", a0: -14, a1: 18, end: [0, -1100, -213], bump: 260 }];
+    { name: "a dink", axis: "x", a0: 80, a1: -15, end: [0, -1100, -213], bump: 260 }];
   var BALL_START = [0, -70, 150];
   story("swing", {
     build: function (sc) {
@@ -214,15 +214,15 @@
     ["Play", "physics · rules · CPU", "pico", "Ball flight, bounces, net, outs, CPU players and score, 100 times a second."],
     ["Render", "court · crowd · sound", "pc", "20 snapshots a second arrive over USB. The PC draws the court, crowd and players and plays the hit sounds."],
     ["Two paddles", "swing relay", "pc", "Paddle 2's swings are relayed to paddle 1, which runs the shared match: versus or 2v2."],
-    ["Style label", "DTW templates", "pico", "Each swing is still compared with recorded templates, but only to name its style. It never blocks a hit."],
-    ["Motion Lab", "record · validate", "pc", "Record and check labelled swings; they become the templates in the next firmware build."]];
+    ["Match", "Dynamic Time Warping", "pico", "Each swing is compared with recorded swings using Dynamic Time Warping, which lines them up in time so a slightly faster or slower swing still matches."],
+    ["Motion Lab", "record · validate", "pc", "Record and check labelled swings; they become the recordings in the next firmware build."]];
   var FLOW_LAYOUTS = {
     wide: { vb: [1000, 500], r: 9, lanes: [[10, 10, 980, 290, "Pico W · inside the paddle"], [10, 320, 980, 170, "PC · next to the screen"]],
       nodes: [[20, 56, 150, 84], [216, 56, 150, 84], [412, 56, 150, 84], [608, 56, 150, 84], [804, 56, 150, 84],
         [804, 372, 150, 84], [608, 372, 150, 84], [314, 196, 150, 74], [216, 372, 150, 84]],
       edges: [[[170, 98], [216, 98]], [[366, 98], [412, 98]], [[562, 98], [608, 98]], [[758, 98], [804, 98]],
         [[879, 140], [879, 372]], [[487, 140], [487, 168], [430, 168], [430, 196]], [[683, 372], [683, 140]], [[340, 372], [340, 270]]],
-      labels: [[4, 889, 262, "USB · 20 / s"], [6, 693, 262, "relay"], [7, 350, 330, "templates"]] },
+      labels: [[4, 889, 262, "USB · 20 / s"], [6, 693, 262, "relay"], [7, 350, 330, "recordings"]] },
     tall: { vb: [400, 800], r: 7, lanes: [[6, 6, 388, 500, "Pico W · inside the paddle"], [6, 520, 388, 274, "PC · next to the screen"]],
       nodes: [[20, 44, 180, 70], [20, 134, 180, 70], [20, 224, 180, 70], [20, 314, 180, 70], [20, 404, 180, 70],
         [20, 566, 180, 70], [214, 566, 172, 70], [214, 224, 172, 70], [214, 680, 172, 70]],
@@ -506,61 +506,129 @@
     }
   });
 
-  // ---------- why: the Dec 10 change, on a sketched turn-speed trace ----------
-  var WHY = [
-    ["WAIT", "#94a3b8", "for a match", "The swing is compared with recorded templates first. Only a recognised stroke may hit."],
-    ["UNKNOWN", "#ff8a3d", "point lost", "This forehand scored only 0.0066 closer than smash; the rule needed 0.015. Rejected, so no hit."],
-    ["≈300 ms", "#d9f24a", "takeaway → forward swing", "Replaying 64 recordings: the 130 ms template window was catching the backswing, not the hit."],
-    ["HIT", "#10b981", "at the forward-swing peak", "The detector opens at 150 °/s and waits for a peak above 250 °/s. That peak is the moment of contact."],
-    ["60 / 64", "#d9f24a", "strokes picked by direction", "Turn speed and acceleration set the pace. The swing's direction picks the stroke: right for 60 of 64 recordings."],
-    ["STYLE", "#00d4ff", "label only", "Templates still name the swing on screen and in Motion Lab. They can no longer lose you a point."]];
-  function whyX(ms) { return 50 + (ms + 520) / 740 * 530; }
-  function whyY(dps) { return 250 - dps / 1000 * 215; }
-  function speed(ms) { return 20 + 520 * Math.exp(-Math.pow((ms + 300) / 55, 2)) + 920 * Math.exp(-Math.pow(ms / 50, 2)); }
-  var why = null;
-  function buildWhy(box) {
-    box.innerHTML = "";
-    var svg = el("svg", { viewBox: "0 0 600 300", "class": "trace-svg" }, box), o = {};
-    el("line", { x1: 50, y1: 250, x2: 585, y2: 250, "class": "axis" }, svg);
-    el("line", { x1: 50, y1: 30, x2: 50, y2: 250, "class": "axis" }, svg);
-    el("text", { x: 56, y: 26, "class": "ax-t" }, svg, "turn speed");
-    el("text", { x: 585, y: 270, "class": "ax-t end" }, svg, "time →");
-    o.win = el("rect", { x: whyX(-400), y: 32, width: whyX(-270) - whyX(-400), height: 218, "class": "win" }, svg);
-    o.winT = el("text", { x: whyX(-335), y: 270, "class": "win-t" }, svg, "130 ms template window");
-    o.th = el("line", { x1: 50, y1: whyY(250), x2: 585, y2: whyY(250), "class": "th" }, svg);
-    o.thT = el("text", { x: 58, y: whyY(250) - 6, "class": "th-t start" }, svg, "250 °/s peak needed");
-    var pts = [];
-    for (var ms = -520; ms <= 220; ms += 5) pts.push(whyX(ms).toFixed(1) + " " + whyY(speed(ms)).toFixed(1));
-    o.curve = el("path", { d: "M" + pts.join(" L"), "class": "curve" }, svg);
-    o.gap = el("g", { "class": "gap" }, svg);
-    el("path", { d: "M" + whyX(-300) + " " + whyY(650) + " V" + whyY(1000) + " H" + whyX(0) + " V" + whyY(960), "class": "brk" }, o.gap);
-    el("text", { x: (whyX(-300) + whyX(0)) / 2, y: whyY(1000) - 6, "class": "brk-t" }, o.gap, "≈ 300 ms");
-    o.tk = el("text", { x: whyX(-300), y: whyY(540) - 8, "class": "pk-t" }, svg, "takeaway");
-    o.fw = el("text", { x: whyX(0) + 10, y: whyY(940) + 4, "class": "pk-t start" }, svg, "forward swing");
-    o.hit = el("circle", { cx: whyX(0), cy: whyY(speed(0)), r: 9, "class": "hit" }, svg);
-    box.appendChild(svg);
-    o.len = o.curve.getTotalLength ? o.curve.getTotalLength() : 1200;
-    o.curve.style.strokeDasharray = o.len;
+  // ---------- swing to shot: a paddle swings next to its turn-speed trace, then the direction wheel ----------
+  // Sketch of one forehand: a takeaway (turning back), then a bigger forward swing whose peak is the hit.
+  function turnRate(ms) { return -520 * Math.exp(-Math.pow((ms + 300) / 55, 2)) + 920 * Math.exp(-Math.pow(ms / 50, 2)); }
+  var G_T0 = -560, G_T1 = 200, G_ANG = [];
+  (function () { var a = 0; for (var ms = G_T0; ms <= G_T1; ms++) { a += turnRate(ms) / 1000; G_ANG.push(a); } })();
+  function gAngle(ms) { return G_ANG[clamp(Math.round(ms - G_T0), 0, G_ANG.length - 1)]; }
+  function gX(ms) { return 215 + (ms - G_T0) / (G_T1 - G_T0) * 405; }
+  function gY(dps) { return 250 - dps / 1000 * 205; }
+  // Stroke sectors by swing direction, degrees (desktop/config.py): smash -125..-65, dink 55..113, else by side.
+  var SECT = [["forehand", -65, 55, "#65a30d"], ["dink", 55, 113, "#7c3aed"], ["backhand", 113, 235, "#0284c7"], ["smash", 235, 295, "#ea580c"]];
+  var G_EX = [20, 84, 168, -95];
+  function sectOf(deg) { var d = ((deg + 65) % 360 + 360) % 360 - 65; for (var i = 0; i < SECT.length; i++) if (d < SECT[i][2]) return SECT[i]; return SECT[0]; }
+  var G_TXT = [
+    ["READY", "paddle still", "#64748b", "The Pico reads how fast the paddle turns, 200 times a second."],
+    ["SWING 1", "the takeaway", "#64748b", "Turning the paddle back is fast too. The Pico notes it as a swing and keeps watching."],
+    ["SWING 2", "the forward swing", "#0284c7", "A bigger swing follows. It counts once it peaks above 250 °/s."],
+    ["HIT", "at the forward-swing peak", "#059669", "The game uses the latest swing that is nearly as strong as the strongest, so the takeaway is ignored. The peak's time is compared with the ball's for the timing grade."],
+    ["73%", "pace", "#0284c7", "Faster turning (up to 900 °/s) and a harder push (up to 2.5 g) mean a faster ball. This swing: 940 °/s and 1.8 g."],
+    ["", "", "", "The direction the paddle moves at the peak picks the stroke: up for a dink, down for a smash, otherwise forehand or backhand by side."]];
+  var gate = null;
+  function buildGate(trace, wheel) {
+    trace.innerHTML = ""; wheel.innerHTML = "";
+    var svg = el("svg", { viewBox: "0 0 640 300", "class": "trace-svg" }, trace), o = {};
+    // paddle, seen from above the player's hand
+    el("text", { x: 110, y: 34, "class": "ax-t mid" }, svg, "the paddle");
+    var pv = "translate(118 250)";
+    function paddle(cls) {
+      var g = el("g", { "class": cls }, svg);
+      el("rect", { x: -5, y: -52, width: 10, height: 52, rx: 4, "class": "p-handle" }, g);
+      el("ellipse", { cx: 0, cy: -95, rx: 28, ry: 40, "class": "p-head" }, g);
+      return g;
+    }
+    o.ghost = paddle("p-ghost"); o.ghost.setAttribute("transform", pv);
+    o.arc = el("path", { "class": "p-arc" }, svg);
+    o.pad = paddle("p-live");
+    el("circle", { cx: 118, cy: 250, r: 7, "class": "p-hand" }, svg);
+    o.ball = el("circle", { r: 9, "class": "g-ball" }, svg);
+    // trace
+    el("line", { x1: 215, y1: 250, x2: 625, y2: 250, "class": "axis" }, svg);
+    el("line", { x1: 215, y1: 40, x2: 215, y2: 250, "class": "axis" }, svg);
+    el("text", { x: 221, y: 34, "class": "ax-t start" }, svg, "turn speed");
+    el("text", { x: 625, y: 270, "class": "ax-t end" }, svg, "time →");
+    o.th = el("line", { x1: 215, y1: gY(250), x2: 625, y2: gY(250), "class": "th" }, svg);
+    o.thT = el("text", { x: 622, y: gY(250) - 6, "class": "th-t end" }, svg, "250 °/s");
+    o.curve = el("path", { "class": "curve" }, svg);
+    o.dot = el("circle", { r: 5, "class": "g-dot" }, svg);
+    o.pk1 = el("circle", { cx: gX(-300), cy: gY(540), r: 8, "class": "pk1" }, svg);
+    o.pk1T = el("text", { x: gX(-300), y: gY(540) - 16, "class": "pk-t" }, svg, "takeaway");
+    o.pk2 = el("circle", { cx: gX(0), cy: gY(940), r: 9, "class": "hit" }, svg);
+    o.pk2T = el("text", { x: gX(0) + 14, y: gY(940) + 4, "class": "pk-t start" }, svg, "hit");
+    // direction wheel
+    var w = el("svg", { viewBox: "-120 -120 240 240", "class": "wheel-svg" }, wheel);
+    function pt(r, deg) { var a = deg * Math.PI / 180; return (r * Math.cos(a)).toFixed(1) + " " + (-r * Math.sin(a)).toFixed(1); }
+    o.sect = SECT.map(function (sc) {
+      var big = sc[2] - sc[1] > 180 ? 1 : 0;
+      var d = "M" + pt(34, sc[1]) + " L" + pt(100, sc[1]) + " A100 100 0 " + big + " 0 " + pt(100, sc[2]) + " L" + pt(34, sc[2]) + " A34 34 0 " + big + " 1 " + pt(34, sc[1]) + "Z";
+      var g = el("g", { "class": "sect" }, w);
+      el("path", { d: d, fill: sc[3] }, g);
+      var m = (sc[1] + sc[2]) / 2, q = pt(67, m).split(" ");
+      el("text", { x: q[0], y: +q[1] + 4 }, g, sc[0]);
+      return g;
+    });
+    el("text", { x: 0, y: -106, "class": "w-ax" }, w, "up");
+    el("text", { x: 0, y: 116, "class": "w-ax" }, w, "down");
+    o.arrow = el("line", { x1: 0, y1: 0, x2: 80, y2: 0, "class": "w-arrow" }, w);
+    el("circle", { r: 6, "class": "w-hub" }, w);
     return o;
+  }
+  function gTime(p) {
+    if (p < 0.14) return G_T0;
+    if (p < 0.3) return lerp(G_T0, -200, seg(p, 0.14, 0.28));
+    if (p < 0.46) return lerp(-200, 0, seg(p, 0.3, 0.44));
+    return lerp(0, G_T1, seg(p, 0.46, 0.56));
   }
   story("gate", {
     update: function (p, sc, parts, s) {
-      var box = $("#whyTrace");
-      if (!why) why = buildWhy(box);
-      var ph = phase(p, s), cur = ph.cur, w = WHY[cur];
-      why.curve.style.strokeDashoffset = (why.len * (1 - ease(seg(p, 0.02, 0.13)))).toFixed(1);
+      if (!gate) gate = buildGate($("#whyTrace"), $("#wheel"));
+      var ph = phase(p, s), cur = ph.cur, ms = gTime(p), t = G_TXT[cur];
       function show(e, on) { e.style.opacity = on ? 1 : 0; }
-      show(why.win, cur <= 2); show(why.winT, cur <= 2);
-      why.win.setAttribute("class", "win" + (cur === 1 ? " bad" : ""));
-      show(why.gap, cur === 2); show(why.tk, cur >= 2); show(why.fw, cur >= 2);
-      show(why.th, cur >= 3); show(why.thT, cur >= 3); show(why.hit, cur >= 3);
-      var v = $("#whyVerdict"); v.innerHTML = w[0] + "<small>" + w[2] + "</small>"; v.style.color = w[1];
-      $("#whyText").textContent = w[3];
+      // paddle angle = turn speed added up over time
+      var ang = gAngle(ms), lo = Math.min(0, Math.min.apply(null, G_ANG.slice(0, Math.max(1, Math.round(ms - G_T0)))));
+      gate.pad.setAttribute("transform", "translate(118 250) rotate(" + ang.toFixed(1) + ")");
+      gate.ghost.style.opacity = cur >= 1 ? 0.18 : 0;
+      function arcPt(deg) { var a = (deg - 90) * Math.PI / 180; return (118 + 142 * Math.cos(a)).toFixed(1) + " " + (250 + 142 * Math.sin(a)).toFixed(1); }
+      gate.arc.setAttribute("d", cur >= 1 ? "M" + arcPt(lo) + " A142 142 0 0 1 " + arcPt(Math.max(lo + 0.1, ang)) : "");
+      // ball leaves the paddle face after the hit
+      var bk = seg(ms, 0, G_T1);
+      show(gate.ball, ms >= -20 && cur <= 4);
+      var a0r = gAngle(0) * Math.PI / 180;
+      gate.ball.setAttribute("cx", (118 + Math.sin(a0r) * 148 + bk * 70).toFixed(1));
+      gate.ball.setAttribute("cy", (250 - Math.cos(a0r) * 148 - bk * 60).toFixed(1));
+      // trace up to now
+      var pts = [];
+      for (var m = G_T0; m <= ms; m += 4) pts.push(gX(m).toFixed(1) + " " + gY(20 + Math.abs(turnRate(m))).toFixed(1));
+      gate.curve.setAttribute("d", pts.length > 1 ? "M" + pts.join(" L") : "");
+      gate.dot.setAttribute("cx", gX(ms).toFixed(1)); gate.dot.setAttribute("cy", gY(20 + Math.abs(turnRate(ms))).toFixed(1));
+      show(gate.dot, cur >= 1 && cur <= 3);
+      show(gate.th, cur >= 1); show(gate.thT, cur >= 1);
+      show(gate.pk1, ms > -280); show(gate.pk1T, ms > -280);
+      gate.pk1.setAttribute("class", "pk1" + (cur >= 3 ? " skip" : ""));
+      gate.pk1T.textContent = cur >= 3 ? "takeaway · ignored" : "takeaway";
+      show(gate.pk2, cur >= 3); show(gate.pk2T, cur >= 3);
+      // wheel: shows this forehand, then sweeps through the four strokes
+      var deg = G_EX[0];
+      if (cur === 5) {
+        var f = clamp(ph.frac * 1.15, 0, 0.999) * 4, i = Math.floor(f), u = ease(seg(f - i, 0.55, 1));
+        var a0 = G_EX[i], a1 = G_EX[Math.min(3, i + 1)];
+        if (a1 - a0 > 180) a1 -= 360; if (a0 - a1 > 180) a1 += 360;
+        deg = i >= 3 ? a0 : lerp(a0, a1, u);
+      }
+      var st = sectOf(deg), r = deg * Math.PI / 180;
+      gate.arrow.setAttribute("x2", (86 * Math.cos(r)).toFixed(1)); gate.arrow.setAttribute("y2", (-86 * Math.sin(r)).toFixed(1));
+      gate.sect.forEach(function (g, k) { g.setAttribute("class", "sect" + (cur === 5 ? (SECT[k] === st ? " on" : "") : " idle")); });
+      $("#wheel").classList.toggle("live", cur === 5);
+      var v = $("#whyVerdict");
+      if (cur === 5) { v.innerHTML = st[0].toUpperCase() + "<small>swing direction " + Math.round(((deg + 180) % 360 + 360) % 360 - 180) + "°</small>"; v.style.color = st[3]; }
+      else { v.innerHTML = t[0] + "<small>" + t[1] + "</small>"; v.style.color = t[2]; }
+      $("#whyText").textContent = t[3];
     }
   });
 
   // ---------- modes: a 2D court; scroll steps through the ways to play ----------
-  var P1 = "#d9f24a", P2 = "#00d4ff", CPU = "#ff8a3d";
+  var P1 = "#a3e635", P2 = "#38bdf8", CPU = "#fb923c";
   var MODES = [
     { name: "You vs CPU", kick: "Solo", text: "One paddle against one CPU player. Serves wait until you swing, and the ball speeds up as a rally goes on.", stat: "Simulated: 63 points in 20 minutes",
       slots: [[100, 150, "P1", P1, 1], [100, 150, "", P2, 0], [420, 150, "CPU", CPU, 1], [420, 150, "", CPU, 0]], balls: 1 },
@@ -632,38 +700,7 @@
     }
   });
 
-  // ---------- drift: the integrated position runs away from the real paddle ----------
-  var A_B = 0.15 * 9.81, DIR = (function () { var d = [0.28, 1, 0.16], l = Math.hypot(d[0], d[1], d[2]); return [d[0] / l, d[1] / l, d[2] / l]; })();
-  function driftPos(t) { var x = 0.5 * A_B * t * t; return [DIR[0] * x, DIR[1] * x, 0.1 + DIR[2] * x]; }
-  story("drift", {
-    build: function (sc) {
-      sc.set({ yaw: 38, pitch: 28, dist: 3, target: [0, 0.3, 0.1], near: 0.02, far: 200 });
-      sc.add(S3.grid(-3, 3, -1.5, 7.5, 0.5, 0, 0.012), { color: COL.cyan, alpha: 0.3, emi: 0.7 });
-      var parts = {};
-      parts.truth = sc.add(S3.box(-0.05, 0.05, -0.05, 0.05, 0.05, 0.15), { color: COL.green, emi: 0.3 });
-      parts.reach = sc.add(S3.sphere(0.7, 32, 18), { color: COL.green, alpha: 0.22, emi: 0.5, matrix: S3.translate(0, 0, 0.1) });
-      parts.est = sc.add(S3.sphere(0.07), { color: COL.cyan, emi: 0.5 });
-      parts.trail = sc.add(S3.tube([[0, 0, 0.1], [0, 0, 0.11]], 0.015), { color: COL.cyan, emi: 0.6 });
-      sc.label("real paddle", [0, 0, 0.32], "tag");
-      sc.label("arm's reach, 0.7 m", [0.72, 0, 0.1], "tag dim");
-      parts.estLabel = sc.label("IMU estimate", [0, 0, 0.3], "tag hot");
-      return parts;
-    },
-    update: function (p, sc, parts) {
-      var t = 3 * seg(p, 0.1, 0.86), x = 0.5 * A_B * t * t;
-      $("#driftReadout").innerHTML = "t = " + t.toFixed(2) + " s<small>v = " + (A_B * t).toFixed(2) + " m/s</small><small>x = " + x.toFixed(2) + " m</small>";
-      if (!sc) return;
-      var q = driftPos(t), pts = [];
-      for (var k = 0; k <= 40; k++) pts.push(driftPos(t * k / 40));
-      parts.est.matrix = S3.translate(q[0], q[1], q[2]);
-      parts.trail.visible = t > 0.05;
-      if (t > 0.05) parts.trail.set(S3.tube(pts, 0.015, 8));
-      parts.estLabel.pos = [q[0], q[1], q[2] + 0.2];
-      sc.set({ target: [q[0] / 2, q[1] / 2, 0.15], dist: 2.6 + 1.25 * x, yaw: 38 + p * 18 });
-    }
-  });
-
-  // ---------- strokes: recorded traces as a 3D waterfall, then DTW ----------
+  // ---------- strokes: recorded traces as a 3D waterfall ----------
   var ORDER = ["forehand", "backhand", "smash", "dink"], SCOL = { forehand: COL.ball, backhand: COL.cyan, smash: COL.orange, dink: COL.purple };
   story("strokes", {
     build: function (sc) {
@@ -681,49 +718,27 @@
         var tr = D.traces[k];
         parts.labels[k] = sc.label(k, [tr.t[tr.t.length - 1] / 100 + 0.35, i * 1.1, 0.1], "tag");
       });
-      // DTW group: two recorded forehands, 20 points each.
-      var a = D.dtw.a, b = D.dtw.b;
-      function A(i) { return [i * 0.3 - 2.85, 0, 1.9 + a[i] / 600]; }
-      function B(i) { return [i * 0.3 - 2.85, 0.9, b[i] / 600]; }
-      var dot = S3.sphere(0.06, 12, 8);
-      parts.dtw = [sc.add(S3.tube(a.map(function (v, i) { return A(i); }), 0.03), { color: COL.ball, emi: 0.3 }),
-        sc.add(S3.tube(b.map(function (v, i) { return B(i); }), 0.03), { color: COL.cyan, emi: 0.3 })];
-      a.forEach(function (v, i) { var q = A(i); parts.dtw.push(sc.add(dot, { color: COL.ball, emi: 0.3, matrix: S3.translate(q[0], q[1], q[2]) })); });
-      b.forEach(function (v, i) { var q = B(i); parts.dtw.push(sc.add(dot, { color: COL.cyan, emi: 0.3, matrix: S3.translate(q[0], q[1], q[2]) })); });
-      parts.links = sc.add(S3.tube([[0, 0, 0], [0, 0, 0.01]], 0.01), { color: COL.ball, alpha: 0.6, emi: 0.6 });
-      parts.linkSegs = D.dtw.path.map(function (pr) { return [A(pr[0]), B(pr[1])]; });
-      parts.dtwLabels = [sc.label("forehand A", [3.15, 0, 2.2], "tag"), sc.label("forehand B", [3.15, 0.9, 0.3], "tag")];
       return parts;
     },
     update: function (p, sc, parts) {
-      var dtwOn = p >= 0.62, f = seg(p, 0, 0.6) * 4, cur = Math.min(3, Math.floor(f)), tr = D.traces[ORDER[cur]];
-      var n = Math.round(seg(p, 0.66, 0.95) * D.dtw.path.length);
-      $("#strokeReadout").innerHTML = dtwOn ? "warp links " + n + " / " + D.dtw.path.length + "<small>band |i − j| ≤ 6</small>"
-        : ORDER[cur] + "<small>peak " + Math.round(Math.max.apply(null, tr.g)) + " °/s</small><small>" + tr.n + " recordings</small>";
+      var f = seg(p, 0, 0.88) * 4, cur = Math.min(3, Math.floor(f)), tr = D.traces[ORDER[cur]];
+      $("#strokeReadout").innerHTML = ORDER[cur] + "<small>peak " + Math.round(Math.max.apply(null, tr.g)) + " °/s</small><small>" + tr.n + " recordings</small>";
       if (!sc) return;
       ORDER.forEach(function (k, i) {
         var r = parts.ribbons[k], t = D.traces[k], grow = i < cur ? 1 : i === cur ? ease(seg(f - i, 0, 0.8)) : 0;
         var m = Math.max(2, Math.round(t.t.length * grow));
-        r.visible = !dtwOn && grow > 0;
+        r.visible = grow > 0;
         if (r.visible) r.set(S3.ribbon(t.t.slice(0, m).map(function (x) { return x / 100; }), t.g.slice(0, m).map(function (g) { return g / 500; }), i * 1.1 - 0.15, i * 1.1 + 0.15));
-        r.color = shade(SCOL[k], i === cur ? 1 : 0.45); r.emi = i === cur ? 0.2 : 0;
-        parts.labels[k].visible = !dtwOn && grow > 0;
+        r.color = i === cur ? SCOL[k] : lerp3(SCOL[k], [1, 1, 1], 0.55); r.emi = i === cur ? 0.2 : 0;
+        parts.labels[k].visible = grow > 0;
       });
-      parts.peak.visible = !dtwOn;
-      parts.walls.forEach(function (o) { o.visible = !dtwOn; });
-      parts.wallLabels.forEach(function (l) { l.visible = !dtwOn; });
-      parts.dtw.forEach(function (o) { o.visible = dtwOn; });
-      parts.dtwLabels.forEach(function (l) { l.visible = dtwOn; });
-      parts.links.visible = dtwOn && n > 0;
-      if (dtwOn && n > 0) parts.links.set(S3.merge(parts.linkSegs.slice(0, n).map(function (sgm) { return S3.tube(sgm, 0.012, 6); })));
-      var k2 = ease(seg(p, 0.6, 0.68));
-      sc.set({ yaw: lerp(-35 + seg(p, 0, 0.6) * 60, -12, k2), pitch: lerp(22, 14, k2), dist: lerp(8.5, 7.2, k2),
-        target: lerp3([-0.8, 1.6, 0.9], [0, 0.45, 1.85], k2) });
+      sc.set({ yaw: -35 + p * 60 });
     }
   });
 
   // ---------- timing: the ball rides along the hit window ----------
   // Zones from desktop/config.py: Perfect ±70, Good ±180, OK -500/+400, Rescue -800/+560 ms.
+  // On screen (firmware/sdk/game.cpp): PERFECT, GOOD, EARLY / LATE, SAVED!, else MISSED.
   var ZONES = [[-950, -800, 0.06, COL.grey], [-800, -500, 0.3, COL.purple], [-500, -180, 0.5, COL.orange], [-180, -70, 0.75, COL.cyan],
     [-70, 70, 1.05, COL.ball], [70, 180, 0.75, COL.cyan], [180, 400, 0.5, COL.orange], [400, 560, 0.3, COL.purple], [560, 700, 0.06, COL.grey]];
   function zoneAt(ms) { for (var i = 0; i < ZONES.length; i++) if (ms <= ZONES[i][1]) return ZONES[i]; return ZONES[ZONES.length - 1]; }
@@ -735,58 +750,21 @@
       sc.add(S3.grid(-10, 7.5, -2, 2, 0.5, -0.01, 0.01), { color: COL.cyan, alpha: 0.2, emi: 0.7 });
       [-800, -500, -180, 0, 180, 400, 560].forEach(function (ms) { sc.label((ms > 0 ? "+" : "") + ms + " ms", [ms / 100, -0.95, 0], "tag dim"); });
       sc.label("±70 ms", [0, 0, 1.55], "tag");
-      parts.ball = sc.add(S3.sphere(0.28), { color: [1, 1, 1], emi: 0.35 });
+      parts.ball = sc.add(S3.sphere(0.28), { color: hex("#334155"), emi: 0.2 });
       return parts;
     },
     update: function (p, sc, parts) {
       var ms = Math.round(lerp(-950, 700, seg(p, 0.05, 0.95))), a = Math.abs(ms), label, color;
-      if (ms < -800 || ms > 560) { label = "MISSED"; color = "#94a3b8"; }
-      else if (a <= 70) { label = "PERFECT"; color = "#d9f24a"; }
-      else if (a <= 180) { label = "GOOD"; color = "#00d4ff"; }
-      else if (ms >= -500 && ms <= 400) { label = "OK"; color = "#ff8a3d"; }
-      else { label = "RESCUE"; color = "#8b5cf6"; }
+      if (ms < -800 || ms > 560) { label = "MISSED"; color = "#64748b"; }
+      else if (a <= 70) { label = "PERFECT"; color = "#65a30d"; }
+      else if (a <= 180) { label = "GOOD"; color = "#0284c7"; }
+      else if (ms >= -500 && ms <= 400) { label = ms < 0 ? "EARLY" : "LATE"; color = "#ea580c"; }
+      else { label = "SAVED!"; color = "#7c3aed"; }
       var g = $("#timingGrade"); g.textContent = label; g.style.color = color;
       $("#timingReadout").innerHTML = "e = " + (ms > 0 ? "+" : "") + ms + " ms";
       if (!sc) return;
       parts.ball.matrix = S3.translate(ms / 100, 0, zoneAt(ms)[2] + 0.28);
       sc.set({ target: [ms / 200, 0, 0.4] });
-    }
-  });
-
-  // ---------- paddle story: scroll moves the camera and the lid ----------
-  story("paddle3d", {
-    build: function (sc) {
-      sc.set({ near: 2, far: 5000, fit: 1.3 });
-      return paddleParts(sc);
-    },
-    update: function (p, sc, parts) {
-      if (!sc) return;
-      var span = M.paddle.max[1], s = M.stack, c = [0, span / 2, M.size.height / 2];
-      var handle = [0, (s.y0 + s.y1) / 2, M.size.height / 2], head = [0, span - 55, M.size.height / 2];
-      var keys = [
-        { at: 0.00, yaw: -40, pitch: 30, dist: 1.35, lid: 0, t: c }, { at: 0.16, yaw: 10, pitch: 26, dist: 1.25, lid: 0, t: c },
-        { at: 0.30, yaw: 62, pitch: 18, dist: 0.8, lid: 0, t: handle }, { at: 0.46, yaw: 78, pitch: 20, dist: 0.9, lid: 90, t: handle },
-        { at: 0.62, yaw: 25, pitch: 55, dist: 0.95, lid: 90, t: handle }, { at: 0.80, yaw: 165, pitch: 58, dist: 0.95, lid: 20, t: head },
-        { at: 1.00, yaw: 215, pitch: 30, dist: 1.35, lid: 0, t: c }];
-      var i = 0;
-      while (i < keys.length - 2 && p > keys[i + 1].at) i++;
-      var A = keys[i], B = keys[i + 1], u = ease(seg(p, A.at, B.at));
-      parts.lid.matrix = hinge(lerp(A.lid, B.lid, u));
-      sc.set({ yaw: lerp(A.yaw, B.yaw, u), pitch: lerp(A.pitch, B.pitch, u), dist: lerp(A.dist, B.dist, u) * span, target: lerp3(A.t, B.t, u) });
-    }
-  });
-
-  // ---------- results: one plain stat tile per phase, numbers count up ----------
-  story("numbers", {
-    update: function (p, sc, parts, s) {
-      var ph = phase(p, s);
-      $$("#numbers .stat").forEach(function (tile, i) {
-        var k = i < ph.cur ? 1 : i === ph.cur ? ease(seg(ph.frac, 0, 0.6)) : 0;
-        tile.classList.toggle("in", i <= ph.cur); tile.classList.toggle("cur", i === ph.cur);
-        var c = $(".cnt", tile);
-        c.textContent = (parseFloat(c.dataset.to) * k).toFixed(+c.dataset.dp);
-        $$(".sbar i", tile).forEach(function (b) { b.style.width = "calc(var(--w) * " + k.toFixed(3) + ")"; });
-      });
     }
   });
 

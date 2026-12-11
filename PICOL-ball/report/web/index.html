@@ -21,7 +21,6 @@
     <a href="#design">Design</a>
     <a href="#build">Build</a>
     <a href="#model">3D model</a>
-    <a href="#results">Results</a>
     <a href="#conclusions">Conclusions</a>
     <a href="#appendix">Appendix</a>
   </nav>
@@ -40,7 +39,7 @@
       <div class="hero-shade"></div>
     </div>
     <div class="hero-copy">
-      <span class="kick">Cornell ECE 5730 · Final project · Draft</span>
+      <span class="kick">Cornell ECE 5730 · Final project</span>
       <h1><span class="emoji" aria-hidden="true">🏓</span> <span class="grad">PICOL-ball</span></h1>
       <p class="bite" id="heroLine">Swing a real paddle. The Pico inside plays the point.</p>
       <p class="hero-meta">Zarif Karim (zk67) · Amber Li (adl94) · Ivan Huang (qh229) · December 2026</p>
@@ -89,7 +88,6 @@
 <!-- INTRODUCTION -->
 <section class="section" id="intro" data-nav="intro">
   <div class="wrap">
-    <p class="draft"><b>Draft · updated 2026-12-10.</b> Orange <mark class="todo">TODO</mark> boxes mark what is still missing.</p>
     <span class="kick">Project introduction</span>
     <h2>Real swings. <span class="grad">No camera.</span></h2>
     <p class="lede">A 3D-printed paddle with a Raspberry Pi Pico W and an MPU-6050. It reads the timing, force and direction of your swing and plays pickleball with you: solo, head-to-head, or two paddles against two CPU players.</p>
@@ -134,11 +132,12 @@
         <div class="rside">
           <div class="clocks"><span data-c="0">IMU · 200 Hz</span><span data-c="1">Game · 100 Hz</span><span data-c="2">Screen · 20 Hz</span></div>
           <div class="lanes2">
-            <div class="lane2 pico"><span class="gk">Pico W · C++</span>
+            <div class="lane2 pico"><span class="gk">Pico W · C</span>
               <ul><li data-k="imu">Read IMU</li><li data-k="fuse">Fuse orientation</li><li data-k="detect">Detect swing</li><li data-k="predict">Predict contact</li><li data-k="move">Move paddles</li><li data-k="physics">Ball physics</li><li data-k="rules">Rules · grade · score</li><li data-k="cpu">CPU player</li><li data-k="send">Send snapshot</li></ul></div>
             <div class="lane2 pc"><span class="gk">PC · Python</span>
               <ul><li data-k="recv">Read snapshot</li><li data-k="interp">Interpolate 50 ms</li><li data-k="draw">Draw court · crowd</li><li data-k="sound">Hit sound</li><li data-k="relay">Relay paddle 2</li></ul></div>
           </div>
+          <p class="lanekey"><i></i>Highlighted = running during this step</p>
           <div class="rcode"><b id="rcodeT"></b><pre><code id="rcodeC"></code></pre><span class="cref" id="rcodeF"></span></div>
         </div>
       </div>
@@ -167,7 +166,7 @@
   <div class="stage">
     <div class="stage-head"><span class="kick">High level design</span><h2>Wrist to court, <span>every 5 ms</span>.</h2></div>
     <div class="stage-body flow-body">
-      <div class="flow" id="flow" role="img" aria-label="Block diagram: on the Pico, sense, fuse, detect swing, grade hit and play; a style label branch; on the PC, render, two-paddle relay and Motion Lab"></div>
+      <div class="flow" id="flow" role="img" aria-label="Block diagram: on the Pico, sense, fuse, detect swing, grade hit, play and match recordings; on the PC, render, two-paddle relay and Motion Lab"></div>
       <div class="flow-card" id="pipeCard"></div>
     </div>
     <p class="caption"></p>
@@ -179,7 +178,7 @@
       <li data-at="0.44" data-caption="<b>Play</b>: the Pico runs the whole point.">Play</li>
       <li data-at="0.55" data-caption="<b>Render</b>: the PC only draws.">Render</li>
       <li data-at="0.66" data-caption="<b>Two paddles</b>: paddle 2's swings are relayed to paddle 1.">Two paddles</li>
-      <li data-at="0.77" data-caption="<b>Style</b>: recorded templates name the swing, but never block a hit.">Style</li>
+      <li data-at="0.77" data-caption="<b>Dynamic Time Warping</b> compares the swing with recorded ones, diminishing temporal shifting.">Match</li>
       <li data-at="0.88" data-caption="<b>Train</b>: Motion Lab records the templates.">Train</li>
     </ol>
     <div class="bar"><i></i></div>
@@ -192,107 +191,40 @@
   <div class="wrap">
     <span class="kick">High level design · rationale</span>
     <h2>Why a <span class="grad">paddle</span>?</h2>
-    <p>Pickleball has a few clear strokes, which suits gesture recognition. Motion sports games exist (e.g. Wii tennis); we wanted everything, from sensor driver to rules, on a microcontroller we programmed. <mark class="todo">TODO: inspirations and sources</mark></p>
-  </div>
-</section>
-
-<!-- DRIFT -->
-<section class="story" id="drift" style="--h:360vh">
-  <div class="stage">
-    <div class="stage-head"><span class="kick">Background math · what did not work</span><h2>Integrate twice, <span>drift forever</span>.</h2></div>
-    <div class="stage-body">
-      <div class="scene"><canvas aria-label="3D view of the integrated position estimate drifting away from the real paddle"></canvas></div>
-      <div class="eqcard show">
-        <math display="block"><mi>x</mi><mo>(</mo><mi>t</mi><mo>)</mo><mo>=</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><msub><mi>a</mi><mi>b</mi></msub><msup><mi>t</mi><mn>2</mn></msup></math>
-        <math display="block"><msub><mi>a</mi><mi>b</mi></msub><mo>=</mo><mn>0.15</mn><mi>g</mi><mo>≈</mo><mn>1.47</mn><mspace width="0.2em"></mspace><mi mathvariant="normal">m</mi><mo>/</mo><msup><mi mathvariant="normal">s</mi><mn>2</mn></msup></math>
-      </div>
-      <div class="readout" id="driftReadout"></div>
-    </div>
-    <p class="caption"></p>
-    <ol class="pills">
-      <li data-at="0" data-caption="At rest the sensor read <b>0.85 g</b>, not 1 g: take 0.15 g as leftover error.">Error</li>
-      <li data-at="0.12" data-caption="Integrate twice: the error grows with <b>t²</b>.">Integrate</li>
-      <li data-at="0.45" data-caption="Within ~1 s it passes <b>arm's reach</b>. Our real test drifted metres in seconds.">Too far</li>
-      <li data-at="0.88" data-caption="Decision: <b>orientation and swing events only</b>.">Decision</li>
-    </ol>
-    <div class="bar"><i></i></div>
-    <p class="hint">Keep scrolling</p>
-  </div>
-</section>
-
-<!-- MATH: the four ideas, shown as the real firmware lines -->
-<section class="section" id="math">
-  <div class="wrap">
-    <span class="kick">Background math</span>
-    <h2>Four ideas, <span class="grad">straight from our code</span>.</h2>
-    <p class="lede">Each card is a plain explanation followed by the actual lines that do the job in the Pico firmware.</p>
-    <div class="codegrid">
-      <div class="ccard"><span class="cnum">1</span><h4>Track rotation</h4>
-        <p>Every 5 ms the gyro's turn rate nudges a quaternion (four numbers that store a 3D rotation). It is then rescaled to length 1 so rounding errors can't build up.</p>
-        <pre><code>q = Quat{q.w + .5f * dt * (-q.x * x - q.y * y - q.z * z),
-         q.x + .5f * dt * (q.w * x + q.y * z - q.z * y),
-         q.y + .5f * dt * (q.w * y + q.z * x - q.x * z),
-         q.z + .5f * dt * (q.w * z + q.x * y - q.y * x)}
-        .unit();</code></pre>
-        <span class="cref">firmware/sdk/motion.cpp · line 105</span></div>
-      <div class="ccard"><span class="cnum">2</span><h4>Let gravity fix tilt</h4>
-        <p>While the paddle is calm (turning under 120 °/s, total acceleration within 15% of 1 g), the measured gravity direction gently pulls the estimate back. During a swing this is switched off, because swing forces would fool it.</p>
-        <pre><code>if (rate &lt; C::FUSION_GATE_DPS &amp;&amp;
-    std::fabs(magnitude / gravity - 1)
-        &lt; C::FUSION_GATE_G &amp;&amp; ...) {
-  radians = radians +
-      (accel * (1 / magnitude))
-          .cross(predicted) * C::FUSION_KP;
-}</code></pre>
-        <span class="cref">firmware/sdk/motion.cpp · line 98 · gain K<sub>P</sub> = 2</span></div>
-      <div class="ccard"><span class="cnum">3</span><h4>Compare two swings</h4>
-        <p>A swing is squeezed to 20 points. Dynamic time warping lines it up with each recorded swing, allowing it to run a little faster or slower, and adds up the differences. The closest recording names the swing's style.</p>
-        <pre><code>current[j] = std::sqrt(cost / 6) +
-    std::min({previous[j], current[j - 1], previous[j - 1]});</code></pre>
-        <span class="cref">firmware/sdk/motion.cpp · line 129 · 6 channels, band of 6</span></div>
-      <div class="ccard"><span class="cnum">4</span><h4>Aim the ball</h4>
-        <p>Pick a landing spot and a peak height, then solve for the launch speed. If that arc would hit the net, raise the peak and try again.</p>
-        <pre><code>float vz = std::sqrt(2 * gravity * (apex - pos.z));
-float flight = vz / gravity +
-    std::sqrt(2 * std::max(0.0f, apex - C::BALL_R) / gravity);
-...
-while (!clears(pos, velocity, acceleration) &amp;&amp; apex &lt; 5)
-    apex += .25f;</code></pre>
-        <span class="cref">firmware/sdk/game.cpp · lines 106 and 223</span></div>
-    </div>
+    <p>Pickleball has a few clear strokes, which suits motion sensing. Motion sports games exist (e.g. Wii tennis); we wanted everything, from sensor driver to rules, on a microcontroller we programmed.</p>
   </div>
 </section>
 
 <!-- STROKES -->
-<section class="story" id="strokes" style="--h:460vh">
+<section class="story" id="strokes" style="--h:400vh">
   <div class="stage">
-    <div class="stage-head"><span class="kick">Recorded data · style label</span><h2>Every stroke <span>has a shape</span>.</h2></div>
+    <div class="stage-head"><span class="kick">Recorded data</span><h2>Every stroke <span>has a shape</span>.</h2></div>
     <div class="stage-body">
-      <div class="scene"><canvas aria-label="3D waterfall of recorded stroke gyro traces, then a DTW alignment of two forehands"></canvas></div>
+      <div class="scene"><canvas aria-label="3D waterfall of recorded stroke gyro traces"></canvas></div>
       <div class="readout" id="strokeReadout"></div>
     </div>
     <p class="caption"></p>
     <ol class="pills">
       <li data-at="0" data-caption="Recorded <b>forehand</b>: how fast the paddle turns, around the peak.">Forehand</li>
-      <li data-at="0.15" data-caption="<b>Backhand</b>: its own rise and fall.">Backhand</li>
-      <li data-at="0.3" data-caption="<b>Smash</b>: an overhead shape.">Smash</li>
-      <li data-at="0.45" data-caption="<b>Dink</b>: peak speed alone can't tell strokes apart, so the firmware compares 6 channels.">Dink</li>
-      <li data-at="0.62" data-caption="<b>Time warping</b> stretches one forehand so it lines up with another.">Warp</li>
+      <li data-at="0.22" data-caption="<b>Backhand</b>: its own rise and fall.">Backhand</li>
+      <li data-at="0.44" data-caption="<b>Smash</b>: an overhead shape.">Smash</li>
+      <li data-at="0.66" data-caption="<b>Dink</b>: soft and short. To compare shapes, <b>Dynamic Time Warping</b> lines swings up while diminishing temporal shifting.">Dink</li>
     </ol>
     <div class="bar"><i></i></div>
     <p class="hint">Keep scrolling</p>
   </div>
 </section>
-<p class="wrap note">These are the 33 original recordings in <code>data/motion-training</code> (paddle face toward the screen). The Dec 10 edge-on recordings live on the lab PC and are not in the repository yet. The warp view uses turn speed only, for display.</p>
+<p class="wrap note">The 33 original recordings in <code>data/motion-training</code>, turn speed around the peak. Dynamic Time Warping (DTW) compares a new swing with these recordings even when it was done a little faster or slower.</p>
 
-<!-- WHY: Dec 10 change. Hits come from the forward swing, not from recognition. -->
-<section class="story" id="gate" style="--h:480vh">
+<!-- SWING TO SHOT: a paddle swings beside its gyro trace; the swing direction picks the stroke -->
+<section class="story" id="gate" style="--h:540vh">
   <div class="stage">
-    <div class="stage-head"><span class="kick">Game design · the Dec 10 change</span><h2>Hits stopped <span>waiting for a label</span>.</h2></div>
+    <div class="stage-head"><span class="kick">Game design</span><h2>From swing <span>to shot</span>.</h2></div>
     <div class="stage-body">
       <div class="why">
-        <div class="trace" id="whyTrace" role="img" aria-label="Paddle turn speed over one stroke: a takeaway peak, then a larger forward-swing peak about 300 ms later"></div>
+        <div class="trace" id="whyTrace" role="img" aria-label="Top view of a paddle swinging, next to its turn speed over time: a takeaway, then a larger forward swing"></div>
         <div class="why-side">
+          <div class="wheel" id="wheel" role="img" aria-label="Swing direction picks the stroke: down is smash, up is dink, otherwise forehand or backhand by side"></div>
           <p class="verdict" id="whyVerdict"></p>
           <p class="why-text" id="whyText"></p>
         </div>
@@ -300,18 +232,18 @@ while (!clears(pos, velocity, acceleration) &amp;&amp; apex &lt; 5)
     </div>
     <p class="caption"></p>
     <ol class="pills">
-      <li data-at="0" data-caption="Old rule: a swing had to be <b>recognised</b> as a stroke before it could hit.">Old rule</li>
-      <li data-at="0.16" data-caption="A forehand scored almost as close to <b>smash</b>: “unknown”, so <b>the point was lost</b>.">Close call</li>
-      <li data-at="0.33" data-caption="Every stroke is a <b>takeaway</b>, then a <b>forward swing</b> about 300 ms later.">Two swings</li>
-      <li data-at="0.5" data-caption="New rule: the <b>forward-swing peak</b> is the hit. Waggles under 250 °/s are ignored.">New rule</li>
-      <li data-at="0.67" data-caption="<b>Force</b> sets pace; the swing's <b>direction</b> picks the stroke.">Direction</li>
-      <li data-at="0.84" data-caption="The templates still run, but only as a <b>style label</b>: they can't cost a point.">Style</li>
+      <li data-at="0" data-caption="Hold the paddle <b>ready</b>, thin edge toward the screen.">Ready</li>
+      <li data-at="0.14" data-caption="<b>Takeaway</b>: the paddle turns back. Fast, but not the hit.">Takeaway</li>
+      <li data-at="0.3" data-caption="<b>Forward swing</b>: turn speed climbs past 250 °/s.">Forward</li>
+      <li data-at="0.46" data-caption="The <b>peak</b> is the moment of the hit; its time is compared with the ball's.">Hit</li>
+      <li data-at="0.6" data-caption="<b>Pace</b>: how fast the paddle turned and how hard it accelerated.">Pace</li>
+      <li data-at="0.74" data-caption="The swing's <b>direction</b> at the peak picks the stroke.">Direction</li>
     </ol>
     <div class="bar"><i></i></div>
     <p class="hint">Keep scrolling</p>
   </div>
 </section>
-<p class="wrap note">The curve is a sketch. The numbers are real, from a Dec 10 replay of 64 edge-on recordings: about 300 ms between the peaks, a 130 ms template window, and a detector that opens at 150 °/s and needs a 250 °/s peak. Direction labelled 60 of 64 correctly, but these recordings also chose the thresholds, so this isn't an independent test. Code: <code>firmware/sdk/motion.cpp</code>, <code>desktop/config.py</code>.</p>
+<p class="wrap note">The curve is a sketch of one forehand; the paddle angle on the left is its turn speed added up over time. The thresholds and direction sectors are the game's real settings (<code>desktop/config.py</code>), and the swing is read on the Pico in <code>firmware/sdk/motion.cpp</code>.</p>
 
 <!-- TIMING -->
 <section class="story" id="timing" style="--h:340vh">
@@ -321,21 +253,22 @@ while (!clears(pos, velocity, acceleration) &amp;&amp; apex &lt; 5)
       <div class="scene"><canvas aria-label="3D hit-timing window with a ball sliding through the zones"></canvas></div>
       <p class="grade" id="timingGrade">MISSED</p>
       <ul class="zlegend">
-        <li><i style="background:#d9f24a"></i><b>Perfect</b> ±70 ms: fast, deep, placed</li>
-        <li><i style="background:#00d4ff"></i><b>Good</b> ±180 ms: normal return</li>
-        <li><i style="background:#ff8a3d"></i><b>OK</b> −500 / +400 ms: slower, shorter</li>
-        <li><i style="background:#8b5cf6"></i><b>Rescue</b> −800 / +560 ms: soft lob</li>
+        <li><i style="background:#65a30d"></i><b>Perfect</b> ±70 ms: fast, deep, placed</li>
+        <li><i style="background:#0284c7"></i><b>Good</b> ±180 ms: a normal return</li>
+        <li><i style="background:#ea580c"></i><b>Early / Late</b> −500 / +400 ms: slower, shorter</li>
+        <li><i style="background:#7c3aed"></i><b>Saved!</b> −800 / +560 ms: a soft lob</li>
+        <li><i style="background:#94a3b8"></i><b>Missed</b> beyond that</li>
       </ul>
       <div class="readout" id="timingReadout"></div>
     </div>
     <p class="caption"></p>
     <ol class="pills">
-      <li data-at="0" data-caption="The error <b>e</b>: your forward-swing peak vs. the ideal moment (shifted 50 ms for screen lag).">Window</li>
-      <li data-at="0.14" data-caption="Very early? <b>Rescue</b>: a high, soft lob instead of a lost point.">Rescue</li>
-      <li data-at="0.3" data-caption="<b>OK</b>: the ball still lands in, just slower and shorter.">OK</li>
-      <li data-at="0.47" data-caption="<b>Good</b>: a normal return; timing pulls the placement a little.">Good</li>
+      <li data-at="0" data-caption="Your swing's peak vs. the ideal moment: the error <b>e</b>.">Window</li>
+      <li data-at="0.14" data-caption="Very early? <b>SAVED!</b> A high, soft lob instead of a lost point.">Saved</li>
+      <li data-at="0.3" data-caption="<b>EARLY</b>: the ball still lands in, just slower and shorter.">Early</li>
+      <li data-at="0.47" data-caption="<b>GOOD</b>: a normal return; timing pulls the placement a little.">Good</li>
       <li data-at="0.54" data-caption="<b>PERFECT</b>: within ±70 ms, fast, deep and on target.">Perfect</li>
-      <li data-at="0.62" data-caption="Late works the same way. Past +560 ms the ball is gone: <b>missed</b>.">Late</li>
+      <li data-at="0.62" data-caption="Late mirrors it: <b>LATE</b>, then <b>SAVED!</b>, then <b>MISSED</b> past +560 ms.">Late</li>
     </ol>
     <div class="bar"><i></i></div>
     <p class="hint">Keep scrolling</p>
@@ -345,7 +278,7 @@ while (!clears(pos, velocity, acceleration) &amp;&amp; apex &lt; 5)
 <!-- MODES: 2D court, scroll steps through the ways to play -->
 <section class="story" id="modes" style="--h:480vh">
   <div class="stage">
-    <div class="stage-head"><span class="kick">Game modes</span><h2>One paddle, <span>or four players</span>.</h2></div>
+    <div class="stage-head"><span class="kick">Game modes</span><h2>One <span>or two players</span>.</h2></div>
     <div class="stage-body">
       <div class="modes">
         <div class="court" id="court" role="img" aria-label="Top view of the court showing player positions for each mode"></div>
@@ -369,14 +302,14 @@ while (!clears(pos, velocity, acceleration) &amp;&amp; apex &lt; 5)
 <!-- TRADEOFFS -->
 <section class="section">
   <div class="wrap">
-    <span class="kick">High level design · tradeoffs</span>
-    <h2>What we gave up, <span class="grad">and why</span>.</h2>
+    <span class="kick">Tradeoffs</span>
+    <h2>What we gave up, <span>and why</span>.</h2>
     <div class="cards">
-      <div class="card"><span class="tag">Where</span><h4>All logic on the Pico</h4><p>One authority for hits and score; PC frame drops change nothing.</p></div>
-      <div class="card"><span class="tag">Language</span><h4>C++ over MicroPython</h4><p>MicroPython missed the 200 Hz budget once matching ran.</p></div>
-      <div class="card"><span class="tag">Sensing</span><h4>Orientation, not position</h4><p>Auto-aligned paddle: less realism, playable for beginners.</p></div>
-      <div class="card"><span class="tag">Hits</span><h4>Timing over recognition</h4><p>A misread stroke used to lose the point. Now any real forward swing hits; recognition only labels it.</p></div>
-      <div class="card"><span class="tag">Mechanics</span><h4>One printed piece</h4><p>No bolts; the lid swings on moulded pegs, no latch.</p></div>
+      <div class="card"><span class="tag">Where</span><h4>All logic on the Pico</h4><p>PC hiccups can't change a point.</p></div>
+      <div class="card"><span class="tag">Language</span><h4>C over MicroPython</h4><p>MicroPython couldn't keep 200 Hz.</p></div>
+      <div class="card"><span class="tag">Sensing</span><h4>Orientation, not position</h4><p>The paddle moves itself; easier for beginners.</p></div>
+      <div class="card"><span class="tag">Hits</span><h4>Timing over recognition</h4><p>A misread stroke never costs a point.</p></div>
+      <div class="card"><span class="tag">Build</span><h4>One printed piece</h4><p>No bolts; the lid hinges on pegs.</p></div>
     </div>
   </div>
 </section>
@@ -385,58 +318,60 @@ while (!clears(pos, velocity, acceleration) &amp;&amp; apex &lt; 5)
 <section class="section" id="build" data-nav="build">
   <div class="wrap">
     <span class="kick">Program and hardware design</span>
-    <h2>What runs <span class="grad">where</span>.</h2>
-    <div class="tablewrap"><table>
-      <tr><th>Part</th><th>File</th><th>Job</th></tr>
-      <tr><td>Sampling</td><td><code>firmware/sdk/main.cpp</code></td><td>DATA_RDY polling at 200 Hz, bounded I²C</td></tr>
-      <tr><td>Motion</td><td><code>firmware/sdk/motion.cpp</code></td><td>Calibration, fusion, forward-swing detection, DTW style label</td></tr>
-      <tr><td>Game</td><td><code>firmware/sdk/game.cpp</code></td><td>Timing grades, shots, physics, CPU players, score at 100 Hz; solo, versus, 2v2, 1–2 balls</td></tr>
-      <tr><td>Link</td><td>USB CDC</td><td>JSON snapshots at 20 Hz; acked, numbered commands</td></tr>
-      <tr><td>Display</td><td><code>desktop/device.py</code></td><td>pygame-ce: court, crowd, cartoon players, spinning ball; 50 ms interpolation</td></tr>
-      <tr><td>Two players</td><td><code>desktop/duel.py</code></td><td>Paddle 1 hosts the match; the PC relays paddle 2's swings</td></tr>
-      <tr><td>Audio</td><td><code>desktop/audio.py</code></td><td>Forehand, backhand, smash and dink sounds on each hit</td></tr>
-      <tr><td>Training</td><td><code>desktop/training.py</code></td><td>Motion Lab: record, build, validate</td></tr>
-    </table></div>
+    <h2>What runs <span>where</span>.</h2>
+    <div class="arch" role="img" aria-label="Diagram: the Pico W in each paddle runs sensing, swing detection and the game in C; it sends snapshots over USB to the PC, which runs Python for display, sound, the second-paddle relay and Motion Lab">
+      <div class="abox pico"><span class="gk">Pico W · C · in each paddle</span>
+        <div class="amod"><b>main.cpp</b><span>Reads the sensor 200× a second; USB link</span></div>
+        <div class="amod"><b>motion.cpp</b><span>Orientation, swing detection, Dynamic Time Warping</span></div>
+        <div class="amod"><b>game.cpp</b><span>Ball physics, rules, CPU players, score, 100× a second</span></div>
+      </div>
+      <div class="alink"><span>snapshots, 20 / s</span><i class="r"></i><i class="l"></i><span>commands</span><em>USB</em></div>
+      <div class="abox pc"><span class="gk">PC · Python · next to the screen</span>
+        <div class="amod"><b>device.py</b><span>Reads snapshots, smooths motion (50 ms)</span></div>
+        <div class="amod"><b>render.py</b><span>Draws the court, crowd and players</span></div>
+        <div class="amod"><b>audio.py</b><span>Hit and crowd sounds</span></div>
+        <div class="amod"><b>duel.py</b><span>Relays paddle 2's swings to paddle 1</span></div>
+        <div class="amod"><b>training.py</b><span>Motion Lab: records swings</span></div>
+      </div>
+    </div>
+    <p class="note">With two paddles, both connect to the PC by USB; paddle 1 runs the match and paddle 2's swings are passed to it.</p>
     <h3>Tricky parts</h3>
     <ul class="tight">
-      <li><b>Never miss a sample:</b> matching every template takes longer than 5 ms, so DTW runs <b>one template per loop pass</b>.</li>
-      <li><b>Non-blocking USB:</b> writes use only free FIFO space; a slow PC can't stall sampling.</li>
-      <li><b>Exactly-once commands:</b> boot session + sequence numbers; heartbeat loss pauses and asks for a recenter.</li>
-      <li><b>Python ↔ C++ parity:</b> differential tests against the desktop engine; one config exported to firmware with a hash check.</li>
+      <li><b>Never miss a sample:</b> Dynamic Time Warping against every recording takes longer than 5 ms, so the Pico checks one recording per loop pass.</li>
+      <li><b>Non-blocking USB:</b> a slow PC can't stall sampling.</li>
+      <li><b>Takeaway vs. forward swing:</b> the backswing is almost as strong as the real swing, so the Pico keeps the last 4 swings and uses the latest one at least 75% as strong as the strongest.</li>
       <li><b>Two clocks:</b> the PC estimates each board's offset so paddle 2's timing is judged fairly.</li>
-      <li><b>Takeaway vs. forward swing:</b> the backswing is almost as strong as the real swing. The Pico keeps the last 4 swings and uses the latest one that is at least 75% as strong as the strongest.</li>
-      <li><b>Which way is the screen?</b> Edge-on, the IMU can't tell the two edges apart, so the recenter prompt fixes which face points where.</li>
+      <li><b>Python ↔ C match:</b> the desktop and firmware engines are tested against each other with one shared config.</li>
     </ul>
 
     <h3>Hardware</h3>
     <div class="two">
       <div class="tablewrap"><table>
         <tr><th>Part</th><th>Detail</th></tr>
-        <tr><td>MCU</td><td>Raspberry Pi Pico W (RP2040) ×2</td></tr>
-        <tr><td>IMU</td><td>MPU-6050 breakout, 0x68, ±16 g, ±2000 °/s</td></tr>
+        <tr><td>MCU</td><td>Raspberry Pi Pico W (RP2040) ×2. We chose it because it was the pinless board in the lab.</td></tr>
+        <tr><td>IMU</td><td>MPU-6050 breakout, ±16 g, ±2000 °/s</td></tr>
         <tr><td>Power</td><td>USB bus power, no battery</td></tr>
         <tr><td>Paddle</td><td>One-piece PLA print + hinged lid; electronics hot-glued</td></tr>
-        <tr><td>Registers</td><td><code>0x6B=0x01</code> <code>0x1A=0x02</code> <code>0x19=4</code> <code>0x1C=0x18</code> <code>0x1B=0x18</code> <code>0x38=0x01</code></td></tr>
       </table></div>
       <figure style="margin:0">
         <svg viewBox="0 0 520 330" role="img" aria-label="Wiring: Pico W GP0 to SDA, GP1 to SCL, 3V3 out to VIN, GND to GND">
-          <rect x="20" y="40" width="170" height="250" rx="10" fill="#0f3d2a" stroke="#10b981"/>
-          <text x="105" y="30" text-anchor="middle" fill="#e2e8f0" font-size="15" font-family="sans-serif">Pico W</text>
-          <g font-family="monospace" font-size="12" fill="#c8d5e1">
+          <rect x="20" y="40" width="170" height="250" rx="10" fill="#ecfdf5" stroke="#059669" stroke-width="1.5"/>
+          <text x="105" y="30" text-anchor="middle" fill="#0f172a" font-size="15" font-family="sans-serif">Pico W</text>
+          <g font-family="monospace" font-size="12" fill="#334155">
             <text x="182" y="80" text-anchor="end">GP0 · pin 1</text><text x="182" y="120" text-anchor="end">GP1 · pin 2</text>
             <text x="182" y="170" text-anchor="end">3V3 OUT · pin 36</text><text x="182" y="210" text-anchor="end">GND · pin 38</text>
           </g>
-          <rect x="350" y="50" width="150" height="180" rx="10" fill="#14254a" stroke="#00d4ff"/>
-          <text x="425" y="40" text-anchor="middle" fill="#e2e8f0" font-size="15" font-family="sans-serif">MPU-6050</text>
-          <g font-family="monospace" font-size="12" fill="#c8d5e1">
+          <rect x="350" y="50" width="150" height="180" rx="10" fill="#eff6ff" stroke="#0284c7" stroke-width="1.5"/>
+          <text x="425" y="40" text-anchor="middle" fill="#0f172a" font-size="15" font-family="sans-serif">MPU-6050</text>
+          <g font-family="monospace" font-size="12" fill="#334155">
             <text x="360" y="80">SDA</text><text x="360" y="120">SCL</text><text x="360" y="170">VIN</text><text x="360" y="210">GND</text>
-            <text x="432" y="80" fill="#64748b">INT n.c.</text><text x="432" y="120" fill="#64748b">3Vo n.c.</text>
+            <text x="432" y="80" fill="#94a3b8">INT n.c.</text><text x="432" y="120" fill="#94a3b8">3Vo n.c.</text>
           </g>
           <g stroke-width="2.5" fill="none">
-            <path d="M190 76 H350" stroke="#d9f24a"/><path d="M190 116 H350" stroke="#ff8a3d"/>
-            <path d="M190 166 H350" stroke="#f8546b"/><path d="M190 206 H350" stroke="#94a3b8"/>
+            <path d="M190 76 H350" stroke="#65a30d"/><path d="M190 116 H350" stroke="#ea580c"/>
+            <path d="M190 166 H350" stroke="#dc2626"/><path d="M190 206 H350" stroke="#64748b"/>
           </g>
-          <text x="20" y="322" fill="#94a3b8" font-size="12" font-family="sans-serif">I²C0 at 400 kHz · USB powers both boards</text>
+          <text x="20" y="322" fill="#64748b" font-size="12" font-family="sans-serif">I²C0 at 400 kHz · USB powers both boards</text>
         </svg>
         <figcaption>One paddle's wiring: four wires, no other parts. Calibrate and recenter from the keyboard (C and R).</figcaption>
       </figure>
@@ -446,54 +381,35 @@ while (!clears(pos, velocity, acceleration) &amp;&amp; apex &lt; 5)
     <h3>Borrowed code and designs</h3>
     <ul class="tight">
       <li>Pico SDK 2.2.0 (BSD-3); pygame-ce (LGPL), pyserial (BSD); CadQuery (Apache-2.0), trimesh (MIT).</li>
-      <li><b>Lab 3 (1D PID helicopter)</b> shaped this project. There we first brought up the MPU-6050 over I²C and fused gyro and accelerometer with a complementary filter (trust the gyro short-term, let gravity correct it slowly). PICOL-ball's gravity-corrected quaternion is the 3D version of that idea, and Lab 3's fixed-rate sample loop set the pattern for our 200 Hz loop.</li>
-      <li>Mahony filter [7] and Sakoe-Chiba DTW [8], implemented ourselves.</li>
+      <li><b>Lab 3 (1D PID helicopter)</b> shaped this project. There we first brought up the MPU-6050 over I²C and fused gyro and accelerometer with a complementary filter (trust the gyro short-term, let gravity correct it slowly). PICOL-ball's orientation tracking is the 3D version of that idea, and Lab 3's fixed-rate sample loop set the pattern for our 200 Hz loop.</li>
+      <li>Mahony filter [7] and Sakoe-Chiba Dynamic Time Warping [8], implemented ourselves.</li>
     </ul>
 
     <h3>What did not work</h3>
     <div class="timeline">
-      <div><h4>Position tracking</h4><p>Double integration drifted metres in seconds.</p></div>
-      <div><h4>Threshold stroke labels</h4><p>Replaced by recorded templates (Dec 3), which now only name the swing's style.</p></div>
-      <div><h4>Hits gated on recognition</h4><p>A forehand that looked too much like a smash was rejected and lost the point; tuning reached 8 / 10 at best. Replaced by timing and force (Dec 10).</p></div>
-      <div><h4>Face-angle aiming</h4><p>Replaced by stroke + timing + strength (Dec 3).</p></div>
-      <div><h4>MicroPython runtime</h4><p>Missed the 200 Hz budget; ported to C++.</p></div>
-      <div><h4>CAD lids</h4><p>Bolt-on head (no M2 bolts), slide and snap lids, slits, loose pins → one piece with a solid hinged lid.</p></div>
+      <div><h4>Position tracking</h4><p>Adding up acceleration twice drifted metres in seconds, so the paddle moves to the ball by itself.</p></div>
+      <div><h4>Threshold stroke labels</h4><p>Replaced by recorded swings.</p></div>
+      <div><h4>Hits gated on recognition</h4><p>A forehand that looked like a smash was rejected and lost the point. Hits now come from timing and force.</p></div>
+      <div><h4>Face-angle aiming</h4><p>Replaced by stroke + timing + strength.</p></div>
+      <div><h4>MicroPython runtime</h4><p>Missed the 200 Hz budget; rewritten in C.</p></div>
+      <div><h4>CAD lids</h4><p>Bolt-on head, slide and snap lids, loose pins → one piece with a solid hinged lid.</p></div>
     </div>
 
     <h3>AI use</h3>
     <ul class="tight">
-      <li><b>Tools:</b> Anthropic Claude (Claude Code) and OpenAI GPT models. <mark class="todo">TODO: exact products</mark></li>
+      <li><b>Tools:</b> Anthropic Claude (Claude Code) and OpenAI GPT models.</li>
       <li><b>Did:</b> plan reviews, firmware port, desktop game, tests, CAD scripts, docs, this site. The team made every design decision.</li>
-      <li><b>Checked by:</b> 168 automated tests, smoke runs, on-board measurements; every session logged in <code>PROMPT_LOG.md</code> (~80 entries).</li>
+      <li><b>Checked by:</b> 168 automated tests, smoke runs, on-board measurements; every session logged in <code>PROMPT_LOG.md</code>.</li>
       <li><b>Went wrong:</b> pins and registers quoted from memory (now checked against the datasheet); an assistant substituted its own lid design.</li>
     </ul>
-    <p><mark class="todo">TODO: each member's own AI notes</mark></p>
   </div>
 </section>
 
-<!-- PADDLE 3D STORY -->
-<section class="story" id="paddle3d" style="--h:460vh" data-nav="model">
-  <div class="stage">
-    <div class="stage-head"><span class="kick">The paddle</span><h2>One print. One hinge. <span>No screws.</span></h2></div>
-    <div class="stage-body">
-      <div class="scene"><canvas aria-label="3D paddle moved by scrolling"></canvas>
-        <div class="vfail"><img src="paddle_preview.png" alt="Paddle CAD preview" loading="lazy"></div></div>
-    </div>
-    <p class="caption"></p>
-    <ol class="pills">
-      <li data-at="0" data-caption="<b>One piece</b>: 208 × 100 × 14.4 mm, printed flat.">Overview</li>
-      <li data-at="0.25" data-caption="The lid swings on <b>Ø4 mm pegs</b> in Ø4.4 mm wall holes.">Hinge</li>
-      <li data-at="0.5" data-caption="Pico + IMU stack, <b>51 × 25 × 9 mm</b>, hot-glued; grip 31 × 14.4 mm around it.">Electronics</li>
-      <li data-at="0.7" data-caption="<b>Honeycomb head</b>: 6 mm cells, 1.2 mm ribs.">Head</li>
-      <li data-at="0.9" data-caption="Now drag it yourself ↓">Ready</li>
-    </ol>
-    <div class="bar"><i></i></div>
-    <p class="hint">Keep scrolling</p>
-  </div>
-</section>
-
-<section class="section" id="model" style="padding-top:30px">
+<!-- PADDLE: interactive model only -->
+<section class="section" id="model" data-nav="model">
   <div class="wrap">
+    <span class="kick">The paddle</span>
+    <h2>One print. One hinge. <span>No screws.</span></h2>
     <div class="viewer-free scene">
       <canvas aria-label="Interactive 3D model of the paddle"></canvas>
       <span class="vhelp">Drag: rotate · Shift-drag: pan · Click, then wheel/pinch: zoom · Double-click: reset</span>
@@ -505,72 +421,7 @@ while (!clears(pos, velocity, acceleration) &amp;&amp; apex &lt; 5)
       </div>
       <div class="vfail"><img src="paddle_preview.png" alt="Paddle CAD preview" loading="lazy"></div>
     </div>
-    <p class="note">From <code>cad/paddle.py</code>, the script that writes the printed STLs. Squeeze the lid's sides to fit the pegs. <mark class="todo">TODO: print photos</mark></p>
-  </div>
-</section>
-
-<!-- PRINTED -->
-<section class="section" id="printed" style="padding-top:20px">
-  <div class="wrap printed">
-    <figure class="print-clip"><video muted loop playsinline preload="none" poster="clip_print_poster.jpg" data-src="clip_print.mp4" aria-label="3D printer printing the honeycomb paddle"></video></figure>
-    <div>
-      <span class="kick">From CAD to plastic</span>
-      <h2>Off the printer.</h2>
-      <p class="lede">The same <code>paddle.stl</code> as the viewer above, printing flat in one piece on a Bambu Lab A1.</p>
-      <p class="note">PLA, rotated 45° on the bed to fit. <mark class="todo">TODO: print time, lid fit result</mark></p>
-    </div>
-  </div>
-</section>
-
-<!-- RESULTS -->
-<section class="story" id="numbers" style="--h:320vh" data-nav="results">
-  <div class="stage">
-    <div class="stage-head"><span class="kick">Results</span><h2>Did it <span>keep up</span>?</h2></div>
-    <div class="stage-body">
-      <div class="stats">
-        <div class="stat"><span class="gk">Readings per second</span><b><span class="cnt" data-to="200" data-dp="0">0</span><small>goal</small></b>
-          <div class="sbar"><i style="--w:99.83%"></i><em>paddle 1 · 199.66</em></div><div class="sbar"><i style="--w:100%"></i><em>paddle 2 · 200.38</em></div></div>
-        <div class="stat"><span class="gk">Missed readings</span><b><span class="cnt" data-to="1" data-dp="0">0</span><small>of ~24,000</small></b><p>One reading missed on paddle 1, none on paddle 2, in a full minute on both boards.</p></div>
-        <div class="stat"><span class="gk">Things that went wrong</span><b><span class="cnt" data-to="0" data-dp="0">0</span><small>failures</small></b><p>No failed sensor reads, and the 100-per-second game loop was never late.</p></div>
-        <div class="stat"><span class="gk">Software checks</span><b><span class="cnt" data-to="168" data-dp="0">0</span><small>pass</small></b><p>Automated tests, plus simulated matches with rallies of up to 38 shots.</p></div>
-      </div>
-    </div>
-    <p class="caption"></p>
-    <ol class="pills">
-      <li data-at="0" data-caption="Goal: read the motion sensor <b>200 times every second</b> for a full minute, while running the game.">Speed</li>
-      <li data-at="0.25" data-caption="Out of about 24,000 readings, <b>one</b> was missed.">Misses</li>
-      <li data-at="0.5" data-caption="<b>No</b> failed sensor reads, and the game loop was <b>never late</b>.">Reliability</li>
-      <li data-at="0.75" data-caption="<b>168</b> automated checks pass. Best simulated rallies: <b>38</b> shots.">Software</li>
-    </ol>
-    <div class="bar"><i></i></div>
-    <p class="hint">Keep scrolling</p>
-  </div>
-</section>
-
-<section class="section" id="results" style="padding-top:40px">
-  <div class="wrap">
-    <h2>What the numbers <span class="grad">mean</span>.</h2>
-    <div class="qa">
-      <div class="qcard"><span class="q">Does the paddle keep up?</span><b class="a">Yes.</b>
-        <p>For 60 seconds both paddles ran the full game while reading their sensors. Paddle 1 read 199.66 times a second and missed 1 of its roughly 12,000 readings; paddle 2 read 200.38 times a second and missed none. No sensor read failed, and the game never fell behind its 100-per-second update. The test used computer-made swings, so it measures speed, not swing reading. <mark class="todo">TODO: scope traces</mark></p></div>
-      <div class="qcard"><span class="q">Does it read the swing right?</span><b class="a">Mostly, on recordings.</b>
-        <p>Any forward swing faster than 250 °/s near the ball now counts as a hit. The swing's direction picked the right stroke for 60 of 64 recorded swings. Those recordings also set the thresholds, so this isn't an independent test. <mark class="todo">TODO: fresh validation set and live play</mark></p></div>
-      <div class="qcard"><span class="q">How long can a rally go?</span><b class="a">25–38 shots.</b>
-        <p>Twenty simulated minutes per mode, with human-like timing errors: solo 63 points, 2v2 60, and 44–46 with two balls. The longest rallies in each mode were 25 to 38 shots.</p></div>
-      <div class="qcard"><span class="q">How quick does it feel?</span><b class="a">Not measured yet.</b>
-        <p>The sensor is read every 5 ms, the game updates every 10 ms, and the screen gets a new state every 50 ms. Timing is shifted 50 ms to allow for screen lag, but the full swing-to-screen delay hasn't been filmed yet. <mark class="todo">TODO: slow-motion video</mark></p></div>
-      <div class="qcard"><span class="q">Is it safe?</span><b class="a">Low voltage, no battery.</b>
-        <p>USB power (5 V, 3.3 V logic), a closed, rounded grip, and the game pauses if the USB link drops. <mark class="todo">TODO: strap, play area</mark></p></div>
-      <div class="qcard"><span class="q">Can a beginner play?</span><b class="a">That's the design goal.</b>
-        <p>Early or late swings still return the ball (OK and Rescue zones), serves wait for you, and the ball starts slow and speeds up over a rally. <mark class="todo">TODO: new-player test</mark></p></div>
-    </div>
-    <details class="raw"><summary>Raw sampling numbers (Dec 4, 60 s)</summary>
-      <div class="tablewrap"><table>
-        <tr><th>Paddle</th><th class="num">Readings / s</th><th class="num">Missed readings</th><th class="num">Failed sensor reads</th><th class="num">Game loop late</th></tr>
-        <tr><td>Paddle 1</td><td class="num">199.66</td><td class="num">1</td><td class="num">0</td><td class="num">0</td></tr>
-        <tr><td>Paddle 2</td><td class="num">200.38</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr>
-      </table></div>
-    </details>
+    <p class="note">PLA, printed flat in one piece, 208 × 100 × 14.4 mm. The lid swings on Ø4 mm pegs; the Pico and sensor stack sits in the grip. From <code>cad/paddle.py</code>.</p>
   </div>
 </section>
 
@@ -578,18 +429,17 @@ while (!clears(pos, velocity, acceleration) &amp;&amp; apex &lt; 5)
 <section class="section" id="conclusions" data-nav="conclusions">
   <div class="wrap">
     <span class="kick">Conclusions</span>
-    <h2>What we <span class="grad">learned</span>.</h2>
-    <p>Goal: a new player rallies 3 returns. The timing budget is met on both boards, and the game, two-paddle play, 2v2 and two-ball modes all run on the Pico. The biggest lesson came late: judging hits on timing and force, instead of waiting for a stroke label, made the game far more forgiving. <mark class="todo">TODO: verdict after demo</mark></p>
-    <p><b>Next time:</b> drop position tracking sooner, start in C++, record the whole stroke (takeaway and forward swing) from day one, collect validation data from several players, and build a latency test into the firmware.</p>
+    <h2>What we <span>learned</span>.</h2>
+    <ul class="tight">
+      <li><b>It works on the Pico:</b> sensing, swing reading and the whole game run at 200 Hz, for one or two players.</li>
+      <li><b>Biggest lesson:</b> judge a hit by timing and force, not by naming the stroke first.</li>
+      <li><b>Next time:</b> drop position tracking sooner, start in C, record whole swings from day one, and measure latency.</li>
+    </ul>
     <div class="two">
       <div><h3>Standards</h3>
         <ul class="tight"><li>USB CDC (TinyUSB in the Pico SDK)</li><li>I²C fast mode, 400 kHz</li><li>USA Pickleball court: 20 × 44 ft, net 36 / 34 in</li></ul></div>
       <div><h3>Reuse</h3>
-        <ul class="tight">
-          <li>Open-source libraries under their licences (listed under Borrowed code).</li>
-          <li>Lab 3 shaped how we set up the sensor and fuse its readings.</li>
-          <li>Off-the-shelf parts; no NDAs, no reverse engineering.</li>
-        </ul></div>
+        <ul class="tight"><li>Open-source libraries under their licences.</li><li>Lab 3 shaped how we set up and read the sensor.</li><li>Off-the-shelf parts.</li></ul></div>
     </div>
   </div>
 </section>
@@ -602,7 +452,7 @@ while (!clears(pos, velocity, acceleration) &amp;&amp; apex &lt; 5)
     <p class="perm">The group approves this report for inclusion on the course website.</p>
     <p class="perm">The group approves the video for inclusion on the course youtube channel.</p>
     <h3>Appendix B: program listings</h3>
-    <p><code>firmware/sdk/</code>, <code>desktop/</code>, <code>cad/paddle.py</code>. <mark class="todo">TODO: commented listings</mark></p>
+    <p><code>firmware/sdk/</code>, <code>desktop/</code>, <code>cad/paddle.py</code>.</p>
     <h3>Appendix C: wiring</h3>
     <p>See the wiring diagram under <a href="#build">Hardware</a>: four wires between the Pico W and the MPU-6050, nothing else.</p>
     <h3>Appendix D: tasks</h3>
@@ -619,7 +469,7 @@ while (!clears(pos, velocity, acceleration) &amp;&amp; apex &lt; 5)
       <li>Raspberry Pi Ltd, <i>RP2040 Datasheet</i>.</li>
       <li>Raspberry Pi Ltd, <i>Raspberry Pi Pico W Datasheet</i>.</li>
       <li>Raspberry Pi Ltd, <i>Pico-series C/C++ SDK</i> (2.2.0).</li>
-      <li>Cornell ECE 4760/5730: Lab 3 (PID-controlled 1D helicopter) and its MPU-6050 demo. <mark class="todo">TODO URLs</mark></li>
+      <li>Cornell ECE 4760/5730: Lab 3 (PID-controlled 1D helicopter) and its MPU-6050 demo.</li>
       <li>R. Mahony, T. Hamel, J.-M. Pflimlin, "Nonlinear complementary filters on the special orthogonal group," <i>IEEE Trans. Automatic Control</i> 53(5), 2008.</li>
       <li>H. Sakoe, S. Chiba, "Dynamic programming algorithm optimization for spoken word recognition," <i>IEEE Trans. ASSP</i> 26(1), 1978.</li>
       <li>USA Pickleball, <i>Official Rulebook</i>.</li>
@@ -632,8 +482,8 @@ while (!clears(pos, velocity, acceleration) &amp;&amp; apex &lt; 5)
 </main>
 <footer>
   <div class="wrap">
-    <p class="ai-note"><b>AI disclosure.</b> This website was designed and built with AI assistance: Anthropic's Claude, working in Claude Code, helped with the layout, the scroll-driven 3D animations, the WebGL code, the MathML equations, the photo and video conversion, and the draft text. The project, photos, data, measurements and design decisions come from the team, which is responsible for the content.</p>
-    <p>PICOL-ball · Cornell ECE 5730 · Fall 2026 · Draft report. Works offline: no external files.</p>
+    <p class="ai-note"><b>AI disclosure.</b> This website was designed and built with AI assistance: Anthropic's Claude, working in Claude Code, helped with the layout, the scroll-driven animations and diagrams, the WebGL code, the photo and video conversion, and the text. The project, photos, data, measurements and design decisions come from the team, which is responsible for the content.</p>
+    <p>PICOL-ball · Cornell ECE 5730 · Fall 2026. Works offline: no external files.</p>
   </div>
 </footer>
 
