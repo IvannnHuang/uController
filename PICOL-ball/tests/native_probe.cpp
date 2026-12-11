@@ -36,6 +36,142 @@ int main(int argc, char **argv) {
             if (swing.valid)
                 printf("%d %.9g %.9g\n", swing.label, swing.time, swing.peak);
         }
+    } else if (argc > 1 && !strcmp(argv[1], "detect")) {
+        // Rows: t_s gx gy gz ax ay az in an identity (already recentered) frame.
+        Motion motion;
+        float t, ax, ay, az, gx, gy, gz;
+        while (scanf("%f %f %f %f %f %f %f", &t, &gx, &gy, &gz, &ax, &ay, &az) == 7) {
+            Swing swing = motion.detect(t, {ax, ay, az}, {gx, gy, gz});
+            if (swing.valid)
+                printf("%d %.9g %.9g %.9g %.9g\n", swing.label, swing.time, swing.peak,
+                       swing.power, swing.accel);
+        }
+    } else if (argc > 1 && !strcmp(argv[1], "relay")) {
+        // A Player 2 swing relayed without and with its peak must still return the ball.
+        for (float peak : {0.f, 600.f}) {
+            Game g;
+            g.state = RALLY;
+            g.is_serve = false;
+            Vec origin{0, 6, .9f};
+            g.launch(AI, origin, solve_launch(origin, {0, -4.5f, 0}, 2.5f, C::G), 0, C::G);
+            float time = g.ideal();
+            bool sent = false;
+            for (int tick = 1; tick < 800 && g.state == RALLY && !g.hits; ++tick) {
+                float now = tick * .005f;
+                Swing swing;
+                if (!sent && now >= time + .1f) {
+                    swing = relayed_swing(0, time, now, .5f, peak);
+                    sent = true;
+                }
+                g.update(now, .005f, true, swing);
+            }
+            printf("%d\n", g.hits);
+        }
+    } else if (argc > 1 && !strcmp(argv[1], "label")) {
+        float yaw, pitch;
+        while (scanf("%f %f", &yaw, &pitch) == 2)
+            printf("%d\n", swing_label(yaw, pitch));
+    } else if (argc > 1 && !strcmp(argv[1], "zones")) {
+        // One incoming ball per row: swing peaks relative to the ideal moment, then the result.
+        float first, second;
+        while (scanf("%f %f", &first, &second) == 2) {
+            Game g;
+            g.state = RALLY;
+            g.is_serve = false;
+            Vec origin{0, 6, .9f};
+            g.launch(AI, origin, solve_launch(origin, {0, -4.5f, 0}, 2.5f, C::G), 0, C::G);
+            float ideal = g.ideal();
+            Swing takeaway{first > -9, 1, 400, ideal + first, 0, .2f};
+            Swing forward{second > -9, 0, 600, ideal + second, 0, .5f};
+            for (int tick = 1; tick < 800 && g.state == RALLY && !g.hits; ++tick) {
+                float now = tick * .005f;
+                Swing swing;
+                for (Swing *s : {&takeaway, &forward})
+                    if (s->valid && now >= s->time + .04f) {
+                        swing = *s;
+                        s->valid = false;
+                        break;
+                    }
+                g.update(now, .005f, true, swing);
+            }
+            const char *names[] = {"PERFECT", "GOOD", "EARLY", "LATE", "SAVED!", "TOO EARLY", "MISSED"};
+            int code = -1;
+            for (int i = 0; i < 7; ++i)
+                if (!strcmp(g.feedback, names[i]))
+                    code = i;
+            printf("%d %d %.6f %d\n", g.hits, g.stroke, g.error, code);
+        }
+    } else if (argc > 1 && !strcmp(argv[1], "shot")) {
+        // Rows: contact y, contact z, stroke label, swing accel (g), offset from the ideal moment.
+        float y, z, accel, offset;
+        int label;
+        while (scanf("%f %f %d %f %f", &y, &z, &label, &accel, &offset) == 5) {
+            Game g;
+            g.state = RALLY;
+            g.receiver = PLAYER;
+            g.bounced = 1;
+            g.ball.pos = {0, y, z};
+            g.paddle = g.ball.pos - Vec{0, C::BALL_R + C::PADDLE_DRAW_HALF_DEPTH, 0};
+            g.contact = {true, 1, g.ball.pos};
+            float time = g.ideal() + offset;
+            g.accept({true, label, 500, time, time, .5f, accel}, std::max(1.0f, time));
+            g.choose(std::max(time, g.ideal() + C::SWING_DECISION_WAIT));
+            g.resolve(std::max(g.stroke_contact, 1.0f));
+            printf("%d %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f\n", g.hits, g.last_target.x,
+                   g.last_target.y, g.last_apex, g.last_speed, g.ball.pos.x, g.ball.pos.y, g.ball.pos.z,
+                   g.ball.vel.x, g.ball.vel.y, g.ball.vel.z, g.ball.gravity);
+        }
+    } else if (argc > 1 && !strcmp(argv[1], "spray")) {
+        // One incoming ball per row; a single forward swing at ideal + offset. Prints the shot.
+        float offset;
+        while (scanf("%f", &offset) == 1) {
+            Game g;
+            g.state = RALLY;
+            g.is_serve = false;
+            Vec origin{0, 6, .9f};
+            g.launch(AI, origin, solve_launch(origin, {0, -4.5f, 0}, 2.5f, C::G), 0, C::G);
+            Swing forward{true, 0, 600, g.ideal() + offset, 0, .5f};
+            for (int tick = 1; tick < 800 && g.state == RALLY && !g.hits; ++tick) {
+                float now = tick * .005f;
+                Swing swing;
+                if (forward.valid && now >= forward.time + .04f) {
+                    swing = forward;
+                    forward.valid = false;
+                }
+                g.update(now, .005f, true, swing);
+            }
+            printf("%d %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f\n", g.hits, g.last_target.x,
+                   g.last_target.y, g.last_apex, g.ball.pos.x, g.ball.pos.y, g.ball.pos.z, g.ball.vel.x,
+                   g.ball.vel.y, g.ball.vel.z, g.ball.gravity);
+        }
+    } else if (argc > 1 && !strcmp(argv[1], "volley")) {
+        // Rows: earlier shots, player at net, target y, apex, swing (1) or not (0).
+        int shots, net, swing_on;
+        float target_y, apex;
+        while (scanf("%d %d %f %f %d", &shots, &net, &target_y, &apex, &swing_on) == 5) {
+            Game g;
+            g.state = RALLY;
+            g.is_serve = false;
+            g.shots = shots;
+            g.at_net[PLAYER] = net;
+            g.paddle = {.3f, net ? -C::NET_Y : C::PLAYER_Y, C::CONTACT_Z};
+            Vec origin{.3f, 2.6f, .9f};
+            g.launch(AI, origin, solve_launch(origin, {.3f, target_y, 0}, apex, C::G), 0, C::G);
+            Contact plan = g.contact;
+            bool planned_net = g.at_net[PLAYER];
+            Swing forward{swing_on != 0, 0, 600, g.ideal(), 0, .5f};
+            for (int tick = 1; tick < 1200 && g.state == RALLY && !g.hits; ++tick) {
+                float now = tick * .005f;
+                Swing swing;
+                if (forward.valid && now >= forward.time + .04f) {
+                    swing = forward;
+                    forward.valid = false;
+                }
+                g.update(now, .005f, true, swing);
+            }
+            printf("%d %d %.6f %.6f %d %d %d %d %d\n", plan.valid, plan.volley, plan.pos.y, plan.pos.z,
+                   planned_net, g.hits, g.score[0], g.score[1], g.at_net[PLAYER]);
+        }
     } else if (argc > 1 && !strcmp(argv[1], "ball")) {
         Ball ball{{.2f, -6, .9f}, {.1f, 4, 3}, C::G, false};
         for (int i = 0; i < 1000; ++i) {
@@ -74,6 +210,7 @@ int main(int argc, char **argv) {
                 g.ball.pos = {0, C::PLAYER_Y, C::CONTACT_Z};
                 g.contact = {true, 1, g.ball.pos};
                 g.accept({true, stroke, 500, 1+error, 1+error, .5f}, 1+error);
+                g.choose(std::max(1 + error, g.ideal() + C::SWING_DECISION_WAIT));
                 g.resolve(g.stroke_contact);
                 // launch rotates to the opponent's frame. Recover the hitter's view.
                 printf("%d %.6f %.6f\n", g.hits, g.last_target.x, -g.ball.vel.x);
@@ -97,7 +234,7 @@ int main(int argc, char **argv) {
                 }
                 game.update(now, .01f, true, swing);
             }
-            printf("%d %d\n", game.hits, !strcmp(game.feedback, "LATE"));
+            printf("%d %d\n", game.hits, !strcmp(game.feedback, "SAVED!"));
         }
     } else if (argc > 1 && !strcmp(argv[1], "tracking")) {
         for (Vec target : {Vec{1.5f,-5,0}, Vec{3.2f,-5,0}, Vec{-3.2f,-5,0}, Vec{1.5f,-8,0}}) {
@@ -139,6 +276,40 @@ int main(int argc, char **argv) {
             game.update(4, 0, true, {true, label, 500, 4, 4, .5f});
             game.update(4 + C::SERVE_DROP_S + .001f, 0, true);
             printf("%.9g %d\n", game.ball.pos.z, game.hits);
+        }
+    } else if (argc > 3 && !strcmp(argv[1], "multi")) {
+        // Team, two-ball and two-ball versus autoplay: each seat swings at its own incoming ball
+        // (plans M1-P2-doubles, M1-P2-versus-two-balls). Args: team balls [frames] [versus].
+        Game game;
+        game.versus = argc > 5 && atoi(argv[5]) != 0;
+        game.set_mode(atoi(argv[2]) != 0, atoi(argv[3]));
+        game.live_pose = {};
+        game.set_live(1, {});
+        game.start(0);
+        int frames = argc > 4 ? atoi(argv[4]) : 3000;
+        for (int i = 0; i < frames; ++i) {
+            float now = i * .01f;
+            Swing swings[2]{};
+            for (int f = 0; f < game.flights(); ++f) {
+                game.activate(f);
+                if (game.waiting ||
+                    (game.has_ball && game.receiver == PLAYER && game.contact.valid && now >= game.contact.time))
+                    swings[game.ball_seat] = {true, 0, 500, now, now, .5f};
+            }
+            game.rest();
+            game.update(now, .01f, true, swings[0], swings[1]);
+            printf("%d %d %d %d %d", game.state, game.score[0], game.score[1], game.hits, game.rally);
+            for (int f = 0; f < 2; ++f) {
+                if (f < game.flights())
+                    game.activate(f);
+                bool live = f < game.flights() && game.has_ball;
+                printf(" %d %d %d %d %d %.9g %.9g %.9g", live, game.done, game.won, game.ball_seat,
+                       game.ball_cpu, live ? game.ball.pos.x : 0.0f, live ? game.ball.pos.y : 0.0f,
+                       live ? game.ball.pos.z : 0.0f);
+            }
+            game.rest();
+            printf(" %.9g %.9g %.9g %.9g\n", game.paddle.x, game.other_seat.paddle.x, game.ai.x,
+                   game.other_cpu.ai.x);
         }
     } else {
         Game game;

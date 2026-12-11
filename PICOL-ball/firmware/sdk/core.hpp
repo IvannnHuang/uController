@@ -54,10 +54,18 @@ struct Quat {
 struct Pose {
     Vec face{0, 1, 0}, head{0, 0, 1};
 };
+// One detected swing. label: 0 forehand, 1 backhand, 2 smash (downward), 3 dink (lift),
+// taken from the direction at the peak. time is the peak; accel is peak dynamic acceleration (g).
 struct Swing {
     bool valid = false;
     int label = 0;
-    float peak = 0, time = 0, decision = 0, power = 0;
+    float peak = 0, time = 0, decision = 0, power = 0, accel = 0;
+};
+int swing_label(float yaw, float pitch);
+float swing_power(float peak_dps, float accel_g);
+struct SwingTrack {
+    bool active = false;
+    float start = 0, peak = 0, peak_time = 0, accel = 0, yaw = 0, pitch = 0;
 };
 struct Row {
     float time = 0;
@@ -87,6 +95,11 @@ struct Motion {
     int last_label = -1;
     float last_distance = 0, last_margin = 0;
     uint32_t recognized = 0, rejected = 0;
+    // Timing-and-force swing detector; hits never wait for the template classifier.
+    SwingTrack track;
+    float swing_refractory = -1, accel_recent[C::SWING_ACCEL_LEAD_SAMPLES]{};
+    int accel_index = 0;
+    Swing detect(float now, Vec accel, Vec gyro);
     void reset_segment();
     void calibrate();
     bool recenter(bool edge_on);

@@ -53,8 +53,8 @@ class DifficultyTests(unittest.TestCase):
         self.assertAlmostEqual(m.speed_scale,C.BALL_SPEED_SCALE)
 
     def test_each_stroke_keeps_arc_target_and_clearance_at_all_levels(self):
-        origin=(.3,-6,.9)
         for stroke in C.MOTION_ACTIONS:
+            origin=(.3,-6,.9)
             baseline=None
             for seconds in (0,25,45):
                 m=Match(8);m.rally_seconds=seconds

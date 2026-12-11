@@ -1,33 +1,35 @@
 # Status
 
-> **Summary:** Pico W (RP2040) game installed on COM5. Sustained timing passes; physical play acceptance is next.
-> **Updated:** 2026-12-04. **Session log:** [log/2026-12.md](log/2026-12.md).
+> **Summary:** Timing-and-force hits, out shots, net play and pace are installed on both paddles. 2v2 vs CPUs and a two-ball option are installed too. Next: physical play.
+> **Updated:** 2026-12-10. **Session log:** [log/2026-12.md](log/2026-12.md).
 
 ## Current
 - **Milestone:** [M1 playable demo](milestones/M1-game-demo.md).
-- **Phase:** [M1-P2 hardware bring-up and tuning](phases/M1-P2-hardware-bringup.md), still in progress.
-- **Checkpoint:** [December 4 two-player benchmark](checkpoints/2026-12-04-two-player.md).
+- **Phase:** [M1-P2 hardware bring-up and tuning](phases/M1-P2-hardware-bringup.md), in progress.
+- **Active plans:**
+  - [out shots and net play](plans/M1-P2-out-shots-net-play.md) and [smash depth and pace](plans/M1-P2-smash-depth-pace.md): installed.
+  - [2v2 and two balls](plans/M1-P2-doubles-two-balls.md): installed.
+  - [two balls in player vs player](plans/M1-P2-versus-two-balls.md): installed.
+  - [venue with an audience](plans/M1-P2-venue-audience.md): implemented (desktop only).
+  - Codex brief for [ball spin](plans/M1-P2-ball-spin-codex.md): rendering only.
 - **Next chat:** copy [NEXT_CHAT.md](NEXT_CHAT.md).
 
 ## Ready to run
-- `run_game.bat --port COM5`: native Pico game. Calibrate still, ready pose, R, Enter. Forehand or backhand serves. [Native build/run guide](ref/native-runtime.md).
-- Both paddles linked: COM5 host, COM6 controller. Physical rally pending. See [plan](plans/M1-P2-two-player.md).
-- Serve drop and out-ball paddle tracking installed; feel check pending.
-- Four live actions use 33 embedded templates. T opens Motion Lab; new training requires a firmware rebuild. Keyboard demo remains available.
-- Ready axes: +X down, +Y right, +Z toward viewer; hitting face -Z, head -X. Wrist rotation remains live; no position integration.
-- Ball starts gently, then ramps after 5 active rally seconds to 1.57x starting pace at 45 s; CPU planned misses rise 5% to 50% by 45 s. Each point resets; paused/waiting time is excluded.
+- `run_game.bat --port COM5 --port2 COM6`. Menu: 1 solo, 2 two players, 3 2v2 vs CPUs; B toggles 1/2 balls. Calibrate still, recenter edge-on with R, Enter. F3 toggles the figures, F4 the stands and crowd.
+- **Previous image:** `logs/sdk-build-doubles-host` (50d986af; 2v2 pairing verified on the boards). Any swing near the ball hits; Perfect +/-70 ms, Good +/-180 ms, OK, then a Rescue lob; OK/Rescue and edge hits can go wide, long or into the net; short balls bring both sides to the net; snappier swings fly faster and deeper.
+- **Installed 2026-12-10 on COM5 and COM6 (latest):** `logs/sdk-build-versus-two-balls` (048c8f48): two balls also in 2 Players (each serves one); a deep smash goes long only when swung too hard; narrower smash sector.
+- **Fallback:** `logs/sdk-build-edge-on-combined/picol_game.uf2`, where a hit needs a recognized stroke.
 
 ## Verified
-- 60 s stress: COM5 199.66 Hz (1 missed), COM6 200.38 Hz (0 missed). Zero I2C errors/game overruns.
-- Owner reports the live game plays well with no observed drift. Test duration and individual rotation directions were not recorded.
-- 99 tests, live relay, keyboard and COM5 600-frame smoke checks pass.
-- Earlier hardware capture: 200 Hz sensor, ~100 Hz USB, zero missed samples in the short bring-up check. COM20 was MicroPython USB; native USB is COM3. COM19 is Debug Probe.
-- Recorded training cross-validation: 33/33 primary actions, THREE additional recovery triggers. Independent accuracy and motion-to-contact latency are unmeasured.
+- 164 light tests, the 600-frame smoke in all four demo modes, and the Pico W build pass (2026-12-10). Native and desktop engines match per ball in every mode.
+- Simulated players: 9-11 shot rallies with about one volley per point; two-ball points tie about 1 in 8.
+- On-board benchmark: worst game update 5.7 ms with one ball and 6.0 ms with two (10 ms budget, no overruns), but 2-3 IMU samples were missed per 10 s of benchmark, so the contact planning should be made cheaper.
+- Not yet measured: physical rally on the installed image, swing-to-screen lag, new-player acceptance.
 
-## Next steps / remaining
-0. Native migration is implemented and installed. Check wrist directions, both serves and rally feel on COM5. See [results and decisions](plans/M1-P2-pico-processing.md). Device testing and build-tool installation are authorized.
-1. Check both serves, a three-return rally, ramp behavior and unplug/replug. Confirm rotation signs and five-minute stability. Fresh gesture validation in the [P2 checklist](phases/M1-P2-hardware-bringup.md) remains deferred by the owner.
-2. Measure latency and sustained sampling; two new players, ten balls each; verify handle fit and mounting security.
-3. Only after P2 acceptance, start [P3 demo readiness](phases/M1-P3-demo-readiness.md): demo script, rehearsal, backup video and final packaging.
+## Next steps
+1. Owner: confirm the real demo/report date.
+2. Physical play: both serves, a three-return rally, early/late swings (OUT/NET), dinks and volleys, then 2v2 and two balls.
+3. Measure lag with slow-motion video; tune `SWING_TIMING_OFFSET_S` and the thresholds in `desktop/config.py`.
+4. Then close P2 and start [P3 demo readiness](phases/M1-P3-demo-readiness.md).
 
-Preserve captures. Ordinary play needs no reflash. The earlier checkpoint documents the original PC-engine/MicroPython implementation.
+Preserve captures in `logs/`.

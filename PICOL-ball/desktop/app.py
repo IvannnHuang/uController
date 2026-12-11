@@ -34,6 +34,8 @@ def parse_args(argv=None):
     parser.add_argument("--fullscreen", action="store_true")
     parser.add_argument("--debug", action="store_true", help="show diagnostics at startup (F1 toggles)")
     parser.add_argument("--seed", type=int)
+    parser.add_argument("--team", action="store_true", help="2v2 against two CPUs (demo: an auto-swinging teammate)")
+    parser.add_argument("--balls", type=int, choices=(1, 2), default=1, help="balls in play per point")
     args = parser.parse_args(argv)
     if args.edge_on and (not args.train or args.recorded_database or args.smoke):
         parser.error("--edge-on requires --train for fresh motion recording")
@@ -52,20 +54,43 @@ class AutoPlayer:
             match.start(now)
             return
         if match.waiting_serve:
-            if match._pending_swing is None:
+            if match._pending_swing is None and match.ball_seat == 0:
                 paddle.stroke = "forehand"
                 paddle.swing(now, 0.4)
             return
-        if match.receiver != "player" or match.contact is None or match.state != "rally":
+        contacts = match.contacts_for(0) if match.state == "rally" else []
+        if not contacts:
             return
-        if self.planned_for != match.contact:
-            self.planned_for = match.contact
+        contact = contacts[0]
+        if self.planned_for != contact:
+            self.planned_for = contact
             paddle.stroke = self.rng.choice(("forehand", "backhand", "smash", "dink", "slice"))
             self.power = self.rng.uniform(0.2, 0.9)
             self.offset = self.rng.uniform(-0.06, 0.06)
-        if now >= match.contact[0] + self.offset:
+        if now >= contact[0] + self.offset:
             paddle.swing(now, self.power)
             self.planned_for = None
+
+
+class Teammate:
+    """The demo's second near player in 2v2: swings at its own balls near the ideal moment."""
+
+    def __init__(self, seed=None):
+        self.rng = random.Random(None if seed is None else seed + 1)
+        self.done = set()
+
+    def swings(self, match, now):
+        from .paddle import Swing
+        if match.waiting_serve and match.ball_seat == 1 and match._pending_swing is None:
+            return [Swing(now, .4, 500, stroke="forehand", decision_time=now, seat=1)]
+        found = []
+        for contact in match.contacts_for(1) if match.state == "rally" else []:
+            key = (round(contact[0], 4), contact[1])
+            if key not in self.done and now >= contact[0] + self.rng.uniform(-.06, .06):
+                self.done = {key}
+                found.append(Swing(now, self.rng.uniform(.3, .8), 600, stroke="forehand",
+                                   decision_time=now, seat=1))
+        return found
 
 
 def run(args):
@@ -81,7 +106,7 @@ def run(args):
 
     from . import config as C
     from .game.match import Match
-    from .audio import HitSound
+    from .audio import HitSound, hit_stroke
     from .render import Renderer
     from .sources import DemoPaddle, LivePaddle
 
@@ -107,7 +132,13 @@ def run(args):
         if (args.recorded_database or not args.train) and trainer.use_database():
             training_open = args.train
     orientation_epoch = getattr(paddle, "orientation_epoch", 0)
-    match = Match(seed=args.seed)
+    def new_match():
+        fresh = Match(seed=args.seed)
+        fresh.set_mode(args.team, args.balls)
+        return fresh
+
+    match = new_match()
+    teammate = Teammate(args.seed) if args.team else None
     auto = AutoPlayer(args.seed) if (args.autoplay or args.smoke) and args.demo else None
     clock = pygame.time.Clock()
     debug = args.debug
@@ -179,6 +210,10 @@ def run(args):
                         running = False
                     elif event.key == pygame.K_F1:
                         debug = not debug
+                    elif event.key == pygame.K_F3:
+                        Renderer.show_figures = not Renderer.show_figures
+                    elif event.key == pygame.K_F4:
+                        Renderer.show_venue = hit_sound.crowd = not Renderer.show_venue
                     elif event.key == pygame.K_F11:
                         pygame.display.toggle_fullscreen()
                     elif event.key == pygame.K_p:
@@ -193,7 +228,7 @@ def run(args):
                     elif event.key == pygame.K_c:
                         paddle.calibrate()
                     elif event.key == pygame.K_BACKSPACE:
-                        match = Match(seed=args.seed)
+                        match = new_match()
                         if auto:
                             auto = AutoPlayer(args.seed)
                         reset_match = True
@@ -224,6 +259,8 @@ def run(args):
                 swings = []
             if swings and match.state in ("ready", "over") and paddle.ready:
                 match.start(now)
+            if teammate and not reset_match and not match.user_paused and not training_open:
+                swings = swings + teammate.swings(match, now)
             if trainer:
                 if paddle.ready:
                     match.live_pose = paddle.display_pose
@@ -234,7 +271,8 @@ def run(args):
             match.set_aim(0, 0)
             old_state, old_rally = match.state, match.rally
             match.update(now, dt, swings, ready=(paddle.game_ready and not training_open) if trainer else paddle.ready)
-            hit_sound.update(old_state, old_rally, match, match.stroke if match.receiver == "ai" else None)
+            strokes = (match.stroke, match.seat_view(1)["stroke"] if match.seats == 2 else None)
+            hit_sound.update(old_state, old_rally, match, hit_stroke(match, strokes))
             if training_open:
                 renderer.training_screen(trainer,paddle,now)
             else:

@@ -35,11 +35,34 @@ class Swing:
     stroke: str = None  # gesture name; None supports diagnostic/legacy aim tests
     decision_time: float = None
     confidence: float = None
+    accel: float = 0.0  # peak dynamic acceleration (g) of the swing: sets pace
+    seat: int = 0       # near player in 2v2 (0 = P1, 1 = P2)
 
 
 def power_from_peak(peak_dps):
     span = config.POWER_MAX_DPS - config.POWER_MIN_DPS
     return max(0.0, min(1.0, (peak_dps - config.POWER_MIN_DPS) / span)) ** config.POWER_EXPONENT
+
+
+def swing_power(peak_dps, accel_g):
+    """Native detector power: gyro peak blended with peak dynamic acceleration (magnitude only)."""
+    def unit(value, low, high):
+        return max(0.0, min(1.0, (value - low) / (high - low)))
+    gyro = unit(peak_dps, config.POWER_MIN_DPS, config.POWER_MAX_DPS)
+    accel = unit(accel_g, config.SWING_ACCEL_MIN_G, config.SWING_ACCEL_MAX_G)
+    blend = config.SWING_GYRO_WEIGHT * gyro + (1 - config.SWING_GYRO_WEIGHT) * accel
+    return blend ** config.POWER_EXPONENT
+
+
+def swing_stroke(yaw, pitch):
+    """Stroke from the court-frame rotation at the swing peak (yaw about up, pitch about right)."""
+    yaw *= config.SWING_FOREHAND_YAW_SIGN
+    angle = math.degrees(math.atan2(pitch, yaw))
+    if config.SWING_SMASH_MIN_DEG < angle < config.SWING_SMASH_MAX_DEG:
+        return "smash"
+    if config.SWING_LIFT_MIN_DEG < angle < config.SWING_LIFT_MAX_DEG:
+        return "dink"
+    return "forehand" if yaw >= 0 else "backhand"
 
 
 def aim_vectors(yaw_deg, loft_deg):

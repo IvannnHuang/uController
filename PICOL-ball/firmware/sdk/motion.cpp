@@ -12,6 +12,7 @@ Quat tilt(Vec a) {
     return {cr * cp, sr * cp, cr * sp, -sr * sp};
 }
 void Motion::reset_segment() {
+    track = {};
     inference_active = false;
     lead_count = active_count = 0;
     quiet = -1;
@@ -111,6 +112,53 @@ void Motion::sample(float now, Vec accel, Vec gyro) {
     Vec face = q.rotate(face_axis), head = q.rotate({-1, 0, 0});
     pose = {{face.dot(right), face.dot(forward), face.dot(up)},
             {head.dot(right), head.dot(forward), head.dot(up)}};
+}
+
+int swing_label(float yaw, float pitch) {
+    float angle = std::atan2(pitch, yaw * C::SWING_FOREHAND_YAW_SIGN) * 180 / PI;
+    if (angle > C::SWING_SMASH_MIN_DEG && angle < C::SWING_SMASH_MAX_DEG)
+        return 2;
+    if (angle > C::SWING_LIFT_MIN_DEG && angle < C::SWING_LIFT_MAX_DEG)
+        return 3;
+    return yaw * C::SWING_FOREHAND_YAW_SIGN >= 0 ? 0 : 1;
+}
+float swing_power(float peak_dps, float accel_g) {
+    float gyro = clamp((peak_dps - C::POWER_MIN_DPS) / (C::POWER_MAX_DPS - C::POWER_MIN_DPS), 0, 1);
+    float accel = clamp((accel_g - C::SWING_ACCEL_MIN_G) / (C::SWING_ACCEL_MAX_G - C::SWING_ACCEL_MIN_G), 0, 1);
+    return std::pow(C::SWING_GYRO_WEIGHT * gyro + (1 - C::SWING_GYRO_WEIGHT) * accel, C::POWER_EXPONENT);
+}
+// Opens on |gyro|, follows the peak, closes on the drop. Direction is measured in the recentered
+// court frame at the peak. Acceleration is used only as a magnitude: position is never integrated.
+Swing Motion::detect(float now, Vec accel, Vec gyro) {
+    Vec rates = gyro - bias, world = q.rotate(rates);
+    float magnitude = rates.norm();
+    float dynamic = (q.rotate(accel) - Vec{0, 0, gravity}).norm() / std::max(gravity, 1e-3f);
+    accel_recent[accel_index] = dynamic;
+    accel_index = (accel_index + 1) % C::SWING_ACCEL_LEAD_SAMPLES;
+    if (!track.active) {
+        if (now < swing_refractory || magnitude < C::SWING_START_DPS)
+            return {};
+        track = {true, now, 0, now, 0, 0, 0};
+        for (float value : accel_recent)
+            track.accel = std::max(track.accel, value);
+    }
+    track.accel = std::max(track.accel, dynamic);
+    if (magnitude > track.peak) {
+        track.peak = magnitude;
+        track.peak_time = now;
+        track.yaw = world.dot(up);
+        track.pitch = world.dot(right);
+    }
+    if (magnitude >= track.peak * C::SWING_END_FRACTION && now - track.start < C::SWING_MAX_S)
+        return {};
+    track.active = false;
+    swing_refractory = now + C::SWING_REFRACTORY_S;
+    if (track.peak < C::SWING_MIN_PEAK_DPS)
+        return {};
+    Swing swing{true, swing_label(track.yaw, track.pitch), track.peak, track.peak_time, now,
+                swing_power(track.peak, track.accel)};
+    swing.accel = track.accel;
+    return swing;
 }
 
 static float distance(const float points[20][6], float peak, float duration, const Template &t) {
@@ -268,10 +316,7 @@ Swing Motion::recognize_step() {
         return {};
     }
     ++recognized;
-    float power = std::pow(
-        clamp((feature_peak - C::POWER_MIN_DPS) / (C::POWER_MAX_DPS - C::POWER_MIN_DPS), 0, 1),
-        C::POWER_EXPONENT);
+    // Style label for the HUD and Motion Lab only; the swing detector owns hits and power.
     candidate.label = best;
-    candidate.power = power;
     return candidate;
 }

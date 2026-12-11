@@ -2,7 +2,7 @@
 
 > **Summary:** Hardware and gameplay implementation checkpointed; physical acceptance remains open.
 > **Status:** in progress (software checkpoint ready). **Parent:** [M1](../milestones/M1-game-demo.md).
-> **Next:** Check physical play on the [native runtime](../ref/native-runtime.md), now installed on COM5 and COM6. Fresh classification validation remains deferred by the owner.
+> **Next:** Play-test the installed image (`logs/sdk-build-doubles-host`): [timing-and-force hits](../plans/M1-P2-timing-force-hits.md), [out shots and net play](../plans/M1-P2-out-shots-net-play.md), [deep smashes and pace](../plans/M1-P2-smash-depth-pace.md). Also [2v2 and two balls](../plans/M1-P2-doubles-two-balls.md).
 
 ## December 4 two-player checkpoint
 
