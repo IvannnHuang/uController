@@ -146,10 +146,10 @@
 
   // ---------- swing: the 3D paddle plays each stroke and the ball flies ----------
   var STROKES = [
-    { name: "a forehand", axis: "z", a0: 70, a1: -35, end: [380, -1900, -213], bump: 420 },
-    { name: "a backhand", axis: "z", a0: -70, a1: 35, end: [-380, -1900, -213], bump: 420 },
-    { name: "a smash", axis: "x", a0: 85, a1: -45, end: [140, -1250, -213], bump: 40 },
-    { name: "a dink", axis: "x", a0: 18, a1: -14, end: [0, -1100, -213], bump: 260 }];
+    { name: "a forehand", axis: "z", a0: -35, a1: 70, end: [380, -1900, -213], bump: 420 },
+    { name: "a backhand", axis: "z", a0: 35, a1: -70, end: [-380, -1900, -213], bump: 420 },
+    { name: "a smash", axis: "x", a0: -45, a1: 85, end: [140, -1250, -213], bump: 40 },
+    { name: "a dink", axis: "x", a0: -14, a1: 18, end: [0, -1100, -213], bump: 260 }];
   var BALL_START = [0, -70, 150];
   story("swing", {
     build: function (sc) {
@@ -183,40 +183,452 @@
     }
   });
 
-  // ---------- pipeline: a data packet travels through ten stages ----------
-  var STAGES = [
-    ["MPU-6050", "pico", "Accel and gyro, 200 Hz, I²C 400 kHz"], ["Calibrate", "pico", "2 s still: gyro bias and rest gravity"],
-    ["Fuse", "pico", "Quaternion, gated gravity feedback"], ["Segment", "pico", "Rotation burst becomes a swing window"],
-    ["Match", "pico", "Banded DTW against templates, then a stroke check"], ["Shot", "pico", "Stroke, timing, power become a launch"],
-    ["Play", "pico", "Physics, rules, opponent, score at 100 Hz"], ["Snapshot", "pc", "JSON over USB at 20 Hz"],
-    ["Render", "pc", "pygame draws with a 50 ms buffer"], ["Train", "pc", "Motion Lab records new templates"]];
+  // ---------- pipeline: 2D block diagram; scroll walks one sample through it ----------
+  var SVGNS = "http://www.w3.org/2000/svg";
+  function el(tag, attrs, parent, text) {
+    var e = document.createElementNS(SVGNS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function along(pts, t) {
+    var lens = [], total = 0, i;
+    for (i = 1; i < pts.length; i++) { var l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); lens.push(l); total += l; }
+    var d = clamp(t, 0, 1) * total;
+    for (i = 0; i < lens.length; i++) {
+      if (d <= lens[i] || i === lens.length - 1) { var u = lens[i] ? d / lens[i] : 0; return lerp3(pts[i].concat(0), pts[i + 1].concat(0), clamp(u, 0, 1)); }
+      d -= lens[i];
+    }
+  }
+  function phase(p, s) {
+    var ats = s.pills.map(function (li) { return parseFloat(li.dataset.at); }), cur = 0;
+    ats.forEach(function (a, i) { if (p >= a) cur = i; });
+    return { cur: cur, frac: seg(p, ats[cur], cur + 1 < ats.length ? ats[cur + 1] : 1) };
+  }
+  var FLOW_NODES = [
+    ["Sense", "MPU-6050 · 200 Hz", "pico", "Accelerometer and gyro, read 200 times a second over I²C."],
+    ["Fuse", "orientation", "pico", "The gyro tracks rotation every 5 ms; gravity corrects tilt while the paddle is calm."],
+    ["Detect", "forward swing", "pico", "Opens at 150 °/s, needs a 250 °/s peak, closes at half the peak. Small waggles are ignored."],
+    ["Hit", "timing · force", "pico", "Timing against the ball picks the grade, force sets the pace, and direction picks forehand, backhand, smash or dink."],
+    ["Play", "physics · rules · CPU", "pico", "Ball flight, bounces, net, outs, CPU players and score, 100 times a second."],
+    ["Render", "court · crowd · sound", "pc", "20 snapshots a second arrive over USB. The PC draws the court, crowd and players and plays the hit sounds."],
+    ["Two paddles", "swing relay", "pc", "Paddle 2's swings are relayed to paddle 1, which runs the shared match: versus or 2v2."],
+    ["Style label", "DTW templates", "pico", "Each swing is still compared with recorded templates, but only to name its style. It never blocks a hit."],
+    ["Motion Lab", "record · validate", "pc", "Record and check labelled swings; they become the templates in the next firmware build."]];
+  var FLOW_LAYOUTS = {
+    wide: { vb: [1000, 500], r: 9, lanes: [[10, 10, 980, 290, "Pico W · inside the paddle"], [10, 320, 980, 170, "PC · next to the screen"]],
+      nodes: [[20, 56, 150, 84], [216, 56, 150, 84], [412, 56, 150, 84], [608, 56, 150, 84], [804, 56, 150, 84],
+        [804, 372, 150, 84], [608, 372, 150, 84], [314, 196, 150, 74], [216, 372, 150, 84]],
+      edges: [[[170, 98], [216, 98]], [[366, 98], [412, 98]], [[562, 98], [608, 98]], [[758, 98], [804, 98]],
+        [[879, 140], [879, 372]], [[487, 140], [487, 168], [430, 168], [430, 196]], [[683, 372], [683, 140]], [[340, 372], [340, 270]]],
+      labels: [[4, 889, 262, "USB · 20 / s"], [6, 693, 262, "relay"], [7, 350, 330, "templates"]] },
+    tall: { vb: [400, 800], r: 7, lanes: [[6, 6, 388, 500, "Pico W · inside the paddle"], [6, 520, 388, 274, "PC · next to the screen"]],
+      nodes: [[20, 44, 180, 70], [20, 134, 180, 70], [20, 224, 180, 70], [20, 314, 180, 70], [20, 404, 180, 70],
+        [20, 566, 180, 70], [214, 566, 172, 70], [214, 224, 172, 70], [214, 680, 172, 70]],
+      edges: [[[110, 114], [110, 134]], [[110, 204], [110, 224]], [[110, 294], [110, 314]], [[110, 384], [110, 404]],
+        [[110, 474], [110, 566]], [[200, 259], [214, 259]], [[214, 601], [207, 601], [207, 349], [200, 349]], [[386, 715], [392, 715], [392, 259], [386, 259]]],
+      labels: [[4, 118, 528, "USB"]] }
+  };
+  function buildFlow(box, name) {
+    var L = FLOW_LAYOUTS[name], parts = { name: name, L: L, nodes: [], edges: [] };
+    box.innerHTML = "";
+    var svg = el("svg", { viewBox: "0 0 " + L.vb[0] + " " + L.vb[1], "class": "flow-svg " + name }, box);
+    var defs = el("defs", {}, svg);
+    ["fa", "fa-on"].forEach(function (id) {
+      var m = el("marker", { id: id, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, defs);
+      el("path", { d: "M0 0 L10 5 L0 10 z", "class": id }, m);
+    });
+    L.lanes.forEach(function (ln) {
+      el("rect", { x: ln[0], y: ln[1], width: ln[2], height: ln[3], rx: 14, "class": "lane" }, svg);
+      el("text", { x: ln[0] + 14, y: ln[1] + 24, "class": "lane-t" }, svg, ln[4]);
+    });
+    L.edges.forEach(function (pts, i) {
+      parts.edges.push(el("path", { d: "M" + pts.map(function (q) { return q.join(" "); }).join(" L"), "class": "edge" + (i === 5 || i === 7 ? " dash" : ""), "marker-end": "url(#fa)" }, svg));
+    });
+    (L.labels || []).forEach(function (lb) { el("text", { x: lb[1], y: lb[2], "class": "edge-t" }, svg, lb[3]); });
+    L.nodes.forEach(function (b, i) {
+      var n = FLOW_NODES[i], g = el("g", { "class": "fn " + n[2] }, svg);
+      el("rect", { x: b[0], y: b[1], width: b[2], height: b[3], rx: 12 }, g);
+      el("text", { x: b[0] + b[2] / 2, y: b[1] + b[3] / 2 - 4, "class": "fn-t" }, g, n[0]);
+      el("text", { x: b[0] + b[2] / 2, y: b[1] + b[3] / 2 + (name === "tall" ? 16 : 20), "class": "fn-s" }, g, n[1]);
+      parts.nodes.push(g);
+    });
+    parts.packet = el("circle", { r: L.r, "class": "packet" }, svg);
+    box.dataset.layout = name;
+    return parts;
+  }
+  var flow = null;
   story("pipeline", {
-    build: function (sc) {
-      sc.set({ yaw: -22, pitch: 30, dist: 7, target: [0, 0, 0.2], near: 0.1, far: 200 });
-      var parts = { blocks: [], labels: [] }, n = STAGES.length;
-      sc.add(S3.tube([[0, 0, 0.22], [(n - 1) * 1.5, 0, 0.22]], 0.035), { color: COL.dim, emi: 0.5 });
-      sc.add(S3.grid(-2, (n - 1) * 1.5 + 2, -2, 2, 0.5, -0.01, 0.008), { color: COL.cyan, alpha: 0.2, emi: 0.7 });
-      var geo = S3.box(-0.55, 0.55, -0.4, 0.4, 0, 0.45);
-      STAGES.forEach(function (st, i) {
-        parts.blocks.push(sc.add(geo, { color: st[1] === "pico" ? COL.green : COL.purple }));
-        parts.labels.push(sc.label(st[0], [i * 1.5, 0, 0.9], "tag"));
+    update: function (p, sc, parts, s) {
+      var box = $("#flow"), name = box.clientWidth < 620 ? "tall" : "wide";
+      if (!flow || box.dataset.layout !== name) flow = buildFlow(box, name);
+      var ph = phase(p, s), cur = ph.cur, f = ph.frac, L = flow.L, n = FLOW_NODES[cur];
+      flow.nodes.forEach(function (g, i) { g.setAttribute("class", "fn " + FLOW_NODES[i][2] + (i === cur ? " on" : i < cur ? " done" : "")); });
+      var lit = [cur > 0 || f > 0.5, cur > 1 || (cur === 1 && f > 0.5), cur > 2 || (cur === 2 && f > 0.5), cur > 3 || (cur === 3 && f > 0.5),
+        cur > 4 || (cur === 4 && f > 0.5), cur >= 7, cur >= 6, cur >= 8];
+      flow.edges.forEach(function (e, i) {
+        e.setAttribute("class", "edge" + (i === 5 || i === 7 ? " dash" : "") + (lit[i] ? " lit" : ""));
+        e.setAttribute("marker-end", lit[i] ? "url(#fa-on)" : "url(#fa)");
       });
-      parts.packet = sc.add(S3.sphere(0.13), { color: COL.ball, emi: 0.7 });
-      return parts;
-    },
-    update: function (p, sc, parts) {
-      var n = STAGES.length, f = seg(p, 0.02, 0.95) * (n - 1), cur = Math.round(f), st = STAGES[cur];
-      $("#pipeCard").innerHTML = "<span class='where " + st[1] + "'>" + (st[1] === "pico" ? "Pico W" : "PC") + "</span><b>" + st[0] + "</b>" + st[2];
-      if (!sc) return;
-      parts.blocks.forEach(function (b, i) {
-        var base = STAGES[i][1] === "pico" ? COL.green : COL.purple, lift = Math.max(0, 1 - Math.abs(f - i)) * 0.35;
-        b.matrix = S3.translate(i * 1.5, 0, lift);
-        b.color = shade(base, i <= cur ? 1 : 0.4); b.emi = i === cur ? 0.35 : 0;
-        parts.labels[i].pos = [i * 1.5, 0, 0.95 + lift];
-        parts.labels[i].el.classList.toggle("on", i === cur);
+      // The packet is drawn only while it travels an edge; the lit node shows where it rests.
+      var edge = cur <= 4 ? cur : cur === 6 ? 6 : cur === 7 ? 5 : cur === 8 ? 7 : -1;
+      var t = cur <= 4 ? (f - 0.5) / 0.5 : seg(f, 0.1, 0.8), moving = edge >= 0 && t > 0 && t < 1;
+      flow.packet.style.opacity = moving ? 1 : 0;
+      if (moving) { var at = along(L.edges[edge], ease(t)); flow.packet.setAttribute("cx", at[0].toFixed(1)); flow.packet.setAttribute("cy", at[1].toFixed(1)); }
+      $("#pipeCard").innerHTML = "<span class='where " + n[2] + "'>" + (n[2] === "pico" ? "Pico W" : "PC") + "</span><b>" + n[0] + "</b>" + n[3];
+    }
+  });
+
+  // ---------- rally: one simulated point, stepped by scroll ----------
+  // Physics is a port of firmware/sdk/game.cpp ball_step / solve_launch with desktop/config.py values.
+  var RC = { G: 9.81 * 0.7 * 0.7, R: 0.037, REST: 0.62, FRIC: 0.85, DT: 1 / 240, NET_SIDE: 0.914, NET_MID: 0.864,
+    W: 6.10, HALF_L: 6.705, KITCHEN: 2.13, CZ: 0.9, PLAYER_Y: -6.2, AI_Y: 6.0, PADDLE_V: 5.0, AI_V: 3.6 };
+  function rSolve(pos, target, apex) {
+    apex = Math.max(apex, pos[2] + 0.05);
+    var vz = Math.sqrt(2 * RC.G * (apex - pos[2])), flight = vz / RC.G + Math.sqrt(2 * Math.max(0, apex - RC.R) / RC.G);
+    return [(target[0] - pos[0]) / flight, (target[1] - pos[1]) / flight, vz];
+  }
+  function rNet(x) { return RC.NET_MID + (RC.NET_SIDE - RC.NET_MID) * Math.min(1, Math.abs(x) / (RC.W / 2)); }
+  // Fly a ball until it falls through contact height after one bounce; returns samples and events.
+  function rFly(pos, vel, t0, path) {
+    var p = pos.slice(), v = vel.slice(), t = t0, bounced = null, net = null;
+    for (var i = 0; i < 2400; i++) {
+      path.push({ t: t, p: p.slice() });
+      v[2] -= RC.G * RC.DT;
+      var n = [p[0] + v[0] * RC.DT, p[1] + v[1] * RC.DT, p[2] + v[2] * RC.DT];
+      if ((p[1] < 0) !== (n[1] < 0) && !net) { var f = Math.abs(p[1]) / Math.abs(n[1] - p[1]); net = { t: t, z: p[2] + (n[2] - p[2]) * f, x: p[0] }; }
+      if (n[2] < RC.R && v[2] < 0) { n[2] = RC.R; v = [v[0] * RC.FRIC, v[1] * RC.FRIC, -v[2] * RC.REST]; if (!bounced) bounced = { t: t + RC.DT, p: n.slice() }; }
+      p = n; t += RC.DT;
+      if (bounced && v[2] <= 0 && p[2] <= RC.CZ) { path.push({ t: t, p: p.slice() }); return { end: t, at: p, bounce: bounced, net: net }; }
+    }
+    return { end: t, at: p, bounce: bounced, net: net };
+  }
+  function rToward(a, b, step) { return Math.abs(b - a) <= step ? b : a + (b > a ? step : -step); }
+  var RALLY = (function () {
+    var path = [], cpuAt = [0.8, RC.AI_Y, RC.CZ];
+    var s1 = rFly(cpuAt, rSolve(cpuAt, [-0.9, -3.2], 2.0), 0, path);           // CPU shot to you
+    var hit = s1.at.slice(), n1 = path.length;
+    var s2 = rFly(hit, rSolve(hit, [1.7, 3.0], 2.3), s1.end, path);            // your return
+    // Paddle and CPU move toward their predicted contact points, per axis, like toward() in game.cpp.
+    var pad = [0, RC.PLAYER_Y], cpu = [0.8, RC.AI_Y], padAt = [], cpuAt2 = [];
+    var padGoal = [hit[0], hit[1] - 0.06];
+    path.forEach(function (s) {
+      var home = s.t > s1.end + 0.25;
+      var g = home ? [pad[0] * 0.98, RC.PLAYER_Y] : padGoal, step = RC.PADDLE_V * RC.DT;
+      pad = [rToward(pad[0], g[0], step), rToward(pad[1], g[1], step)];
+      var cg = s.t >= s1.end ? [s2.at[0], s2.at[1]] : [0.8, RC.AI_Y];
+      cpu = [rToward(cpu[0], cg[0], RC.AI_V * RC.DT), rToward(cpu[1], cg[1], RC.AI_V * RC.DT)];
+      padAt.push(pad.slice()); cpuAt2.push(cpu.slice());
+    });
+    return { path: path, n1: n1, s1: s1, s2: s2, hit: hit, pad: padAt, cpu: cpuAt2 };
+  })();
+  function rIndex(t) {
+    var P = RALLY.path, lo = 0, hi = P.length - 1;
+    while (lo < hi) { var m = (lo + hi + 1) >> 1; if (P[m].t <= t) lo = m; else hi = m - 1; }
+    return lo;
+  }
+  var RSTEPS = [
+    { k: ["imu", "fuse", "physics", "send", "recv", "draw"], c: [0, 1, 2], title: "One loop, three clocks",
+      code: "if (now >= game_at + 1000000 / C::DEVICE_GAME_HZ) {\n    uint64_t start = time_us_64();\n    float dt = (now - game_at) / 1e6f;\n    if (dt > .02f)\n        ++game_overruns;\n    game_at = now;",
+      file: "firmware/sdk/main.cpp · main loop (sensor read at 200 Hz, game at 100 Hz)" },
+    { k: ["cpu", "physics"], c: [1], title: "CPU aims its shot",
+      code: "target = {x, uniform(-7.4f, -4), 0};\napex = uniform(1.6f, 2.6f);\n...\nVec solve_launch(Vec pos, Vec target, float apex, float gravity) {\n    apex = std::max(apex, pos.z + .05f);\n    float vz = std::sqrt(2 * gravity * (apex - pos.z));",
+      file: "firmware/sdk/game.cpp · Game::ai_shot, solve_launch" },
+    { k: ["predict"], c: [1], title: "Predict the contact point",
+      code: "while (time < C::CONTACT_PREDICTION_S) {\n    Vec previous = ball.pos;\n    Collision event = ball_step(ball, C::PHYSICS_DT);\n    time += C::PHYSICS_DT;\n    ...\n    if (bounced && (time >= latest_ideal || (ball.vel.z <= 0 &&\n                    ball.pos.z <= C::CONTACT_Z) || ...))\n        return {true, time, ball.pos};",
+      file: "firmware/sdk/game.cpp · plan_contact" },
+    { k: ["move", "physics"], c: [1], title: "Slide the paddle there",
+      code: "goal = (follow ? ball.pos : contact.pos) -\n       Vec{0, C::BALL_R + C::PADDLE_DRAW_HALF_DEPTH, 0};\n...\nfloat step = flash > C::CONTACT_RECOVERY_S ? 0 : speed * dt;\npaddle = {toward(paddle.x, goal.x, step), toward(paddle.y, goal.y, step),\n          toward(paddle.z, goal.z, step)};",
+      file: "firmware/sdk/game.cpp · Game::move_paddle" },
+    { k: ["physics", "rules", "move"], c: [1], title: "Gravity and the net",
+      code: "if (!ball.rolling)\n    vel.z -= ball.gravity * dt;\nVec next = pos + vel * dt;\nif ((pos.y < 0) != (next.y < 0) && std::fabs(pos.x) < C::NET_POST_X) {\n    ...\n    if (z - C::BALL_R < net_height(x)) {\n        event.net = true;",
+      file: "firmware/sdk/game.cpp · ball_step" },
+    { k: ["physics", "rules"], c: [1], title: "Bounce",
+      code: "if (next.z < C::BALL_R && vel.z < 0) {\n    next.z = C::BALL_R;\n    event.bounce = true;\n    event.position = next;\n    vel.z = -vel.z * C::RESTITUTION;\n    vel.x *= C::BOUNCE_FRICTION;\n    vel.y *= C::BOUNCE_FRICTION;",
+      file: "firmware/sdk/game.cpp · ball_step" },
+    { k: ["imu", "fuse", "detect"], c: [0], title: "Find the forward swing",
+      code: "if (!track.active) {\n    if (now < swing_refractory || magnitude < C::SWING_START_DPS)\n        return {};\n    ...\nif (magnitude > track.peak) {\n    track.peak = magnitude;\n    track.peak_time = now;\n...\nif (magnitude >= track.peak * C::SWING_END_FRACTION &&\n    now - track.start < C::SWING_MAX_S)\n    return {};",
+      file: "firmware/sdk/motion.cpp · Motion::detect" },
+    { k: ["rules", "physics"], c: [1], title: "Grade the timing, launch the return",
+      code: "for (int i = 0; i < buffered; ++i) {\n    float offset = buffer[i].time - target;\n    if (offset >= -early_limit() && offset <= late_limit() &&\n        buffer[i].peak >= strongest * C::SWING_PREFER_RATIO)\n        pick = i;\n}\n...\npending = buffer[pick];\nerror = offset;",
+      file: "firmware/sdk/game.cpp · Game::choose" },
+    { k: ["send", "recv", "interp", "draw", "sound"], c: [2], title: "Draw it on the PC (Python)",
+      code: "display_now = now + host - last_received - C.DEVICE_INTERPOLATION_S\nfraction = (display_now - previous_now) / max(.001, now - previous_now)\nrenderer.draw(interpolate(previous_match, match, fraction),\n              paddle, display_now, debug)",
+      file: "desktop/device.py · _run_display (sounds: desktop/audio.py)" },
+    { k: ["cpu", "predict", "move", "physics"], c: [1], title: "The CPU does the same",
+      code: "ai_goal = contact.pos;\nif (ai_miss)\n    ai_goal.x += std::copysign(C::AI_REACH * 1.6f,\n                               ai_goal.x == 0 ? 1.0f : ai_goal.x);\n...\nai.x = toward(ai.x, ai_goal.x, C::AI_SPEED * dt);\nai.y = toward(ai.y, ai_goal.y, C::AI_SPEED * dt);",
+      file: "firmware/sdk/game.cpp · Game::move_cpu" }];
+  // Simulated-time range [from, to] covered by each step.
+  function rTimes() {
+    var b = RALLY.s1.bounce.t, c = RALLY.s1.end, e = RALLY.s2.end;
+    return [[0, 0], [0, 0], [0, 0], [0, 0.45 * b], [0.45 * b, b - 0.03], [b - 0.03, b + 0.12], [b + 0.12, c],
+      [c, c + 0.35], [c + 0.35, c + 0.75], [c + 0.75, e]];
+  }
+  function SXr(y) { return 500 + y * 62; } function SZr(z) { return 250 - z * 62; } function TYr(x) { return 410 + x * 32; }
+  var rv = null;
+  function buildRally(box) {
+    box.innerHTML = "";
+    var svg = el("svg", { viewBox: "0 0 1000 540", "class": "rally-svg" }, box), o = {};
+    el("text", { x: 24, y: 28, "class": "rv-t" }, svg, "SIDE VIEW · height");
+    el("text", { x: 24, y: 292, "class": "rv-t" }, svg, "TOP VIEW · where on court");
+    // side view
+    el("line", { x1: 20, y1: 250, x2: 980, y2: 250, "class": "ground" }, svg);
+    [-RC.HALF_L, -RC.KITCHEN, RC.KITCHEN, RC.HALF_L].forEach(function (y) { el("line", { x1: SXr(y), y1: 250, x2: SXr(y), y2: 258, "class": "tick" }, svg); });
+    o.netS = el("rect", { x: SXr(0) - 2.5, y: SZr(RC.NET_SIDE), width: 5, height: RC.NET_SIDE * 62, "class": "rnet" }, svg);
+    el("text", { x: SXr(-5.6), y: 272, "class": "rv-l" }, svg, "your side");
+    el("text", { x: SXr(5.6), y: 272, "class": "rv-l" }, svg, "CPU side");
+    // top view
+    el("rect", { x: SXr(-RC.HALF_L), y: TYr(-RC.W / 2), width: SXr(RC.HALF_L) - SXr(-RC.HALF_L), height: TYr(RC.W / 2) - TYr(-RC.W / 2), "class": "tcourt" }, svg);
+    el("rect", { x: SXr(-RC.KITCHEN), y: TYr(-RC.W / 2), width: SXr(RC.KITCHEN) - SXr(-RC.KITCHEN), height: TYr(RC.W / 2) - TYr(-RC.W / 2), "class": "tkitchen" }, svg);
+    el("path", { d: "M" + SXr(-RC.HALF_L) + " 410 H" + SXr(-RC.KITCHEN) + " M" + SXr(RC.KITCHEN) + " 410 H" + SXr(RC.HALF_L), "class": "tline" }, svg);
+    o.netT = el("line", { x1: SXr(0), y1: TYr(-RC.W / 2) - 8, x2: SXr(0), y2: TYr(RC.W / 2) + 8, "class": "tnet" }, svg);
+    // predicted paths, trails, markers
+    function pts(a, b) { return RALLY.path.slice(a, b).map(function (s) { return s.p; }); }
+    function line(list, side) { return list.map(function (q) { return SXr(q[1]).toFixed(1) + "," + (side ? SZr(q[2]) : TYr(q[0])).toFixed(1); }).join(" "); }
+    var b1 = rIndex(RALLY.s1.bounce.t), n1 = RALLY.n1;
+    o.g1 = [el("polyline", { points: line(pts(0, b1 + 1), 1), "class": "ghost" }, svg), el("polyline", { points: line(pts(0, b1 + 1), 0), "class": "ghost" }, svg)];
+    o.g2 = [el("polyline", { points: line(pts(b1, n1), 1), "class": "ghost" }, svg), el("polyline", { points: line(pts(b1, n1), 0), "class": "ghost" }, svg)];
+    o.g3 = [el("polyline", { points: line(pts(n1, RALLY.path.length), 1), "class": "ghost" }, svg), el("polyline", { points: line(pts(n1, RALLY.path.length), 0), "class": "ghost" }, svg)];
+    o.trail = [el("polyline", { "class": "rtrail" }, svg), el("polyline", { "class": "rtrail" }, svg)];
+    o.snaps = el("g", { "class": "snaps" }, svg);
+    function mark(q, cls, label) {
+      var g = el("g", { "class": "mark " + cls }, svg);
+      [[SXr(q[1]), SZr(q[2])], [SXr(q[1]), TYr(q[0])]].forEach(function (c) {
+        el("path", { d: "M" + (c[0] - 7) + " " + (c[1] - 7) + " l14 14 M" + (c[0] + 7) + " " + (c[1] - 7) + " l-14 14", "class": "x" }, g);
       });
-      parts.packet.matrix = S3.translate(f * 1.5, 0, 0.62 + Math.sin(f * Math.PI) * 0.06);
-      sc.set({ target: [f * 1.5, 0, 0.2], yaw: -22 + Math.sin(p * Math.PI) * 14 });
+      el("text", { x: SXr(q[1]), y: SZr(q[2]) - 14, "class": "mark-t" }, g, label);
+      return g;
+    }
+    o.m1 = mark(RALLY.hit, "", "predicted contact");
+    o.m2 = mark(RALLY.s2.at, "cpu", "CPU's contact");
+    var bp = RALLY.s1.bounce.p;
+    o.burst = el("g", { "class": "burst" }, svg);
+    el("circle", { cx: SXr(bp[1]), cy: 250, r: 16 }, o.burst);
+    el("text", { x: SXr(bp[1]), y: 236, "class": "mark-t" }, o.burst, "vz × 0.62 · vxy × 0.85");
+    o.netT2 = el("text", { x: SXr(0) + 8, y: SZr(RC.NET_SIDE) - 8, "class": "mark-t start" }, svg, "");
+    // players
+    o.padS = el("rect", { width: 7, height: 30, rx: 3, "class": "rpad" }, svg);
+    o.padT = el("rect", { width: 9, height: 22, rx: 3, "class": "rpad" }, svg);
+    o.cpuS = el("rect", { width: 7, height: 30, rx: 3, "class": "rcpu" }, svg);
+    o.cpuT = el("circle", { r: 9, "class": "rcpu" }, svg);
+    // ball (PC's late copy first, so the real ball draws on top)
+    o.lateS = el("circle", { r: 7, "class": "rlate" }, svg); o.lateT = el("circle", { r: 6, "class": "rlate" }, svg);
+    o.lateL = el("text", { "class": "mark-t late" }, svg, "PC draws here (50 ms late)");
+    o.shadow = el("ellipse", { rx: 7, ry: 2.5, cy: 251, "class": "rshadow" }, svg);
+    o.ballS = el("circle", { r: 7, "class": "rball" }, svg); o.ballT = el("circle", { r: 6, "class": "rball" }, svg);
+    o.vel = el("line", { "class": "vec" }, svg); o.grav = el("line", { "class": "vec g" }, svg);
+    o.gravL = el("text", { "class": "mark-t start" }, svg, "g");
+    // swing inset (step 7)
+    o.inset = el("g", { "class": "inset", transform: "translate(625 -6)" }, svg);
+    el("rect", { x: 30, y: 40, width: 300, height: 150, rx: 10, "class": "inset-bg" }, o.inset);
+    el("text", { x: 42, y: 58, "class": "rv-t" }, o.inset, "GYRO · turn speed");
+    var th = function (d) { return 178 - d / 1000 * 110; };
+    el("line", { x1: 40, y1: th(150), x2: 320, y2: th(150), "class": "ith" }, o.inset);
+    el("text", { x: 318, y: th(150) - 4, "class": "itx end" }, o.inset, "opens 150 °/s");
+    el("line", { x1: 40, y1: th(250), x2: 320, y2: th(250), "class": "ith hi" }, o.inset);
+    el("text", { x: 318, y: th(250) - 4, "class": "itx end" }, o.inset, "needs 250 °/s");
+    o.icurve = el("polyline", { "class": "icurve" }, o.inset);
+    o.ipeak = el("circle", { r: 5, "class": "ipeak" }, o.inset);
+    o.ievent = el("text", { x: 42, y: 76, "class": "itx ev" }, o.inset, "");
+    o.th = th;
+    o.readout = el("text", { x: 976, y: 28, "class": "rv-r" }, svg, "");
+    return o;
+  }
+  // Synthetic gyro curve around contact: takeaway, then the forward swing peaking 120 ms early.
+  function rGyro(dt) { return 20 + 430 * Math.exp(-Math.pow((dt + 0.37) / 0.06, 2)) + 700 * Math.exp(-Math.pow((dt + 0.07) / 0.05, 2)); }
+  story("rally", {
+    update: function (p, sc, parts, s) {
+      if (!rv) rv = buildRally($("#rcourt"));
+      var ph = phase(p, s), cur = ph.cur, T = rTimes()[cur], t = lerp(T[0], T[1], ph.frac), st = RSTEPS[cur];
+      var i = rIndex(t), b = RALLY.path[i].p, P = RALLY.path, c = RALLY.s1.end;
+      function show(e, on) { (e.length ? e : [e]).forEach(function (x) { x.style.opacity = on ? 1 : 0; }); }
+      show(rv.g1, cur >= 1 && cur <= 4); show(rv.g2, cur >= 2 && cur <= 6); show(rv.g3, cur >= 7);
+      show(rv.m1, cur >= 2 && cur <= 7); show(rv.m2, cur >= 9);
+      show(rv.burst, cur === 5);
+      // ball, its shadow and trail
+      rv.ballS.setAttribute("cx", SXr(b[1])); rv.ballS.setAttribute("cy", SZr(b[2]));
+      rv.ballT.setAttribute("cx", SXr(b[1])); rv.ballT.setAttribute("cy", TYr(b[0]));
+      rv.shadow.setAttribute("cx", SXr(b[1]));
+      var from = t >= c ? RALLY.n1 : 0, tr = P.slice(from, i + 1).map(function (q) { return q.p; });
+      rv.trail[0].setAttribute("points", tr.map(function (q) { return SXr(q[1]).toFixed(1) + "," + SZr(q[2]).toFixed(1); }).join(" "));
+      rv.trail[1].setAttribute("points", tr.map(function (q) { return SXr(q[1]).toFixed(1) + "," + TYr(q[0]).toFixed(1); }).join(" "));
+      // vectors during flight
+      var nb = P[Math.min(P.length - 1, i + 1)].p, vy = (nb[1] - b[1]) / RC.DT, vz = (nb[2] - b[2]) / RC.DT;
+      var flying = cur === 4;
+      show([rv.vel, rv.grav, rv.gravL], flying);
+      rv.vel.setAttribute("x1", SXr(b[1])); rv.vel.setAttribute("y1", SZr(b[2]));
+      rv.vel.setAttribute("x2", SXr(b[1]) + vy * 8); rv.vel.setAttribute("y2", SZr(b[2]) - vz * 8);
+      rv.grav.setAttribute("x1", SXr(b[1])); rv.grav.setAttribute("y1", SZr(b[2]));
+      rv.grav.setAttribute("x2", SXr(b[1])); rv.grav.setAttribute("y2", SZr(b[2]) + 34);
+      rv.gravL.setAttribute("x", SXr(b[1]) + 6); rv.gravL.setAttribute("y", SZr(b[2]) + 34);
+      var net = RALLY.s1.net, crossing = flying && Math.abs(b[1]) < 1.2;
+      rv.netS.setAttribute("class", "rnet" + (crossing ? " check" : ""));
+      rv.netT2.textContent = crossing ? "clears the net by " + Math.round((net.z - RC.R - rNet(net.x)) * 100) + " cm" : "";
+      // players
+      var pd = RALLY.pad[i], cp = RALLY.cpu[i];
+      rv.padS.setAttribute("x", SXr(pd[1]) - 3.5); rv.padS.setAttribute("y", SZr(RC.CZ) - 15);
+      rv.padT.setAttribute("x", SXr(pd[1]) - 4.5); rv.padT.setAttribute("y", TYr(pd[0]) - 11);
+      rv.cpuS.setAttribute("x", SXr(cp[1]) - 3.5); rv.cpuS.setAttribute("y", SZr(RC.CZ) - 15);
+      rv.cpuT.setAttribute("cx", SXr(cp[1])); rv.cpuT.setAttribute("cy", TYr(cp[0]));
+      rv.padS.setAttribute("class", "rpad" + (cur === 3 ? " hot" : "")); rv.padT.setAttribute("class", "rpad" + (cur === 3 ? " hot" : ""));
+      rv.cpuT.setAttribute("class", "rcpu" + (cur === 9 || cur === 1 ? " hot" : ""));
+      // step 9: the PC's copy of the ball, 50 ms behind, and 20 Hz snapshot ticks
+      var toScreen = cur === 8, lb = P[rIndex(t - 0.05)].p;
+      show([rv.lateS, rv.lateT, rv.lateL], toScreen);
+      rv.lateS.setAttribute("cx", SXr(lb[1])); rv.lateS.setAttribute("cy", SZr(lb[2]));
+      rv.lateT.setAttribute("cx", SXr(lb[1])); rv.lateT.setAttribute("cy", TYr(lb[0]));
+      rv.lateL.setAttribute("x", SXr(lb[1])); rv.lateL.setAttribute("y", SZr(lb[2]) + 24);
+      rv.snaps.innerHTML = "";
+      if (toScreen) for (var k = Math.ceil(c / 0.05) * 0.05; k <= t; k += 0.05) {
+        var q = P[rIndex(k)].p;
+        el("circle", { cx: SXr(q[1]), cy: SZr(q[2]), r: 3 }, rv.snaps); el("circle", { cx: SXr(q[1]), cy: TYr(q[0]), r: 3 }, rv.snaps);
+      }
+      // step 7: gyro inset fills as the swing happens
+      var swingOn = cur === 6 || cur === 7;
+      show(rv.inset, swingOn);
+      if (swingOn) {
+        var pts = [], now = Math.min(t, c), gx = function (d) { return 40 + (d + 0.55) / 0.6 * 280; };
+        for (var d = -0.55; d <= now - c + 1e-6; d += 0.005) pts.push(gx(d).toFixed(1) + "," + rv.th(rGyro(d)).toFixed(1));
+        rv.icurve.setAttribute("points", pts.join(" "));
+        var fired = now - c >= -0.035;
+        rv.ipeak.setAttribute("cx", gx(-0.07)); rv.ipeak.setAttribute("cy", rv.th(rGyro(-0.07)));
+        show(rv.ipeak, fired);
+        rv.ievent.textContent = fired ? "forehand · 720 °/s · 1.4 g → power 0.41" : now - c > -0.42 ? "takeaway… (not the hit)" : "";
+        if (cur === 7) rv.ievent.textContent = "e = −120 ms → GOOD";
+      }
+      var speed = Math.hypot(vy, vz, (nb[0] - b[0]) / RC.DT);
+      rv.readout.textContent = "t = " + t.toFixed(2) + " s · ball " + b[2].toFixed(2) + " m high · " + speed.toFixed(1) + " m/s";
+      // side panel
+      $$("#rally .lanes2 li").forEach(function (li) { li.classList.toggle("on", st.k.indexOf(li.dataset.k) >= 0); });
+      $$("#rally .clocks span").forEach(function (sp) { sp.classList.toggle("on", st.c.indexOf(+sp.dataset.c) >= 0); });
+      $("#rcodeT").textContent = st.title; $("#rcodeC").textContent = st.code; $("#rcodeF").textContent = st.file;
+    }
+  });
+
+  // ---------- why: the Dec 10 change, on a sketched turn-speed trace ----------
+  var WHY = [
+    ["WAIT", "#94a3b8", "for a match", "The swing is compared with recorded templates first. Only a recognised stroke may hit."],
+    ["UNKNOWN", "#ff8a3d", "point lost", "This forehand scored only 0.0066 closer than smash; the rule needed 0.015. Rejected, so no hit."],
+    ["≈300 ms", "#d9f24a", "takeaway → forward swing", "Replaying 64 recordings: the 130 ms template window was catching the backswing, not the hit."],
+    ["HIT", "#10b981", "at the forward-swing peak", "The detector opens at 150 °/s and waits for a peak above 250 °/s. That peak is the moment of contact."],
+    ["60 / 64", "#d9f24a", "strokes picked by direction", "Turn speed and acceleration set the pace. The swing's direction picks the stroke: right for 60 of 64 recordings."],
+    ["STYLE", "#00d4ff", "label only", "Templates still name the swing on screen and in Motion Lab. They can no longer lose you a point."]];
+  function whyX(ms) { return 50 + (ms + 520) / 740 * 530; }
+  function whyY(dps) { return 250 - dps / 1000 * 215; }
+  function speed(ms) { return 20 + 520 * Math.exp(-Math.pow((ms + 300) / 55, 2)) + 920 * Math.exp(-Math.pow(ms / 50, 2)); }
+  var why = null;
+  function buildWhy(box) {
+    box.innerHTML = "";
+    var svg = el("svg", { viewBox: "0 0 600 300", "class": "trace-svg" }, box), o = {};
+    el("line", { x1: 50, y1: 250, x2: 585, y2: 250, "class": "axis" }, svg);
+    el("line", { x1: 50, y1: 30, x2: 50, y2: 250, "class": "axis" }, svg);
+    el("text", { x: 56, y: 26, "class": "ax-t" }, svg, "turn speed");
+    el("text", { x: 585, y: 270, "class": "ax-t end" }, svg, "time →");
+    o.win = el("rect", { x: whyX(-400), y: 32, width: whyX(-270) - whyX(-400), height: 218, "class": "win" }, svg);
+    o.winT = el("text", { x: whyX(-335), y: 270, "class": "win-t" }, svg, "130 ms template window");
+    o.th = el("line", { x1: 50, y1: whyY(250), x2: 585, y2: whyY(250), "class": "th" }, svg);
+    o.thT = el("text", { x: 58, y: whyY(250) - 6, "class": "th-t start" }, svg, "250 °/s peak needed");
+    var pts = [];
+    for (var ms = -520; ms <= 220; ms += 5) pts.push(whyX(ms).toFixed(1) + " " + whyY(speed(ms)).toFixed(1));
+    o.curve = el("path", { d: "M" + pts.join(" L"), "class": "curve" }, svg);
+    o.gap = el("g", { "class": "gap" }, svg);
+    el("path", { d: "M" + whyX(-300) + " " + whyY(650) + " V" + whyY(1000) + " H" + whyX(0) + " V" + whyY(960), "class": "brk" }, o.gap);
+    el("text", { x: (whyX(-300) + whyX(0)) / 2, y: whyY(1000) - 6, "class": "brk-t" }, o.gap, "≈ 300 ms");
+    o.tk = el("text", { x: whyX(-300), y: whyY(540) - 8, "class": "pk-t" }, svg, "takeaway");
+    o.fw = el("text", { x: whyX(0) + 10, y: whyY(940) + 4, "class": "pk-t start" }, svg, "forward swing");
+    o.hit = el("circle", { cx: whyX(0), cy: whyY(speed(0)), r: 9, "class": "hit" }, svg);
+    box.appendChild(svg);
+    o.len = o.curve.getTotalLength ? o.curve.getTotalLength() : 1200;
+    o.curve.style.strokeDasharray = o.len;
+    return o;
+  }
+  story("gate", {
+    update: function (p, sc, parts, s) {
+      var box = $("#whyTrace");
+      if (!why) why = buildWhy(box);
+      var ph = phase(p, s), cur = ph.cur, w = WHY[cur];
+      why.curve.style.strokeDashoffset = (why.len * (1 - ease(seg(p, 0.02, 0.13)))).toFixed(1);
+      function show(e, on) { e.style.opacity = on ? 1 : 0; }
+      show(why.win, cur <= 2); show(why.winT, cur <= 2);
+      why.win.setAttribute("class", "win" + (cur === 1 ? " bad" : ""));
+      show(why.gap, cur === 2); show(why.tk, cur >= 2); show(why.fw, cur >= 2);
+      show(why.th, cur >= 3); show(why.thT, cur >= 3); show(why.hit, cur >= 3);
+      var v = $("#whyVerdict"); v.innerHTML = w[0] + "<small>" + w[2] + "</small>"; v.style.color = w[1];
+      $("#whyText").textContent = w[3];
+    }
+  });
+
+  // ---------- modes: a 2D court; scroll steps through the ways to play ----------
+  var P1 = "#d9f24a", P2 = "#00d4ff", CPU = "#ff8a3d";
+  var MODES = [
+    { name: "You vs CPU", kick: "Solo", text: "One paddle against one CPU player. Serves wait until you swing, and the ball speeds up as a rally goes on.", stat: "Simulated: 63 points in 20 minutes",
+      slots: [[100, 150, "P1", P1, 1], [100, 150, "", P2, 0], [420, 150, "CPU", CPU, 1], [420, 150, "", CPU, 0]], balls: 1 },
+    { name: "Paddle vs paddle", kick: "Versus", text: "Two people, two paddles, split screen. Paddle 1 runs the match and the PC relays paddle 2's swings.", stat: "Both boards: 200 readings a second",
+      slots: [[100, 150, "P1", P1, 1], [100, 150, "", P2, 0], [420, 150, "P2", P2, 1], [420, 150, "", CPU, 0]], balls: 1 },
+    { name: "Two paddles vs two CPUs", kick: "2v2", text: "Both players on one team against two CPU players, on one shared screen.", stat: "Simulated: 60 points in 20 minutes",
+      slots: [[100, 100, "P1", P1, 1], [100, 200, "P2", P2, 1], [420, 100, "CPU", CPU, 1], [420, 200, "CPU", CPU, 1]], balls: 1 },
+    { name: "Two balls at once", kick: "Any mode", text: "Turn on a second ball in solo, versus or 2v2. Both balls decide the point.", stat: "Simulated: 44–46 points in 20 minutes",
+      slots: [[100, 100, "P1", P1, 1], [100, 200, "P2", P2, 1], [420, 100, "CPU", CPU, 1], [420, 200, "CPU", CPU, 1]], balls: 2 },
+    { name: "At the net", kick: "Rallies", text: "Short balls draw both sides to the kitchen line for fast volleys. Badly timed or off-centre hits can go wide, long or into the net.", stat: "Best simulated rallies: 25–38 shots",
+      slots: [[205, 105, "P1", P1, 1], [205, 195, "P2", P2, 1], [315, 105, "CPU", CPU, 1], [315, 195, "CPU", CPU, 1]], balls: 1 },
+    { name: "The venue", kick: "Graphics", text: "Stands behind and beside the court fill with a crowd that reacts to points. Drawn by the PC; the game itself is unchanged.", stat: "Plus a sound for every stroke",
+      slots: [[100, 100, "P1", P1, 1], [100, 200, "P2", P2, 1], [420, 100, "CPU", CPU, 1], [420, 200, "CPU", CPU, 1]], balls: 1 }];
+  var court = null;
+  function buildCourt(box) {
+    box.innerHTML = "";
+    var svg = el("svg", { viewBox: "0 0 520 300", "class": "court-svg" }, box), o = { crowd: [], players: [], balls: [] };
+    for (var r = 0; r < 2; r++) for (var c = 0; c < 34; c++) {
+      [[14 + r * 12, 0], [286 - r * 12, 1]].forEach(function (row, k) {
+        o.crowd.push(el("circle", { cx: 32 + c * 13.6, cy: row[0], r: 4.2, "class": "fan f" + ((c * 7 + r * 3 + k) % 4) }, svg));
+      });
+    }
+    el("rect", { x: 40, y: 50, width: 440, height: 200, "class": "court-bg" }, svg);
+    el("rect", { x: 190, y: 50, width: 140, height: 200, "class": "kitchen" }, svg);
+    el("path", { d: "M40 150 H190 M330 150 H480", "class": "cline" }, svg);
+    el("line", { x1: 260, y1: 42, x2: 260, y2: 258, "class": "net" }, svg);
+    el("text", { x: 225, y: 64, "class": "court-t dim" }, svg, "kitchen");
+    for (var i = 0; i < 2; i++) {
+      var g = el("g", { "class": "ballg" }, svg);
+      el("ellipse", { rx: 7, ry: 3, "class": "shadow" }, g); el("circle", { r: 6.5, "class": "ball" }, g);
+      o.balls.push(g);
+    }
+    for (var j = 0; j < 4; j++) {
+      var pg = el("g", { "class": "pl" }, svg);
+      el("circle", { r: 15 }, pg); el("text", { y: 4 }, pg);
+      o.players.push(pg);
+    }
+    return o;
+  }
+  story("modes", {
+    update: function (p, sc, parts, s) {
+      if (!court) court = buildCourt($("#court"));
+      var ph = phase(p, s), cur = ph.cur, f = ph.frac, m = MODES[cur], prev = MODES[Math.max(0, cur - 1)], k = ease(seg(f, 0, 0.3));
+      var pos = m.slots.map(function (sl, i) { var a = prev.slots[i]; return [lerp(a[0], sl[0], k), lerp(a[1], sl[1], k)]; });
+      court.players.forEach(function (g, i) {
+        var sl = m.slots[i];
+        g.setAttribute("transform", "translate(" + pos[i][0].toFixed(1) + " " + pos[i][1].toFixed(1) + ")");
+        g.style.opacity = sl[4] ? 1 : 0;
+        g.firstChild.setAttribute("fill", sl[3]);
+        g.lastChild.textContent = sl[2];
+      });
+      // Each ball rallies between one left and one right player, driven by scroll.
+      court.balls.forEach(function (g, b) {
+        var on = b < m.balls;
+        g.style.opacity = on ? 1 : 0;
+        if (!on) return;
+        var L = pos[m.balls === 2 ? b : 0], R = pos[m.balls === 2 ? 3 - b : 2];
+        var u = (f * 3 + b * 0.5) % 2, t = u < 1 ? u : 2 - u;
+        var x = lerp(L[0] + 18, R[0] - 18, t), y = lerp(L[1], R[1], t), h = Math.sin(t * Math.PI) * (cur === 4 ? 10 : 34);
+        g.firstChild.setAttribute("cx", x.toFixed(1)); g.firstChild.setAttribute("cy", (y + 4).toFixed(1));
+        g.lastChild.setAttribute("cx", x.toFixed(1)); g.lastChild.setAttribute("cy", (y - h).toFixed(1));
+      });
+      court.crowd.forEach(function (c, i) {
+        c.style.opacity = cur === 5 ? 1 : 0.12;
+        c.style.transform = cur === 5 ? "translateY(" + (-3 * Math.max(0, Math.sin(i * 0.4 - f * 24))).toFixed(2) + "px)" : "";
+      });
+      $("#modeKick").textContent = m.kick; $("#modeName").textContent = m.name;
+      $("#modeText").textContent = m.text; $("#modeStat").textContent = m.stat;
     }
   });
 
@@ -288,7 +700,6 @@
       var n = Math.round(seg(p, 0.66, 0.95) * D.dtw.path.length);
       $("#strokeReadout").innerHTML = dtwOn ? "warp links " + n + " / " + D.dtw.path.length + "<small>band |i − j| ≤ 6</small>"
         : ORDER[cur] + "<small>peak " + Math.round(Math.max.apply(null, tr.g)) + " °/s</small><small>" + tr.n + " recordings</small>";
-      $("#dtwEq").classList.toggle("show", dtwOn);
       if (!sc) return;
       ORDER.forEach(function (k, i) {
         var r = parts.ribbons[k], t = D.traces[k], grow = i < cur ? 1 : i === cur ? ease(seg(f - i, 0, 0.8)) : 0;
@@ -311,86 +722,29 @@
     }
   });
 
-  // ---------- gate: Dec 10 benchmark. A motion walks through the stroke check ----------
-  // Thresholds and the close-call margin are from the firmware/config and PROMPT_LOG;
-  // the twist and compact-stroke meter values are illustrative.
-  function meter(id, value, max, fmt, state) {
-    var el = $(id);
-    el.style.setProperty("--fill", Math.min(100, value / max * 100).toFixed(1) + "%");
-    $(".mv", el).textContent = fmt(value);
-    el.classList.toggle("pass", state === "pass"); el.classList.toggle("fail", state === "fail");
-    el.classList.toggle("dim", state === "dim");
-  }
-  story("gate", {
-    update: function (p) {
-      var deg = function (v) { return v.toFixed(0) + "°"; }, ms = function (v) { return v.toFixed(0) + " ms"; }, mg = function (v) { return v.toFixed(4); };
-      var name, note, verdict, vcol, sub = "", sw = [0, "dim"], ac = [0, "dim"], mr = [0, "dim"], peakGone = p >= 0.64;
-      if (p < 0.12) {
-        name = "Ready pose"; note = "edge-on, head up, thin edge toward the screen"; verdict = "READY"; vcol = "#94a3b8"; sub = "press R to recenter";
-      } else if (p < 0.3) {
-        var t = ease(seg(p, 0.13, 0.26));
-        name = "Wrist twist"; note = "fast spin about the handle, little sweep";
-        sw = [5 * t, "fail"]; ac = [20 * t, "fail"];
-        verdict = "NO HIT"; vcol = "#ff8a3d"; sub = "fails both checks";
-      } else if (p < 0.48) {
-        var u = ease(seg(p, 0.31, 0.44));
-        name = "Compact forehand"; note = "short, but the blade really travels";
-        sw = [18 * u, u > 0.67 ? "pass" : "fail"]; ac = [70 * u, u > 0.64 ? "pass" : "fail"];
-        var ok = u > 0.67;
-        verdict = ok ? "FOREHAND" : "…"; vcol = ok ? "#10b981" : "#94a3b8"; sub = ok ? "passes the stroke check" : "";
-      } else if (p < 0.64) {
-        var w = ease(seg(p, 0.49, 0.6));
-        name = "Edge-on forehand"; note = "smash template scored almost as close";
-        sw = [18, "pass"]; ac = [70, "pass"]; mr = [0.0066 * w, "fail"];
-        verdict = "UNKNOWN"; vcol = "#ff8a3d"; sub = "margin 0.0066 < 0.015";
-      } else if (p < 0.8) {
-        name = "Same forehands, rescored"; note = "peak speed weight 0.05 → 0";
-        verdict = "+1"; vcol = "#d9f24a"; sub = "forehand recovered";
-      } else {
-        name = "10 recorded checks"; note = "2 per stroke, 4 forehands";
-        verdict = "0"; vcol = "#10b981"; sub = "extra hits";
-      }
-      meter("#mSweep", sw[0], 24, deg, sw[1]);
-      meter("#mAccel", ac[0], 90, ms, ac[1]);
-      meter("#mMargin", mr[0], 0.03, mg, mr[1]);
-      $("#gateName").textContent = name; $("#gateNote").textContent = note;
-      var v = $("#gateVerdict"); v.innerHTML = verdict + (sub ? "<small>" + sub + "</small>" : ""); v.style.color = vcol;
-      $("#gateWeights").classList.toggle("dim", p < 0.64);
-      $("#wPeak").classList.toggle("gone", peakGone);
-      $("#wPeak b").textContent = peakGone ? "0" : "0.05";
-      // Results grid fills one dot at a time.
-      var dots = $$("#gateTrials i"), shown = Math.round(seg(p, 0.8, 0.95) * dots.length), hits = 0;
-      dots.forEach(function (d, i) {
-        var on = i < shown, good = d.dataset.ok === "1";
-        d.className = on ? (good ? "ok" : "miss") : "";
-        if (on && good) hits++;
-      });
-      $("#gateTrials").classList.toggle("dim", p < 0.8);
-      $("#gateSum").innerHTML = hits + " / " + dots.length + "<small>recognised · no extra hits</small>";
-    }
-  });
-
   // ---------- timing: the ball rides along the hit window ----------
-  var ZONES = [[-750, -610, 0.06, COL.grey], [-610, -200, 0.35, COL.orange], [-200, -45, 0.65, COL.cyan],
-    [-45, 45, 1.05, COL.ball], [45, 200, 0.65, COL.cyan], [200, 560, 0.35, COL.orange], [560, 700, 0.06, COL.grey]];
+  // Zones from desktop/config.py: Perfect ±70, Good ±180, OK -500/+400, Rescue -800/+560 ms.
+  var ZONES = [[-950, -800, 0.06, COL.grey], [-800, -500, 0.3, COL.purple], [-500, -180, 0.5, COL.orange], [-180, -70, 0.75, COL.cyan],
+    [-70, 70, 1.05, COL.ball], [70, 180, 0.75, COL.cyan], [180, 400, 0.5, COL.orange], [400, 560, 0.3, COL.purple], [560, 700, 0.06, COL.grey]];
   function zoneAt(ms) { for (var i = 0; i < ZONES.length; i++) if (ms <= ZONES[i][1]) return ZONES[i]; return ZONES[ZONES.length - 1]; }
   story("timing", {
     build: function (sc) {
-      sc.set({ yaw: -18, pitch: 24, dist: 12, target: [0, 0, 0.4], near: 0.05, far: 300 });
+      sc.set({ yaw: -18, pitch: 24, dist: 13.5, target: [0, 0, 0.4], near: 0.05, far: 300 });
       var parts = {};
       ZONES.forEach(function (z) { sc.add(S3.box(z[0] / 100, z[1] / 100, -0.6, 0.6, 0, z[2]), { color: z[3], emi: 0.12 }); });
-      sc.add(S3.grid(-8, 7.5, -2, 2, 0.5, -0.01, 0.01), { color: COL.cyan, alpha: 0.2, emi: 0.7 });
-      [-610, -200, 0, 200, 560].forEach(function (ms) { sc.label((ms > 0 ? "+" : "") + ms + " ms", [ms / 100, -0.95, 0], "tag dim"); });
-      sc.label("±45 ms", [0, 0, 1.55], "tag");
+      sc.add(S3.grid(-10, 7.5, -2, 2, 0.5, -0.01, 0.01), { color: COL.cyan, alpha: 0.2, emi: 0.7 });
+      [-800, -500, -180, 0, 180, 400, 560].forEach(function (ms) { sc.label((ms > 0 ? "+" : "") + ms + " ms", [ms / 100, -0.95, 0], "tag dim"); });
+      sc.label("±70 ms", [0, 0, 1.55], "tag");
       parts.ball = sc.add(S3.sphere(0.28), { color: [1, 1, 1], emi: 0.35 });
       return parts;
     },
     update: function (p, sc, parts) {
-      var ms = Math.round(lerp(-750, 700, seg(p, 0.05, 0.95))), a = Math.abs(ms), label, color;
-      if (ms < -610 || ms > 560) { label = "NO HIT"; color = "#94a3b8"; }
-      else if (a <= 45) { label = "PERFECT"; color = "#d9f24a"; }
-      else if (a <= 200) { label = "GOOD"; color = "#00d4ff"; }
-      else { label = ms < 0 ? "EARLY" : "LATE"; color = "#ff8a3d"; }
+      var ms = Math.round(lerp(-950, 700, seg(p, 0.05, 0.95))), a = Math.abs(ms), label, color;
+      if (ms < -800 || ms > 560) { label = "MISSED"; color = "#94a3b8"; }
+      else if (a <= 70) { label = "PERFECT"; color = "#d9f24a"; }
+      else if (a <= 180) { label = "GOOD"; color = "#00d4ff"; }
+      else if (ms >= -500 && ms <= 400) { label = "OK"; color = "#ff8a3d"; }
+      else { label = "RESCUE"; color = "#8b5cf6"; }
       var g = $("#timingGrade"); g.textContent = label; g.style.color = color;
       $("#timingReadout").innerHTML = "e = " + (ms > 0 ? "+" : "") + ms + " ms";
       if (!sc) return;
@@ -422,34 +776,17 @@
     }
   });
 
-  // ---------- results: pillars rise and count ----------
-  var PILLARS = [[199.66, 2, " Hz", "paddle 1 sampling", 3 * 199.66 / 200, COL.cyan], [200.38, 2, " Hz", "paddle 2 sampling", 3 * 200.38 / 200, COL.cyan],
-    [0, 0, "", "I²C errors", 0.03, COL.green], [0, 0, "", "game overruns", 0.03, COL.green],
-    [104, 0, "", "tests passing", 2.4, COL.ball], [33, 0, "", "templates", 1.4, COL.purple]];
+  // ---------- results: one plain stat tile per phase, numbers count up ----------
   story("numbers", {
-    build: function (sc) {
-      sc.set({ yaw: -25, pitch: 20, dist: 13, target: [0, 0, 1.3], near: 0.05, far: 300, fit: 1.6 });
-      var parts = { cols: [], labels: [] }, unit = S3.box(-0.45, 0.45, -0.45, 0.45, 0, 1);
-      sc.add(S3.grid(-6.5, 6.5, -2, 2, 0.5, -0.01, 0.01), { color: COL.cyan, alpha: 0.2, emi: 0.7 });
-      sc.add(S3.box(-5.8, -2.2, -0.8, 0.8, 2.995, 3.005), { color: COL.ball, alpha: 0.18, emi: 0.6 });
-      sc.label("200 Hz target", [-4, -0.8, 3.2], "tag dim");
-      PILLARS.forEach(function (pl, i) {
-        var x = -5 + i * 2;
-        parts.cols.push(sc.add(unit, { color: pl[5], emi: 0.15, matrix: S3.scale(1, 1, 0.001) }));
-        parts.labels.push(sc.label("", [x, 0, 0.3], "tag big"));
+    update: function (p, sc, parts, s) {
+      var ph = phase(p, s);
+      $$("#numbers .stat").forEach(function (tile, i) {
+        var k = i < ph.cur ? 1 : i === ph.cur ? ease(seg(ph.frac, 0, 0.6)) : 0;
+        tile.classList.toggle("in", i <= ph.cur); tile.classList.toggle("cur", i === ph.cur);
+        var c = $(".cnt", tile);
+        c.textContent = (parseFloat(c.dataset.to) * k).toFixed(+c.dataset.dp);
+        $$(".sbar i", tile).forEach(function (b) { b.style.width = "calc(var(--w) * " + k.toFixed(3) + ")"; });
       });
-      return parts;
-    },
-    update: function (p, sc, parts) {
-      if (!sc) return;
-      PILLARS.forEach(function (pl, i) {
-        var a = 0.04 + i * 0.13, t = ease(seg(p, a, a + 0.12)), x = -5 + i * 2, h = Math.max(0.001, pl[4] * t);
-        parts.cols[i].matrix = S3.chain(S3.translate(x, 0, 0), S3.scale(1, 1, h));
-        parts.labels[i].pos = [x, 0, h + 0.35];
-        parts.labels[i].visible = t > 0;
-        parts.labels[i].el.innerHTML = (pl[0] * t).toFixed(pl[1]) + pl[2] + "<small>" + pl[3] + "</small>";
-      });
-      sc.set({ yaw: -25 + p * 40 });
     }
   });
 
