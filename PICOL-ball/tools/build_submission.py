@@ -23,6 +23,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "report" / "web"
+TOOLS = ROOT / "tools"
 NAME = "zk67_adl94_qh229"
 OUT = ROOT / "report" / "submission" / NAME
 SITE = Path(sys.argv[1]).expanduser() if len(sys.argv) > 1 else Path.home() / "zkarim28.github.io"
@@ -93,53 +94,18 @@ HLD = """<!-- HIGH LEVEL DESIGN (submission) -->
       <p>In the recent advent of pickleball popularity, we sought out to celebrate its reckoning by recreating it digitally. We were inspired by the mechanics of the popular game Wii Sports, especially the tennis gameplay mode. Our preparation push for this project most definitely came up from ECE 5730’s Lab 3, where we first worked with gyro and accelerometer data, making a seamless transition into our final projects work!</p>
       <figure style="margin:0"><img src="wii_sports_tennis.jpg" alt="Wii Sports tennis: cartoon players on a grass court, seen from behind the near player" loading="lazy"><figcaption>Wii Sports tennis (Nintendo, 2006), our inspiration. Screenshot © Nintendo, shown for reference.</figcaption></figure>
     </div>
-    <p class="note">The scroll stories below show the strokes, a full rally step by step and the system's logical structure. Background math follows the timing story.</p>
+    <p class="note">The scroll stories below show the logical structure: one live rally step by step, the four strokes, then the block diagram. Background math follows the timing story.</p>
   </div>
 </section>
 
 """
-sub("<!-- SWING: 2D sketch plays each stroke -->", HLD + "<!-- SWING: 2D sketch plays each stroke -->")
-sub("<!-- RALLY:", '<div class="wrap req-band" id="logic">'
-    + '<p>The live rally shows which part runs on the Pico (C) and which on the PC (Python) at every step; the block diagram after it shows the data flow.</p></div>\n\n<!-- RALLY:')
+sub("<!-- RALLY:", HLD + '<div class="wrap req-band" id="logic">'
+    + '<p>The live rally shows which part runs on the Pico (C) and which on the PC (Python) at every step; then the four strokes, and the block diagram shows the data flow.</p></div>\n\n<!-- RALLY:')
 
 MATH = """<!-- BACKGROUND MATH (submission) -->
 <section class="section" id="math">
   <div class="wrap">
-""" + rub("Background math · the equations") + """    <h2>The equations, <span>in short</span>.</h2>
-    <p>The equations behind the game, with the values the firmware uses. ω is the gyro turn rate, a the acceleration, g gravity.</p>
-    <div class="mathlist">
-      <div><h4>1. Tracking rotation (Mahony filter [7])</h4>
-        <p class="eq">q ← normalize( q + ½ Δt · q ⊗ (0, ω′) ),  Δt = 5 ms</p>
-        <p class="eq">ω′ = ω + K<sub>P</sub> · (â × v̂),  K<sub>P</sub> = 2</p>
-        <p>The quaternion q stores the paddle's 3D rotation and is advanced by the gyro every sample. â is the measured gravity direction and v̂ the direction the current estimate predicts; their cross product nudges tilt back. The correction is used only while the paddle is calm (|ω| &lt; 120 °/s and |a| within 15% of 1 g), because swing forces would fool it.</p></div>
-      <div><h4>2. Finding a swing</h4>
-        <p class="eq">opens: |ω| ≥ 150 °/s   closes: |ω| &lt; 0.5 · peak or after 0.35 s</p>
-        <p>A swing counts only if its peak is at least 250 °/s; the same swing cannot count twice within 0.12 s. The last 4 swings are kept, and the game uses the latest one whose peak is at least 0.75 × the strongest, so the takeaway before a forward swing is skipped.</p></div>
-      <div><h4>3. Timing</h4>
-        <p class="eq">e = t<sub>peak</sub> − t<sub>ideal</sub></p>
-        <p>|e| ≤ 70 ms PERFECT, ≤ 180 ms GOOD, −500 to +400 ms EARLY or LATE, −800 to +560 ms SAVED! (a soft lob), otherwise MISSED. t<sub>ideal</sub> is when the ball reaches the contact height, 0.9 m, on its way down after the bounce, shifted 50 ms for screen lag.</p></div>
-      <div><h4>4. Pace</h4>
-        <p class="eq">P = (0.5 · ĝ + 0.5 · â<sub>d</sub>)<sup>1.8</sup></p>
-        <p class="eq">ĝ = clamp((peak − 250) / (900 − 250)),  â<sub>d</sub> = clamp((|R·a − g| − 0.3 g) / (2.5 g − 0.3 g))</p>
-        <p>ĝ uses the gyro peak in °/s; â<sub>d</sub> is the acceleration left after removing gravity with the paddle's rotation R. Both are clamped to 0 to 1. P sets the ball's speed and depth.</p></div>
-      <div><h4>5. Which stroke</h4>
-        <p class="eq">θ = atan2(ω<sub>pitch</sub>, ω<sub>yaw</sub>)</p>
-        <p>−125° ≤ θ ≤ −65° smash (downward), 55° ≤ θ ≤ 113° dink (upward), otherwise forehand if ω<sub>yaw</sub> ≥ 0 and backhand if not.</p></div>
-      <div><h4>6. Ball flight and bounce</h4>
-        <p class="eq">v<sub>z</sub> ← v<sub>z</sub> − g′Δt,  p ← p + v Δt,  Δt = 1/240 s,  g′ = 9.81 · 0.7² ≈ 4.81 m/s²</p>
-        <p class="eq">bounce: v<sub>z</sub> ← −0.62 v<sub>z</sub>,  v<sub>x</sub>, v<sub>y</sub> ← 0.85 v<sub>x</sub>, v<sub>y</sub></p>
-        <p>The lower gravity makes the ball 30% slower than real while keeping the same arcs. The net is checked each time the ball crosses the middle line.</p></div>
-      <div><h4>7. Aiming a shot</h4>
-        <p class="eq">v<sub>z</sub> = √(2g′(h − z<sub>0</sub>)),  T = v<sub>z</sub>/g′ + √(2(h − r)/g′),  v<sub>xy</sub> = (target − p<sub>0</sub>) / T</p>
-        <p>Pick a landing spot and an apex height h, then solve for the launch velocity. If the arc would hit the net, h is raised by 0.25 m and solved again.</p></div>
-      <div><h4>8. Moving the players</h4>
-        <p class="eq">x ← x + clamp(x<sub>goal</sub> − x, −vΔt, vΔt) per axis,  v = 5 m/s (paddle), 3.6 m/s (CPU)</p>
-        <p>The contact point is predicted by running the ball physics ahead; both the paddle and the CPU slide toward it.</p></div>
-      <div><h4>9. Comparing swings (Dynamic Time Warping [8])</h4>
-        <p class="eq">D(i, j) = d(i, j) + min( D(i−1, j), D(i, j−1), D(i−1, j−1) ),  |i − j| ≤ 6</p>
-        <p>Each swing is resampled to 20 points of 6 channels; d is the RMS difference between two points. The band lets a swing run a little faster or slower than a recording, which diminishes temporal shifting.</p></div>
-    </div>
-  </div>
+""" + rub("Background math") + (TOOLS / "submission_math.html").read_text(encoding="utf-8") + """  </div>
 </section>
 
 """

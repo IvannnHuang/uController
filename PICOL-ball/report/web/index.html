@@ -102,23 +102,6 @@
   </div>
 </section>
 
-<!-- SWING: 2D sketch plays each stroke -->
-<section class="story" id="swing" style="--h:320vh">
-  <div class="stage">
-    <div class="stage-head"><span class="kick">The game</span><h2 id="swingVerb">Swing <span>a forehand</span>.</h2></div>
-    <div class="stage-body"><div class="c2"><div class="svgbox" id="swingSvg" role="img" aria-label="Sketch of a player swinging the paddle for each stroke and the ball flying over the net"></div></div></div>
-    <p class="caption"></p>
-    <ol class="pills">
-      <li data-at="0" data-caption="<b>Forehand</b>: swing forward across your body on the hitting side.">Forehand</li>
-      <li data-at="0.2" data-caption="<b>Backhand</b>: the same swing from the other side.">Backhand</li>
-      <li data-at="0.4" data-caption="<b>Smash</b>: from overhead, down onto a high ball.">Smash</li>
-      <li data-at="0.6" data-caption="<b>Dink</b>: a soft lift just over the net. Serves wait in the air until you swing.">Dink</li>
-    </ol>
-    <div class="bar"><i></i></div>
-    <p class="hint">Keep scrolling</p>
-  </div>
-</section>
-
 <!-- RALLY: one simulated point, stepped by scroll. Pico vs PC, physics, prediction, auto-move, swing detection. -->
 <section class="story" id="rally" style="--h:1000vh" data-nav="rally">
   <div class="stage">
@@ -157,6 +140,23 @@
   </div>
 </section>
 <p class="wrap note">A simulated point using the firmware's constants: gravity scaled for a 30% slower arcade ball, 240 physics steps a second, bounce 0.62 / 0.85, paddle 5 m/s, CPU 3.6 m/s, contact at 0.9 m on the way down. The shot targets and the swing curve are chosen for the demo; the code beside it is copied from <code>firmware/sdk/game.c</code>, <code>motion.c</code>, <code>main.c</code> and <code>desktop/device.py</code>.</p>
+
+<!-- SWING: 2D sketch plays each stroke -->
+<section class="story" id="swing" style="--h:320vh">
+  <div class="stage">
+    <div class="stage-head"><span class="kick">The game</span><h2 id="swingVerb">Swing <span>a forehand</span>.</h2></div>
+    <div class="stage-body"><div class="c2"><div class="svgbox" id="swingSvg" role="img" aria-label="Sketch of a player swinging the paddle for each stroke and the ball flying over the net"></div></div></div>
+    <p class="caption"></p>
+    <ol class="pills">
+      <li data-at="0" data-caption="<b>Forehand</b>: swing forward across your body on the hitting side.">Forehand</li>
+      <li data-at="0.2" data-caption="<b>Backhand</b>: the same swing from the other side.">Backhand</li>
+      <li data-at="0.4" data-caption="<b>Smash</b>: from overhead, down onto a high ball.">Smash</li>
+      <li data-at="0.6" data-caption="<b>Dink</b>: a soft lift just over the net. Serves wait in the air until you swing.">Dink</li>
+    </ol>
+    <div class="bar"><i></i></div>
+    <p class="hint">Keep scrolling</p>
+  </div>
+</section>
 
 <!-- PIPELINE: 2D block diagram, scroll moves a sample through it -->
 <section class="story" id="pipeline" style="--h:520vh" data-nav="design">

@@ -30,3 +30,14 @@ figure.schem { max-width: 620px; }
 .kick.rubk { line-height: 1.5; }
 @media (max-width: 820px) { .kick.rubk::after { display: none; } }
 .section.res-cont { padding-top: 24px; }
+/* background math: a moving picture, plain words, and the equation behind a toggle */
+.mathlist h4 small { font: 500 12px var(--mono); color: var(--mute); margin-left: 6px; }
+.mviz { display: block; width: 100%; height: auto; margin: 8px 0 4px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; }
+.mviz text { font: 600 9.5px var(--mono); fill: var(--mute); }
+.mviz text.c { text-anchor: middle; } .mviz text.e { text-anchor: end; }
+.mviz text.b { fill: #1d4ed8; } .mviz text.r { fill: #dc2626; } .mviz text.g { fill: #059669; } .mviz text.o { fill: #ea580c; } .mviz text.w { fill: #fff; font-size: 10px; }
+.mviz .dash { stroke: #94a3b8; stroke-width: 1.2; stroke-dasharray: 4 4; fill: none; }
+.mathlist p.plain { font-size: 15px; color: var(--tx); }
+.mathlist details { margin-top: 10px; }
+.mathlist summary { cursor: pointer; font: 600 13px var(--mono); color: var(--g1); }
+.mathlist details[open] summary { margin-bottom: 4px; }
