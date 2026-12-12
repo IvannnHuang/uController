@@ -77,16 +77,10 @@
     lazyVideos.forEach(function (v) { starter.observe(v); });
   } else lazyVideos.forEach(startVideo);
 
-  // ---------- hero: full-screen lab video; scroll pushes in and lifts the title ----------
+  // ---------- hero: full-screen lab photo; scroll pushes in and lifts the title ----------
   story("hero", {
     update: function (p) {
-      var v = $("#heroVideo"), media = $("#hero .hero-media");
-      if (v && !v.dataset.on) {
-        var tall = innerHeight > innerWidth * 1.05;
-        v.poster = tall ? v.dataset.tallPoster : v.dataset.widePoster;
-        v.dataset.src = tall ? v.dataset.tall : v.dataset.wide;
-        startVideo(v);
-      }
+      var media = $("#hero .hero-media");
       media.style.setProperty("--zoom", (1 + 0.14 * p).toFixed(4));
       $("#hero .hero-copy").style.setProperty("--lift", ease(seg(p, 0.78, 1)).toFixed(3));
     }

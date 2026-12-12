@@ -47,8 +47,6 @@ def rub(text):
 
 
 # ---------- no videos: posters instead ----------
-src = re.sub(r'<video class="hv" id="heroVideo".*?</video>',
-             '<img class="hv" src="hero_wide_poster.jpg" alt="">', src, flags=re.S)
 src, n = re.subn(r'<video [^>]*poster="([a-z_]+\.jpg)"[^>]*></video>',
                  r'<img src="\1" alt="Still from a lab video of Pico(l)-ball" loading="lazy">', src)
 assert n == 2 and "<video" not in src and ".mp4" not in src
