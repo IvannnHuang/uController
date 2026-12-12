@@ -118,7 +118,7 @@
   story("hero", {
     update: function (p) {
       var v = $("#heroVideo"), media = $("#hero .hero-media");
-      if (!v.dataset.on) {
+      if (v && !v.dataset.on) {
         var tall = innerHeight > innerWidth * 1.05;
         v.poster = tall ? v.dataset.tallPoster : v.dataset.widePoster;
         v.dataset.src = tall ? v.dataset.tall : v.dataset.wide;

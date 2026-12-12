@@ -1677,3 +1677,9 @@ There are 462 spectators (was 177). The view rebuilds once per window size: abou
 **Summary:** Renamed the reference; the site no longer mentions C++.
 **Files:** report/web/index.html, PROMPT_LOG.md; portfolio picolball.html.
 **Tests:** Text-only change; checked the new title appears once in both pages.
+
+## Report site: course-submission copy, 2026-12-12
+**Prompt:** Make the report compliant with the ECE 5730 final-report rubric and submission rules, mark each required section in big text, keep the current site unchanged, publish a separate picolball_submission.html to the portfolio for testing, and avoid embedded videos.
+**Summary:** New `tools/build_submission.py` (+ `tools/submission.css`) builds `report/submission/zk67_adl94_qh229/` and its zip from `report/web/index.html`. It replaces videos with poster images, adds a report map and big "required report section" boxes with rubric labels, and adds rationale and sources, background math (orientation, swing detection, timing, pace, stroke direction, ball physics, aiming, player motion, Dynamic Time Warping), patents/copyrights/trademarks, a results section (Dec 4 two-board benchmark, Dec 10 worst game update, tests, accuracy, safety, usability), IP questions, a fuller AI-use discussion, embedded firmware and PC program listings, a schematic appendix and vendor links. It also writes the portfolio test copy. `report.js` now tolerates a missing hero video.
+**Files:** tools/build_submission.py, tools/submission.css, report/web/report.js, .gitignore, PROMPT_LOG.md; portfolio picolball_submission.html, assets/picolball_submission/, assets/picolball/report.js.
+**Tests:** `node --check report.js` passed. Headless Chrome at 1280 and 500 px on the submission folder and the portfolio copy: no script errors, no broken images, no sideways scrolling; every in-page link resolves; all filenames alphanumeric/underscore; zip 3.1 MB, 15 files.

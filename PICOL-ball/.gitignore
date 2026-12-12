@@ -7,3 +7,6 @@ logs/
 
 # Raw phone photos/videos (about 680 MB, some files over 100 MB). Web copies live in report/web/.
 photos/
+
+# Generated course-submission folder and zip (tools/build_submission.py)
+report/submission/
