@@ -102,6 +102,30 @@
   </div>
 </section>
 
+<!-- MODES: 2D court, scroll steps through the ways to play -->
+<section class="story" id="modes" style="--h:480vh">
+  <div class="stage">
+    <div class="stage-head"><span class="kick">Game modes</span><h2>One <span>or two players</span>.</h2></div>
+    <div class="stage-body">
+      <div class="modes">
+        <div class="court" id="court" role="img" aria-label="Top view of the court showing player positions for each mode"></div>
+        <div class="mode-side"><span class="gk" id="modeKick">Mode</span><b id="modeName"></b><p id="modeText"></p><p class="mode-stat" id="modeStat"></p></div>
+      </div>
+    </div>
+    <p class="caption"></p>
+    <ol class="pills">
+      <li data-at="0" data-caption="<b>Solo</b>: you against one CPU player.">Solo</li>
+      <li data-at="0.17" data-caption="<b>Versus</b>: paddle against paddle, split screen.">Versus</li>
+      <li data-at="0.34" data-caption="<b>2v2</b>: both paddles on one team against two CPUs.">2v2</li>
+      <li data-at="0.5" data-caption="<b>Two balls</b> in any mode: win both to score.">Two balls</li>
+      <li data-at="0.67" data-caption="<b>At the net</b>: short balls pull everyone to the kitchen for volleys.">Net play</li>
+      <li data-at="0.84" data-caption="<b>The venue</b>: a crowd in the stands that reacts to every point.">Venue</li>
+    </ol>
+    <div class="bar"><i></i></div>
+    <p class="hint">Keep scrolling</p>
+  </div>
+</section>
+
 <!-- RALLY: one simulated point, stepped by scroll. Pico vs PC, physics, prediction, auto-move, swing detection. -->
 <section class="story" id="rally" style="--h:1000vh" data-nav="rally">
   <div class="stage">
@@ -267,42 +291,20 @@
   </div>
 </section>
 
-<!-- MODES: 2D court, scroll steps through the ways to play -->
-<section class="story" id="modes" style="--h:480vh">
-  <div class="stage">
-    <div class="stage-head"><span class="kick">Game modes</span><h2>One <span>or two players</span>.</h2></div>
-    <div class="stage-body">
-      <div class="modes">
-        <div class="court" id="court" role="img" aria-label="Top view of the court showing player positions for each mode"></div>
-        <div class="mode-side"><span class="gk" id="modeKick">Mode</span><b id="modeName"></b><p id="modeText"></p><p class="mode-stat" id="modeStat"></p></div>
-      </div>
-    </div>
-    <p class="caption"></p>
-    <ol class="pills">
-      <li data-at="0" data-caption="<b>Solo</b>: you against one CPU player.">Solo</li>
-      <li data-at="0.17" data-caption="<b>Versus</b>: paddle against paddle, split screen.">Versus</li>
-      <li data-at="0.34" data-caption="<b>2v2</b>: both paddles on one team against two CPUs.">2v2</li>
-      <li data-at="0.5" data-caption="<b>Two balls</b> in any mode: win both to score.">Two balls</li>
-      <li data-at="0.67" data-caption="<b>At the net</b>: short balls pull everyone to the kitchen for volleys.">Net play</li>
-      <li data-at="0.84" data-caption="<b>The venue</b>: a crowd in the stands that reacts to every point.">Venue</li>
-    </ol>
-    <div class="bar"><i></i></div>
-    <p class="hint">Keep scrolling</p>
-  </div>
-</section>
-
 <!-- TRADEOFFS -->
 <section class="section">
   <div class="wrap">
     <span class="kick">Tradeoffs</span>
     <h2>What we gave up, <span>and why</span>.</h2>
-    <div class="cards">
-      <div class="card"><span class="tag">Where</span><h4>All logic on the Pico</h4><p>PC hiccups can't change a point.</p></div>
-      <div class="card"><span class="tag">Language</span><h4>C on the Pico, Python on the PC</h4><p>The project is about the microcontroller, so everything that decides a point is in C.</p></div>
-      <div class="card"><span class="tag">Sensing</span><h4>Orientation, not position</h4><p>The paddle moves itself; easier for beginners.</p></div>
-      <div class="card"><span class="tag">Hits</span><h4>Timing over recognition</h4><p>A misread stroke never costs a point.</p></div>
-      <div class="card"><span class="tag">Build</span><h4>One printed piece</h4><p>No bolts; the lid hinges on pegs.</p></div>
+    <div class="cards tr3">
+      <div class="card"><svg class="tr-ico" viewBox="0 0 48 48" aria-hidden="true"><rect x="13" y="13" width="22" height="22" rx="3" fill="#fff" stroke="currentColor" stroke-width="3"/><path d="M18 13V7M24 13V7M30 13V7M18 35v6M24 35v6M30 35v6M13 18H7M13 24H7M13 30H7M35 18h6M35 24h6M35 30h6" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><circle cx="24" cy="24" r="5" fill="#d9f24a" stroke="#4d7c0f" stroke-width="1.5"/></svg><span class="tag">Where</span><h4>All logic on the Pico</h4><p>PC hiccups can't change a point.</p></div>
+      <div class="card"><svg class="tr-ico" viewBox="0 0 48 48" aria-hidden="true"><rect x="2" y="9" width="21" height="30" rx="5" fill="currentColor"/><text x="12.5" y="30" text-anchor="middle" fill="#fff" style="font:800 17px var(--sans)">C</text><rect x="26.5" y="9" width="19.5" height="30" rx="5" fill="#fff" stroke="#7c3aed" stroke-width="2.5"/><text x="36.3" y="29" text-anchor="middle" fill="#7c3aed" style="font:700 11px var(--mono)">Py</text></svg><span class="tag">Language</span><h4>C on the Pico, Python on the PC</h4><p>The project is about the microcontroller, so everything that decides a point is in C.</p></div>
+      <div class="card"><svg class="tr-ico" viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="7" width="40" height="27" rx="3" fill="#fff" stroke="#7c3aed" stroke-width="3"/><path d="M18 42h12M24 34v8" stroke="#7c3aed" stroke-width="3" stroke-linecap="round"/><path d="M13 30 L18 12 H30 L35 30 z" fill="#bbf7d0" stroke="#059669" stroke-width="1.5"/><path d="M15.5 21 H32.5" stroke="#475569" stroke-width="1.5"/></svg><span class="tag">Display</span><h4>Court drawn on the PC</h4><p>The Pico could drive VGA, but our time went into the game itself.</p></div>
+      <div class="card"><svg class="tr-ico" viewBox="0 0 48 48" aria-hidden="true"><g transform="rotate(30 26 30)"><rect x="23" y="30" width="6" height="16" rx="2" fill="#475569"/><ellipse cx="26" cy="19" rx="10" ry="13" fill="#fff" stroke="currentColor" stroke-width="3"/></g><path d="M7 26 A18 18 0 0 1 17 8" fill="none" stroke="#059669" stroke-width="3" stroke-linecap="round"/><path d="M12 6 L19 6 L16 12 z" fill="#059669"/></svg><span class="tag">Sensing</span><h4>Orientation, not position</h4><p>The paddle moves itself; easier for beginners.</p></div>
+      <div class="card"><svg class="tr-ico" viewBox="0 0 48 48" aria-hidden="true"><circle cx="23" cy="27" r="16" fill="#fff" stroke="currentColor" stroke-width="3"/><rect x="19" y="4" width="8" height="5" rx="1.5" fill="currentColor"/><path d="M23 27V16M23 27l7 5" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="39" cy="40" r="6" fill="#d9f24a" stroke="#4d7c0f" stroke-width="1.5"/></svg><span class="tag">Hits</span><h4>Timing over recognition</h4><p>A misread stroke never costs a point.</p></div>
+      <div class="card"><svg class="tr-ico" viewBox="0 0 48 48" aria-hidden="true"><path d="M17 3h14v9l-7 7-7-7z" fill="currentColor"/><rect x="8" y="27" width="32" height="5" rx="1.5" fill="#93c5fd"/><rect x="8" y="33" width="32" height="5" rx="1.5" fill="#60a5fa"/><rect x="8" y="39" width="32" height="5" rx="1.5" fill="#3b82f6"/><path d="M24 20v4" stroke="#ea580c" stroke-width="2.5" stroke-linecap="round"/></svg><span class="tag">Build</span><h4>One printed piece</h4><p>No bolts; the lid hinges on pegs.</p></div>
     </div>
+    <p class="tr-why"><b>Why is the game on the Pico but the court on the PC?</b> We have had VGA output on the Pico since Lab 2, so drawing the court in C was possible. We chose to spend our time on the physics engine and the game rules in C instead, since that is what decides every point. Python was much faster for building the screens, players, crowd and sounds, so the Pico sends the PC only what to draw.</p>
   </div>
 </section>
 
@@ -327,6 +329,33 @@
       </div>
     </div>
     <p class="note">Everything in the green box is our own C code on the Pico. With two paddles, both connect to the PC by USB; paddle 1 runs the match and paddle 2's swings are passed to it.</p>
+
+    <h3 id="serial">How the Picos talk to the PC</h3>
+    <figure class="serial-fig"><svg class="serial-svg" viewBox="0 0 520 230" role="img" aria-label="Each paddle's Pico is connected to the PC by its own USB serial cable. State snapshots flow to the PC 20 times a second, commands and heartbeats flow back, and paddle 2's swings are relayed through the PC to paddle 1.">
+      <rect x="10" y="25" width="150" height="62" rx="12" class="sl-pico"/><text x="85" y="52" class="sl-t">Paddle 1 · Pico</text><text x="85" y="72" class="sl-s">runs the match</text>
+      <rect x="10" y="133" width="150" height="62" rx="12" class="sl-pico"/><text x="85" y="160" class="sl-t">Paddle 2 · Pico</text><text x="85" y="180" class="sl-s">sends its swings</text>
+      <rect x="360" y="45" width="150" height="130" rx="12" class="sl-pc"/><text x="435" y="100" class="sl-t">PC · Python</text><text x="435" y="120" class="sl-s">draws · sounds</text><text x="435" y="137" class="sl-s">relays swings</text>
+      <path d="M160 56 L360 80" class="sl-cable"/><path d="M160 164 L360 140" class="sl-cable"/>
+      <text x="260" y="52" class="sl-l sl-st">state, 20 / s →</text><text x="260" y="98" class="sl-l sl-cm">← commands · heartbeat</text>
+      <text x="260" y="134" class="sl-l sl-st">state + swings →</text>
+      <circle r="6" class="sl-st-d"><animateMotion dur="1.6s" repeatCount="indefinite" path="M160 56 L360 80"/></circle>
+      <circle r="6" class="sl-st-d"><animateMotion dur="1.6s" begin=".5s" repeatCount="indefinite" path="M160 164 L360 140"/></circle>
+      <circle r="5" class="sl-cm-d"><animateMotion dur="2.4s" begin=".3s" repeatCount="indefinite" path="M360 80 L160 56"/></circle>
+      <circle r="6" class="sl-rl-d"><animateMotion dur="4s" repeatCount="indefinite" keyTimes="0;.85;1" keyPoints="0;1;1" calcMode="linear" path="M160 164 L360 140 L370 140 L370 80 L360 80 L160 56"/></circle>
+      <circle cx="18" cy="218" r="5" class="sl-st-d"/><text x="28" y="222" class="sl-k">state snapshot</text>
+      <circle cx="178" cy="218" r="5" class="sl-cm-d"/><text x="188" y="222" class="sl-k">command / heartbeat</text>
+      <circle cx="370" cy="218" r="5" class="sl-rl-d"/><text x="380" y="222" class="sl-k">relayed swing</text>
+    </svg></figure>
+    <ul class="tight">
+      <li><b>One USB cable per paddle</b> carries power and data. The Pico shows up on the PC as a serial (COM) port: the USB version of a UART link (USB CDC). The Pico's hardware UART pins are not used.</li>
+      <li><b>One JSON message per line.</b> The Pico sends a state snapshot 20 times a second: ball, players, score and the latest swing. In Motion Lab it sends raw sensor samples instead, about 100 a second.</li>
+      <li><b>Commands are numbered.</b> Each carries a session id and a sequence number, so a stale or repeated command is ignored. The PC resends a command every 0.2 s until a snapshot acknowledges it.</li>
+      <li><b>Heartbeat.</b> That resend doubles as a heartbeat: if the Pico hears nothing for 1 s, play stops until the PC is back.</li>
+      <li><b>Never blocks.</b> The Pico writes only what fits in the USB buffer and finishes on later loop passes, so a slow PC can't delay a sensor reading.</li>
+      <li><b>Two paddles.</b> Each has its own port. The PC forwards paddle 2's swings to paddle 1 as a command, and paddle 1 runs the shared match.</li>
+    </ul>
+    <pre class="msg"><span>PC → Pico</span>{"session":"e6614c31-…","seq":57,"action":"recenter"}
+<span>Pico → PC</span>{"v":3,"type":"state","seq":1842,"ack":57,"now":93.415, … ,"event":[…], …}</pre>
     <h3>Tricky parts</h3>
     <ul class="tight">
       <li><b>Never miss a sample:</b> Dynamic Time Warping against every recording takes longer than 5 ms, so the Pico checks one recording per loop pass.</li>

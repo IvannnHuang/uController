@@ -66,7 +66,7 @@ MAP = """<!-- REPORT MAP (submission) -->
     <div class="tablewrap"><table class="map">
       <tr><th>Section</th><th>Rubric items</th></tr>
       <tr><td><a href="#req1">1. Project Introduction</a></td><td><a href="#intro">sound bite</a> · <a href="#intro">summary of what we did and why</a></td></tr>
-      <tr><td><a href="#req2">2. High level design</a></td><td><a href="#hld">rationale and sources</a> · <a href="#math">background math</a> · <a href="#logic">logical structure</a> · <a href="#tradeoffs">hardware/software tradeoffs</a> · <a href="#patents">patents, copyrights, trademarks</a></td></tr>
+      <tr><td><a href="#req2">2. High level design</a></td><td><a href="#hld">rationale and sources</a> · <a href="#math">background math</a> · <a href="#modes">logical structure</a> · <a href="#tradeoffs">hardware/software tradeoffs</a> · <a href="#patents">patents, copyrights, trademarks</a></td></tr>
       <tr><td><a href="#req3">3. Program/hardware design</a></td><td><a href="#program">program details and tricky parts</a> · <a href="#hardware">hardware details</a> · <a href="#borrowed">code and designs from others</a> · <a href="#notwork">things that did not work</a> · <a href="#ai">AI use</a></td></tr>
       <tr><td><a href="#req4">4. Results of the design</a></td><td><a href="#testdata">test data</a> · <a href="#speed">speed of execution</a> · <a href="#accuracy">accuracy</a> · <a href="#safety">safety</a> · <a href="#usability">usability</a></td></tr>
       <tr><td><a href="#req5">5. Conclusions</a></td><td><a href="#conclusions">results vs. expectations, next time</a> · <a href="#standards">standards</a> · <a href="#ip">intellectual property</a></td></tr>
@@ -94,13 +94,11 @@ HLD = """<!-- HIGH LEVEL DESIGN (submission) -->
       <p>In the recent advent of pickleball popularity, we sought out to celebrate its reckoning by recreating it digitally. We were inspired by the mechanics of the popular game Wii Sports, especially the tennis gameplay mode. Our preparation push for this project most definitely came up from ECE 5730’s Lab 3, where we first worked with gyro and accelerometer data, making a seamless transition into our final projects work!</p>
       <figure style="margin:0"><img src="wii_sports_tennis.jpg" alt="Wii Sports tennis: cartoon players on a grass court, seen from behind the near player" loading="lazy"><figcaption>Wii Sports tennis (Nintendo, 2006), our inspiration. Screenshot © Nintendo, shown for reference.</figcaption></figure>
     </div>
-    <p class="note">The scroll stories below show the logical structure: one live rally step by step, the four strokes, then the block diagram. Background math follows the timing story.</p>
   </div>
 </section>
 
 """
-sub("<!-- RALLY:", HLD + '<div class="wrap req-band" id="logic">'
-    + '<p>The live rally shows which part runs on the Pico (C) and which on the PC (Python) at every step; then the four strokes, and the block diagram shows the data flow.</p></div>\n\n<!-- RALLY:')
+sub("<!-- MODES:", HLD + "<!-- MODES:")
 
 MATH = """<!-- BACKGROUND MATH (submission) -->
 <section class="section" id="math">
@@ -109,7 +107,7 @@ MATH = """<!-- BACKGROUND MATH (submission) -->
 </section>
 
 """
-sub("<!-- MODES:", MATH + "<!-- MODES:")
+sub("<!-- TRADEOFFS -->", MATH + "<!-- TRADEOFFS -->")
 sub('<!-- TRADEOFFS -->\n<section class="section">\n  <div class="wrap">\n',
     '<!-- TRADEOFFS -->\n<section class="section" id="tradeoffs">\n  <div class="wrap">\n' + rub("Hardware/software tradeoffs"))
 sub('    <span class="kick">Tradeoffs</span>\n', '')

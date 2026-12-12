@@ -8,7 +8,6 @@ main .wrap > .kick::before, main .stage-head > .kick::before { content: none; }
 .kick.rubk { font-size: 13.5px; margin: 28px 0 10px; }
 .kick.rubk::after { content: ""; height: 2px; flex: 0 1 90px; border-radius: 2px; background: linear-gradient(90deg, var(--g2), transparent); }
 .req + .kick.rubk { margin-top: 0; }
-.req-band { position: relative; z-index: 1; padding: 40px 0 0; }
 .bite2 { font-size: clamp(22px, 3vw, 30px); font-weight: 600; color: var(--tx); margin: 0 0 4px; }
 table.map td:first-child { white-space: nowrap; font-weight: 600; }
 table.map a { text-decoration: none; }

@@ -113,7 +113,7 @@
     { name: "a forehand", view: "top", hand: [178, 204], a0: 225, a1: 60, ac: 115, c: [390, 228], e: [600, 238], col: "#65a30d" },
     { name: "a backhand", view: "top", hand: [178, 136], a0: -45, a1: 120, ac: 65, c: [390, 112], e: [600, 102], col: "#0284c7" },
     { name: "a smash", view: "side", hand: [188, 92], a0: -40, a1: 150, ac: 55, c: [420, 95], e: [590, 300], col: "#ea580c" },
-    { name: "a dink", view: "side", hand: [192, 236], a0: 205, a1: 70, ac: 130, c: [430, 70], e: [530, 300], col: "#7c3aed" }];
+    { name: "a dink", view: "side", hand: [192, 236], a0: 205, a1: 70, ac: 130, c: [440, 20], e: [580, 300], col: "#7c3aed" }];
   var SW_R = 57;
   function swHead(st, a) { var r = a * Math.PI / 180; return [st.hand[0] + SW_R * Math.sin(r), st.hand[1] - SW_R * Math.cos(r)]; }
   function quad(s, c, e, t) { var u = 1 - t; return [u * u * s[0] + 2 * u * t * c[0] + t * t * e[0], u * u * s[1] + 2 * u * t * c[1] + t * t * e[1]]; }
