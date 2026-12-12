@@ -19,7 +19,7 @@ from pathlib import Path
 WEB = Path(__file__).resolve().parent.parent / "report" / "web"
 SITE = Path(sys.argv[1]).expanduser() if len(sys.argv) > 1 else Path.home() / "zkarim28.github.io"
 PREFIX = "assets/picolball/"
-BACK = '<a class="logo" href="#hero"><i></i>PICOL-ball</a>'
+BACK = '<a class="logo" href="#hero"><i></i>Pico(l)-ball</a>'
 BACK_NEW = ('<span style="display:flex;align-items:center;gap:12px">'
             '<a href="index.html" title="Back to Zarif Karim\'s portfolio" '
             'style="color:inherit;text-decoration:none;opacity:.75">&larr;</a>' + BACK + '</span>')

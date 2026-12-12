@@ -43,14 +43,14 @@ def banner(n, title, items, anchor):
 
 
 def rub(text):
-    return f'<p class="rub">Rubric item: {text}</p>\n'
+    return f'<p class="rub">{text}</p>\n'
 
 
 # ---------- no videos: posters instead ----------
 src = re.sub(r'<video class="hv" id="heroVideo".*?</video>',
              '<img class="hv" src="hero_wide_poster.jpg" alt="">', src, flags=re.S)
 src, n = re.subn(r'<video [^>]*poster="([a-z_]+\.jpg)"[^>]*></video>',
-                 r'<img src="\1" alt="Still from a lab video of PICOL-ball" loading="lazy">', src)
+                 r'<img src="\1" alt="Still from a lab video of Pico(l)-ball" loading="lazy">', src)
 assert n == 2 and "<video" not in src and ".mp4" not in src
 
 # ---------- head, nav ----------
@@ -83,7 +83,7 @@ sub("<!-- INTRODUCTION -->", MAP + "<!-- INTRODUCTION -->")
 sub('    <span class="kick">Project introduction</span>',
     banner(1, "Project Introduction", "sound bite · summary of what we did and why", "req1")
     + rub("one-sentence sound bite")
-    + '    <p class="bite2">Swing a real paddle. The Pico inside plays the point.</p>\n'
+    + '    <p class="bite2">Pickleball... but on the Pico, so…Pico-ball!</p>\n'
     + rub("summary of what we did and why")
     + '    <span class="kick">Project introduction</span>')
 
@@ -91,17 +91,16 @@ sub('    <span class="kick">Project introduction</span>',
 HLD = """<!-- HIGH LEVEL DESIGN (submission) -->
 <section class="section" id="hld">
   <div class="wrap">
-""" + banner(2, "High level design", "rationale and sources · background math · logical structure · hardware/software tradeoffs · patents, copyrights and trademarks", "req2") + rub("rationale and sources of the project idea") + """    <ul class="tight">
-      <li><b>Why pickleball:</b> it is popular and has a few clear strokes (forehand, backhand, smash, dink), which suits motion sensing.</li>
-      <li><b>Sources of the idea:</b> motion-controlled sports video games, and our ECE 5730 Lab 3, where we first read an MPU-6050 on the Pico and fused its gyro and accelerometer.</li>
-      <li><b>Our goal:</b> put everything, from the sensor driver to the game rules, on a microcontroller we programmed in C.</li>
-    </ul>
+""" + banner(2, "High level design", "rationale and sources · background math · logical structure · hardware/software tradeoffs · patents, copyrights and trademarks", "req2") + rub("rationale and sources of the project idea") + """    <div class="two">
+      <p>In the recent advent of pickleball popularity, we sought out to celebrate its reckoning by recreating it digitally. We were inspired by the mechanics of the popular game Wii Sports, especially the tennis gameplay mode. Our preparation push for this project most definitely came up from ECE 5730’s Lab 3, where we first worked with gyro and accelerometer data, making a seamless transition into our final projects work!</p>
+      <figure style="margin:0"><img src="wii_sports_tennis.jpg" alt="Wii Sports tennis: cartoon players on a grass court, seen from behind the near player" loading="lazy"><figcaption>Wii Sports tennis (Nintendo, 2006), our inspiration. Screenshot © Nintendo, shown for reference.</figcaption></figure>
+    </div>
     <p class="note">The scroll stories below show the strokes, a full rally step by step and the system's logical structure. Background math follows the timing story.</p>
   </div>
 </section>
 
 """
-sub("<!-- SWING: 3D paddle plays each stroke -->", HLD + "<!-- SWING: 3D paddle plays each stroke -->")
+sub("<!-- SWING: 2D sketch plays each stroke -->", HLD + "<!-- SWING: 2D sketch plays each stroke -->")
 sub("<!-- RALLY:", '<div class="wrap req-band" id="logic">' + rub("logical structure")
     + '<p>The live rally shows which part runs on the Pico (C) and which on the PC (Python) at every step; the block diagram after it shows the data flow.</p></div>\n\n<!-- RALLY:')
 
@@ -152,9 +151,9 @@ sub('<!-- TRADEOFFS -->\n<section class="section">\n  <div class="wrap">\n',
 PAT = """<section class="section" id="patents" style="padding-top:0">
   <div class="wrap">
 """ + rub("existing patents, copyrights and trademarks") + """    <ul class="tight">
-      <li><b>Patents:</b> motion-controlled sports games and motion-sensing controllers are established commercial products, and patents exist in this area. We did not do a formal patent search. PICOL-ball uses no hardware, code, art or sound from those products.</li>
-      <li><b>Copyrights:</b> all code, the paddle model, the graphics and this site are our own, except the open-source libraries listed under <a href="#borrowed">code and designs from others</a>, used under their licences.</li>
-      <li><b>Trademarks:</b> Raspberry Pi and Pico are trademarks of Raspberry Pi Ltd, and MPU-6050 is a TDK InvenSense part name; we use them only to name the parts we bought. "Pickleball" is the name of the sport; court sizes and rules come from the public USA Pickleball rulebook.</li>
+      <li><b>Patents:</b> motion-controlled sports games and motion-sensing controllers are established commercial products, and patents exist in this area. We did not do a formal patent search. Pico(l)-ball uses no hardware, code, art or sound from those products.</li>
+      <li><b>Copyrights:</b> all code, the paddle model, the graphics and this site are our own, except the open-source libraries listed under <a href="#borrowed">code and designs from others</a>, used under their licences, and the Wii Sports screenshot in the rationale (© Nintendo, shown for reference).</li>
+      <li><b>Trademarks:</b> Raspberry Pi and Pico are trademarks of Raspberry Pi Ltd, and MPU-6050 is a TDK InvenSense part name; we use them only to name the parts we bought. Wii Sports is a trademark of Nintendo; we name it only as our inspiration. "Pickleball" is the name of the sport; court sizes and rules come from the public USA Pickleball rulebook.</li>
     </ul>
   </div>
 </section>
@@ -189,7 +188,7 @@ RES = """<!-- RESULTS (submission) -->
     <h2>How it <span>performed</span>.</h2>
     <div id="testdata">""" + rub("test data, scope traces, waveforms") + """</div>
     <div class="tablewrap"><table>
-      <tr><th>Test (on the Pico W boards)</th><th>Paddle 1</th><th>Paddle 2</th></tr>
+      <tr><th>Test (on the Pico boards)</th><th>Paddle 1</th><th>Paddle 2</th></tr>
       <tr><td>Sensor readings per second over 60 s, game running (goal 200)</td><td class="num">199.66</td><td class="num">200.38</td></tr>
       <tr><td>Missed readings in those 60 s (about 12,000 each)</td><td class="num">1</td><td class="num">0</td></tr>
       <tr><td>Failed I²C sensor reads</td><td class="num">0</td><td class="num">0</td></tr>
@@ -245,7 +244,7 @@ IP = """    <div id="ip">""" + rub("intellectual property considerations") + """
       <dt>Did you use code in the public domain?</dt>
       <dd>No. All third-party code is open source under the licences above.</dd>
       <dt>Are you reverse-engineering a design? How did you deal with patent/trademark issues?</dt>
-      <dd>No reverse engineering. We use no commercial game's hardware, code, art or name; part names appear only to identify what we bought (see <a href="#patents">patents, copyrights and trademarks</a>).</dd>
+      <dd>No reverse engineering. We use no commercial game's hardware, code or art; Wii Sports is named only as our inspiration, and part names appear only to identify what we bought (see <a href="#patents">patents, copyrights and trademarks</a>).</dd>
       <dt>Did you have to sign a non-disclosure agreement to get a sample part?</dt>
       <dd>No. All parts are off-the-shelf, from the lab.</dd>
       <dt>Are there patent opportunities for your project?</dt>
@@ -274,8 +273,8 @@ for path, label in FILES:
     lst.append(f'    <details class="listing"><summary>{H.escape(label)} <small>{lines} lines</small></summary><pre><code>{H.escape(code)}</code></pre></details>\n')
 sub('    <h3>Appendix B: program listings</h3>\n    <p><code>firmware/sdk/</code>, <code>desktop/</code>, <code>cad/paddle.py</code>.</p>\n', "".join(lst))
 svg = re.search(r'<svg viewBox="0 0 520 330".*?</svg>', src, re.S).group(0)
-sub('    <h3>Appendix C: wiring</h3>\n    <p>See the wiring diagram under <a href="#build">Hardware</a>: four wires between the Pico W and the MPU-6050, nothing else.</p>\n',
-    '    <h3 id="schematic">Appendix C: schematic</h3>\n    <p>The only hardware outside the Pico W board is the MPU-6050 breakout, joined by four wires. Each paddle is wired the same way.</p>\n'
+sub('    <h3>Appendix C: wiring</h3>\n    <p>See the wiring diagram under <a href="#build">Hardware</a>: four wires between the Pico and the MPU-6050, nothing else.</p>\n',
+    '    <h3 id="schematic">Appendix C: schematic</h3>\n    <p>The only hardware outside the Pico board is the MPU-6050 breakout, joined by four wires. Each paddle is wired the same way.</p>\n'
     f'    <figure class="schem">{svg}</figure>\n')
 sub('    <h3>Appendix D: tasks</h3>', '    <h3 id="tasks">Appendix D: tasks per team member</h3>')
 sub('    <h3>Appendix E: references</h3>', '    <h3 id="refs">Appendix E: references</h3>')
@@ -318,9 +317,9 @@ if (SITE / "index.html").exists():
     known = "|".join(re.escape(n) for n in names)
     page = re.sub(r'(src|href|poster)="(' + known + ')"',
                   lambda m: f'{m.group(1)}="{PREFIX}{m.group(2)}' + (f'?v={stamp}"' if m.group(2).endswith((".css", ".js")) else '"'), src)
-    page = page.replace('<a class="logo" href="#hero"><i></i>PICOL-ball</a>',
+    page = page.replace('<a class="logo" href="#hero"><i></i>Pico(l)-ball</a>',
                         '<span style="display:flex;align-items:center;gap:12px"><a href="index.html" title="Back to the portfolio" '
-                        'style="color:inherit;text-decoration:none;opacity:.75">&larr;</a><a class="logo" href="#hero"><i></i>PICOL-ball</a></span>', 1)
+                        'style="color:inherit;text-decoration:none;opacity:.75">&larr;</a><a class="logo" href="#hero"><i></i>Pico(l)-ball</a></span>', 1)
     page = page.replace("</title>", "</title>\n<meta name=\"robots\" content=\"noindex\">", 1)
     (SITE / "picolball_submission.html").write_text(page, encoding="utf-8")
     print(f"portfolio test copy: {SITE / 'picolball_submission.html'}")

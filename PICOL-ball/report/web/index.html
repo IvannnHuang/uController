@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PICOL-ball: a motion-controlled pickleball paddle (ECE 5730 final project)</title>
-<meta name="description" content="ECE 5730 final project: a 3D-printed pickleball paddle with a Raspberry Pi Pico W and an MPU-6050 that plays a pickleball game.">
+<title>Pico(l)-ball: a motion-controlled pickleball paddle (ECE 5730 final project)</title>
+<meta name="description" content="ECE 5730 final project: a 3D-printed pickleball paddle with a Raspberry Pico and an MPU-6050 that plays a pickleball game.">
 <script>
   // Scroll stories are on unless the visitor prefers reduced motion.
   if (!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) document.documentElement.className += " sy";
@@ -14,13 +14,13 @@
 <body>
 <div id="progress"></div>
 <header id="top">
-  <a class="logo" href="#hero"><i></i>PICOL-ball</a>
+  <a class="logo" href="#hero"><i></i>Pico(l)-ball</a>
   <nav id="nav">
     <a href="#intro">Intro</a>
     <a href="#rally">Live rally</a>
     <a href="#pipeline">Design</a>
     <a href="#build">Build</a>
-    <a href="#model">3D model</a>
+    <a href="#model">Paddle</a>
     <a href="#conclusions">Conclusions</a>
     <a href="#appendix">Appendix</a>
   </nav>
@@ -40,15 +40,15 @@
     </div>
     <div class="hero-copy">
       <span class="kick">Cornell ECE 5730 · Final project</span>
-      <h1><span class="emoji" aria-hidden="true">🏓</span> <span class="grad">PICOL-ball</span></h1>
-      <p class="bite" id="heroLine">Swing a real paddle. The Pico inside plays the point.</p>
+      <h1><span class="emoji" aria-hidden="true">🏓</span> <span class="grad">Pico(l)-ball</span></h1>
+      <p class="bite" id="heroLine">Pickleball... but on the Pico, so…Pico-ball!</p>
       <p class="hero-meta">Zarif Karim (zk67) · Amber Li (adl94) · Ivan Huang (qh229) · December 2026</p>
     </div>
     <p class="caption"></p>
     <ol class="pills">
-      <li data-at="0" data-caption="<b>Meet PICOL-ball</b>: a pickleball game played with a real paddle.">Meet</li>
-      <li data-at="0.3" data-caption="A <b>Pico W</b> and an <b>MPU-6050</b> ride inside the grip.">Inside</li>
-      <li data-at="0.6" data-caption="Two players, <b>one shared match</b>, in our lab.">Play</li>
+      <li data-at="0" data-caption="<b>Meet Pico(l)-ball</b>: pickleball game played with 3d printed paddles">Meet</li>
+      <li data-at="0.3" data-caption="A Pico with an MPU-6050 soldered directly on, sitting inside the grip">Inside</li>
+      <li data-at="0.6" data-caption="Singles or Doubles, you choose! ">Play</li>
     </ol>
     <div class="bar"><i></i></div>
     <p class="hint">Scroll</p>
@@ -60,13 +60,13 @@
   <div class="stage">
     <div class="opener">
       <div class="lines">
-        <div class="line"><span class="kick">Meet the paddle</span><p>A <b>Pico W</b> and an <b>MPU-6050</b>, small enough for a grip.</p></div>
+        <div class="line"><span class="kick">Meet the paddle</span><p>A <b>Pico</b> and an <b>MPU-6050</b>, small enough for a grip.</p></div>
         <div class="line"><span class="kick">Swing it</span><p>Your swing's <b>timing and force</b> drive the court on screen.</p></div>
         <div class="line"><span class="kick">Play a friend</span><p><b>Two paddles</b>: head-to-head, or together against two CPUs.</p></div>
         <div class="line"><span class="kick">Built on the bench</span><p>Tested live in the ECE 5730 lab.</p></div>
       </div>
       <div class="tiles">
-        <figure class="tile t1"><img src="photo_board.jpg" alt="Pico W and MPU-6050 stack on a bench" loading="lazy"></figure>
+        <figure class="tile t1"><img src="photo_board.jpg" alt="Pico and MPU-6050 stack on a bench" loading="lazy"></figure>
         <figure class="tile t2"><video muted loop playsinline preload="none" poster="clip_screen_poster.jpg" data-src="clip_screen.mp4"></video></figure>
         <figure class="tile t3"><img src="photo_duel.jpg" alt="Two players with paddles in front of the split-screen game" loading="lazy"></figure>
         <figure class="tile t4"><video muted loop playsinline preload="none" poster="clip_room_poster.jpg" data-src="clip_room.mp4"></video></figure>
@@ -90,26 +90,23 @@
   <div class="wrap">
     <span class="kick">Project introduction</span>
     <h2>Real swings. <span class="grad">No camera.</span></h2>
-    <p class="lede">A 3D-printed paddle with a Raspberry Pi Pico W and an MPU-6050. It reads the timing, force and direction of your swing and plays pickleball with you: solo, head-to-head, or two paddles against two CPU players.</p>
-    <div class="facts">
-      <div><b>200 Hz</b><span>motion sampling</span></div>
-      <div><b>C</b><span>on the microcontroller</span></div>
-      <div><b>100%</b><span>game logic on the Pico</span></div>
-      <div><b>1–2</b><span>balls in play</span></div>
+    <p class="lede">We created a live motion tracking digital pickleball game. Inspired by our passion for paddle like sports, we set out to learn more about what it takes to become masters at pickleball!</p>
+    <p>We 3D printed custom paddles to sleekly fit our components to allow for an easy to handle paddle. We aimed to make it beginner friendly, but also advanced enough for experienced players to train based on their strokes and speed of hit to improve their physical intuition.</p>
+    <p class="tfd-lead">Timing, force, and direction were implemented to track:</p>
+    <div class="tfd">
+      <div class="tf1"><svg class="tf-ico" viewBox="0 0 80 80" aria-hidden="true"><circle cx="38" cy="44" r="27" fill="#fff" stroke="currentColor" stroke-width="5"/><rect x="32" y="6" width="12" height="8" rx="2" fill="currentColor"/><path d="M58 20 l6 -6" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><path d="M38 44 V26 M38 44 L50 52" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/><circle cx="64" cy="66" r="10" fill="#d9f24a" stroke="#4d7c0f" stroke-width="2"/><circle cx="61" cy="63" r="1.6" fill="#4d7c0f"/><circle cx="67" cy="68" r="1.6" fill="#4d7c0f"/></svg><b>Timing</b><span>How clean hits are</span></div>
+      <div class="tf2"><svg class="tf-ico" viewBox="0 0 80 80" aria-hidden="true"><g transform="rotate(-35 30 48)"><rect x="26" y="50" width="8" height="24" rx="3" fill="#475569"/><ellipse cx="30" cy="32" rx="16" ry="21" fill="#fff" stroke="currentColor" stroke-width="5"/></g><path d="M50 22 H66 M54 32 H74 M50 42 H66" stroke="currentColor" stroke-width="4" stroke-linecap="round" opacity=".6"/><circle cx="70" cy="14" r="8" fill="#d9f24a" stroke="#4d7c0f" stroke-width="2"/></svg><b>Force</b><span>The pace and depth of the ball</span></div>
+      <div class="tf3"><svg class="tf-ico" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="7" fill="currentColor"/><g stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M40 30 V8 M32 16 L40 8 L48 16"/><path d="M40 50 V72 M32 64 L40 72 L48 64"/><path d="M30 40 H8 M16 32 L8 40 L16 48"/><path d="M50 40 H72 M64 32 L72 40 L64 48"/></g></svg><b>Direction</b><span>Forehands, backhands, smashes, and dinks (lob/underhand tap upwards)</span></div>
     </div>
-    <ul class="tight">
-      <li><b>Timing</b> sets how clean the hit is, <b>force</b> sets pace and depth, and <b>direction</b> picks forehand, backhand, smash or dink.</li>
-      <li>The paddle moves to the ball for you, because an IMU can't measure position (see What did not work).</li>
-      <li><b>The heart of the project is C on the Pico W:</b> reading the sensor, tracking the paddle, spotting swings and running the whole game. The PC (Python) only draws the court and players and plays sounds.</li>
-    </ul>
+    <p class="perm">The heart of the project is C on the Raspberry Pico: reading the sensor, tracking the paddle, spotting swings and running the whole game. The PC (Python) only draws the court and players and plays sounds.</p>
   </div>
 </section>
 
-<!-- SWING: 3D paddle plays each stroke -->
+<!-- SWING: 2D sketch plays each stroke -->
 <section class="story" id="swing" style="--h:320vh">
   <div class="stage">
     <div class="stage-head"><span class="kick">The game</span><h2 id="swingVerb">Swing <span>a forehand</span>.</h2></div>
-    <div class="stage-body"><div class="scene"><canvas aria-label="3D paddle swinging and hitting a ball"></canvas></div></div>
+    <div class="stage-body"><div class="c2"><div class="svgbox" id="swingSvg" role="img" aria-label="Sketch of a player swinging the paddle for each stroke and the ball flying over the net"></div></div></div>
     <p class="caption"></p>
     <ol class="pills">
       <li data-at="0" data-caption="<b>Forehand</b>: swing forward across your body on the hitting side.">Forehand</li>
@@ -132,7 +129,7 @@
         <div class="rside">
           <div class="clocks"><span data-c="0">IMU · 200 Hz</span><span data-c="1">Game · 100 Hz</span><span data-c="2">Screen · 20 Hz</span></div>
           <div class="lanes2">
-            <div class="lane2 pico"><span class="gk">Pico W · C</span>
+            <div class="lane2 pico"><span class="gk">Pico · C</span>
               <ul><li data-k="imu">Read IMU</li><li data-k="fuse">Fuse orientation</li><li data-k="detect">Detect swing</li><li data-k="predict">Predict contact</li><li data-k="move">Move paddles</li><li data-k="physics">Ball physics</li><li data-k="rules">Rules · grade · score</li><li data-k="cpu">CPU player</li><li data-k="send">Send snapshot</li></ul></div>
             <div class="lane2 pc"><span class="gk">PC · Python</span>
               <ul><li data-k="recv">Read snapshot</li><li data-k="interp">Interpolate 50 ms</li><li data-k="draw">Draw court · crowd</li><li data-k="sound">Hit sound</li><li data-k="relay">Relay paddle 2</li></ul></div>
@@ -191,8 +188,10 @@
   <div class="stage">
     <div class="stage-head"><span class="kick">Recorded data</span><h2>Every stroke <span>has a shape</span>.</h2></div>
     <div class="stage-body">
-      <div class="scene"><canvas aria-label="3D waterfall of recorded stroke gyro traces"></canvas></div>
-      <div class="readout" id="strokeReadout"></div>
+      <div class="c2">
+        <p class="c2-read" id="strokeReadout"></p>
+        <div class="svgbox" id="strokeChart" role="img" aria-label="Chart of recorded turn speed around the peak for forehand, backhand, smash and dink"></div>
+      </div>
     </div>
     <p class="caption"></p>
     <ol class="pills">
@@ -241,16 +240,18 @@
   <div class="stage">
     <div class="stage-head"><span class="kick">Game design · timing</span><h2>Early or late, <span>still in play</span>.</h2></div>
     <div class="stage-body">
-      <div class="scene"><canvas aria-label="3D hit-timing window with a ball sliding through the zones"></canvas></div>
-      <p class="grade" id="timingGrade">MISSED</p>
-      <ul class="zlegend">
+      <div class="c2 tim">
+        <ul class="zlegend">
         <li><i style="background:#65a30d"></i><b>Perfect</b> ±70 ms: fast, deep, placed</li>
         <li><i style="background:#0284c7"></i><b>Good</b> ±180 ms: a normal return</li>
         <li><i style="background:#ea580c"></i><b>Early / Late</b> −500 / +400 ms: slower, shorter</li>
         <li><i style="background:#7c3aed"></i><b>Saved!</b> −800 / +560 ms: a soft lob</li>
         <li><i style="background:#94a3b8"></i><b>Missed</b> beyond that</li>
       </ul>
-      <div class="readout" id="timingReadout"></div>
+        <div class="svgbox" id="timingSvg" role="img" aria-label="Hit-timing window: a ball slides through the zones from early to late"></div>
+        <p class="c2-read" id="timingReadout"></p>
+        <p class="grade" id="timingGrade">MISSED</p>
+      </div>
     </div>
     <p class="caption"></p>
     <ol class="pills">
@@ -310,8 +311,8 @@
   <div class="wrap">
     <span class="kick">Program and hardware design</span>
     <h2>What runs <span>where</span>.</h2>
-    <div class="arch" role="img" aria-label="Diagram: the Pico W in each paddle runs sensing, swing detection and the game in C; it sends snapshots over USB to the PC, which runs Python for display, sound, the second-paddle relay and Motion Lab">
-      <div class="abox pico"><span class="gk">Pico W · C · in each paddle · the core of the project</span>
+    <div class="arch" role="img" aria-label="Diagram: the Pico in each paddle runs sensing, swing detection and the game in C; it sends snapshots over USB to the PC, which runs Python for display, sound, the second-paddle relay and Motion Lab">
+      <div class="abox pico"><span class="gk">Pico · C · in each paddle · the core of the project</span>
         <div class="amod"><b>main.c</b><span>Reads the sensor 200× a second; USB link</span></div>
         <div class="amod"><b>motion.c</b><span>Orientation, swing detection, Dynamic Time Warping</span></div>
         <div class="amod"><b>game.c</b><span>Ball physics, rules, CPU players, score, 100× a second</span></div>
@@ -325,7 +326,7 @@
         <div class="amod"><b>training.py</b><span>Motion Lab: records swings</span></div>
       </div>
     </div>
-    <p class="note">Everything in the green box is our own C code on the Pico W. With two paddles, both connect to the PC by USB; paddle 1 runs the match and paddle 2's swings are passed to it.</p>
+    <p class="note">Everything in the green box is our own C code on the Pico. With two paddles, both connect to the PC by USB; paddle 1 runs the match and paddle 2's swings are passed to it.</p>
     <h3>Tricky parts</h3>
     <ul class="tight">
       <li><b>Never miss a sample:</b> Dynamic Time Warping against every recording takes longer than 5 ms, so the Pico checks one recording per loop pass.</li>
@@ -339,15 +340,15 @@
     <div class="two">
       <div class="tablewrap"><table>
         <tr><th>Part</th><th>Detail</th></tr>
-        <tr><td>MCU</td><td>Raspberry Pi Pico W (RP2040) ×2. We chose it because it was the pinless board in the lab.</td></tr>
+        <tr><td>MCU</td><td>Raspberry Pi Pico W (RP2040) ×2. We chose it because it was the pinless board in the lab; we did not use its wireless features.</td></tr>
         <tr><td>IMU</td><td>MPU-6050 breakout, ±16 g, ±2000 °/s</td></tr>
         <tr><td>Power</td><td>USB bus power, no battery</td></tr>
         <tr><td>Paddle</td><td>One-piece PLA print + hinged lid; electronics hot-glued</td></tr>
       </table></div>
       <figure style="margin:0">
-        <svg viewBox="0 0 520 330" role="img" aria-label="Wiring: Pico W GP0 to SDA, GP1 to SCL, 3V3 out to VIN, GND to GND">
+        <svg viewBox="0 0 520 330" role="img" aria-label="Wiring: Pico GP0 to SDA, GP1 to SCL, 3V3 out to VIN, GND to GND">
           <rect x="20" y="40" width="170" height="250" rx="10" fill="#ecfdf5" stroke="#059669" stroke-width="1.5"/>
-          <text x="105" y="30" text-anchor="middle" fill="#0f172a" font-size="15" font-family="sans-serif">Pico W</text>
+          <text x="105" y="30" text-anchor="middle" fill="#0f172a" font-size="15" font-family="sans-serif">Pico</text>
           <g font-family="monospace" font-size="12" fill="#334155">
             <text x="182" y="80" text-anchor="end">GP0 · pin 1</text><text x="182" y="120" text-anchor="end">GP1 · pin 2</text>
             <text x="182" y="170" text-anchor="end">3V3 OUT · pin 36</text><text x="182" y="210" text-anchor="end">GND · pin 38</text>
@@ -373,7 +374,7 @@
     <ul class="tight">
       <li><b>C library (on the Pico):</b> Raspberry Pi Pico SDK 2.2.0 (BSD-3), for the Pico's I²C, timers and USB.</li>
       <li><b>Python libraries (PC only):</b> pygame-ce (LGPL) and pyserial (BSD) helped us build the game window, sounds and USB reader; CadQuery (Apache-2.0) and trimesh (MIT) helped us design the 3D-printed paddle.</li>
-      <li><b>Lab 3 (1D PID helicopter)</b> shaped this project. There we first brought up the MPU-6050 over I²C and fused gyro and accelerometer with a complementary filter (trust the gyro short-term, let gravity correct it slowly). PICOL-ball's orientation tracking is the 3D version of that idea, and Lab 3's fixed-rate sample loop set the pattern for our 200 Hz loop.</li>
+      <li><b>Lab 3 (1D PID helicopter)</b> shaped this project. There we first brought up the MPU-6050 over I²C and fused gyro and accelerometer with a complementary filter (trust the gyro short-term, let gravity correct it slowly). Pico(l)-ball's orientation tracking is the 3D version of that idea, and Lab 3's fixed-rate sample loop set the pattern for our 200 Hz loop.</li>
       <li><b>Mahony filter [7]</b>, written by us in C. The gyroscope is quick but slowly wanders off, like a compass that drifts. Gravity always points down but is jumpy. The filter mixes the two so the Pico always knows which way the paddle is tilted.</li>
       <li><b>Dynamic Time Warping [8]</b>, written by us in C. Two people can do the same swing, one a little slower. It stretches and squeezes the swings in time until they line up, then checks how alike their shapes are.</li>
     </ul>
@@ -397,22 +398,39 @@
   </div>
 </section>
 
-<!-- PADDLE: interactive model only -->
+<!-- PADDLE: 2D drawing -->
 <section class="section" id="model" data-nav="model">
   <div class="wrap">
     <span class="kick">The paddle</span>
     <h2>One print. One hinge. <span>No screws.</span></h2>
-    <div class="viewer-free scene">
-      <canvas aria-label="Interactive 3D model of the paddle"></canvas>
-      <span class="vhelp">Drag: rotate · Shift-drag: pan · Click, then wheel/pinch: zoom · Double-click: reset</span>
-      <div class="vbar">
-        <label>Lid <input id="lidRange" type="range" min="0" max="90" value="0"> <span id="lidOut">0°</span></label>
-        <label><input id="stackToggle" type="checkbox" checked> Electronics</label>
-        <button id="vOpen">Open lid</button><button id="vTop" class="alt">Top</button>
-        <button id="vSide" class="alt">Side</button><button id="vReset" class="alt">Reset</button>
-      </div>
-      <div class="vfail"><img src="paddle_preview.png" alt="Paddle CAD preview" loading="lazy"></div>
-    </div>
+    <figure class="paddle-fig">
+      <svg viewBox="0 0 640 300" role="img" aria-label="Top view of the printed paddle: honeycomb head 100 mm wide, 208 mm long, with a hinged lid over the grip that holds the Pico and the MPU-6050">
+        <defs>
+          <pattern id="hexp" width="12" height="20.8" patternUnits="userSpaceOnUse">
+            <rect width="12" height="20.8" fill="#d18a3d"/>
+            <g fill="#f6f8fb">
+              <path d="M6 0.6 L10.3 3.1 L10.3 8.1 L6 10.6 L1.7 8.1 L1.7 3.1Z"/>
+              <path d="M0 11 L4.3 13.5 L4.3 18.5 L0 21 L-4.3 18.5 L-4.3 13.5Z"/>
+              <path d="M12 11 L16.3 13.5 L16.3 18.5 L12 21 L7.7 18.5 L7.7 13.5Z"/>
+            </g>
+          </pattern>
+        </defs>
+        <rect x="70" y="116" width="200" height="68" rx="12" fill="#d18a3d"/>
+        <rect x="262" y="40" width="266" height="220" rx="64" fill="#d18a3d"/>
+        <rect x="274" y="52" width="242" height="196" rx="54" fill="url(#hexp)"/>
+        <rect x="72" y="118" width="134" height="64" rx="9" fill="#64748b"/>
+        <rect x="204" y="111" width="6" height="78" rx="2" fill="#475569"/>
+        <rect x="82" y="127" width="114" height="46" rx="5" fill="none" stroke="#fff" stroke-width="1.6" stroke-dasharray="5 4"/>
+        <text x="139" y="148" class="pd-in">Pico +</text><text x="139" y="164" class="pd-in">MPU-6050</text>
+        <path d="M120 70 L150 116" class="pd-lead"/><text x="70" y="62" class="pd-t">Hinged lid on Ø4 mm pegs</text>
+        <text x="395" y="26" class="pd-t mid">179 open hexagons · 14.4 mm thick</text>
+        <text x="70" y="214" class="pd-t">One piece of PLA,</text><text x="70" y="231" class="pd-t">printed flat · no screws</text>
+        <path d="M70 272 H528" class="pd-dim"/><path d="M70 266 V278 M528 266 V278" class="pd-dim"/>
+        <text x="299" y="292" class="pd-t mid">208 mm</text>
+        <path d="M560 40 V260" class="pd-dim"/><path d="M554 40 H566 M554 260 H566" class="pd-dim"/>
+        <text x="572" y="154" class="pd-t">100 mm</text>
+      </svg>
+    </figure>
     <p class="note">PLA, printed flat in one piece, 208 × 100 × 14.4 mm. The lid swings on Ø4 mm pegs; the Pico and sensor stack sits in the grip. From <code>cad/paddle.py</code>.</p>
   </div>
 </section>
@@ -448,7 +466,7 @@
     <h3>Appendix B: program listings</h3>
     <p><code>firmware/sdk/</code>, <code>desktop/</code>, <code>cad/paddle.py</code>.</p>
     <h3>Appendix C: wiring</h3>
-    <p>See the wiring diagram under <a href="#build">Hardware</a>: four wires between the Pico W and the MPU-6050, nothing else.</p>
+    <p>See the wiring diagram under <a href="#build">Hardware</a>: four wires between the Pico and the MPU-6050, nothing else.</p>
     <h3>Appendix D: tasks</h3>
     <div class="tablewrap"><table>
       <tr><th>Member</th><th>Tasks</th></tr>
@@ -477,13 +495,11 @@
 <footer>
   <div class="wrap">
     <p class="ai-note"><b>AI disclosure.</b> This website was designed and built with AI assistance: Anthropic's Claude, working in Claude Code, helped with the layout, the scroll-driven animations and diagrams, the WebGL code, the photo and video conversion, and the text. The project, photos, data, measurements and design decisions come from the team, which is responsible for the content.</p>
-    <p>PICOL-ball · Cornell ECE 5730 · Fall 2026. Works offline: no external files.</p>
+    <p>Pico(l)-ball · Cornell ECE 5730 · Fall 2026. Works offline: no external files.</p>
   </div>
 </footer>
 
-<script src="paddle_model.js"></script>
 <script src="stroke_data.js"></script>
-<script src="scene3d.js"></script>
 <script src="report.js"></script>
 </body>
 </html>

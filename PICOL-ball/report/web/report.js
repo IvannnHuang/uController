@@ -1,42 +1,26 @@
-/* PICOL-ball report: scroll-driven 3D stories (pattern from zkarim28.github.io
+/* Pico(l)-ball report: scroll-driven 2D stories (pattern from zkarim28.github.io
    docs/scroll-driven-design.md). Each .story is a tall section with a sticky stage;
-   scroll progress p (0..1) drives its 3D scene, caption, pills and progress bar.
-   Scenes are built when their section comes near the screen and released when far,
-   so phones never hold many WebGL contexts. Without html.sy (reduced motion) every
+   scroll progress p (0..1) drives its SVG drawing, caption, pills and progress bar.
+   No WebGL, so it stays light on phones. Without html.sy (reduced motion) every
    story shows its final state. */
 (function () {
   "use strict";
   var SY = document.documentElement.classList.contains("sy");
-  var S3 = window.Scene3D, M = window.PICOL_MODEL, D = window.PICOL_STROKES;
-  var hex = S3.hex;
-  var COL = { ball: hex("#65a30d"), cyan: hex("#0284c7"), purple: hex("#7c3aed"), green: hex("#059669"), orange: hex("#ea580c"),
-    cream: [0.93, 0.9, 0.84], lid: [0.55, 0.42, 0.95], dim: hex("#cbd5e1"), grey: hex("#94a3b8") };
+  var D = window.PICOL_STROKES;
   function clamp(x, a, b) { return Math.min(b, Math.max(a, x)); }
   function seg(p, a, b) { return clamp((p - a) / (b - a), 0, 1); }
   function ease(t) { return t * t * (3 - 2 * t); }
   function lerp(a, b, t) { return a + (b - a) * t; }
   function lerp3(a, b, t) { return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)]; }
-  function shade(c, k) { return [c[0] * k, c[1] * k, c[2] * k]; }
   function $(s, r) { return (r || document).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
-
-  var paddleGeo = null;
-  function paddleParts(scene) {
-    if (!paddleGeo) paddleGeo = { paddle: S3.model(M.paddle), lid: S3.model(M.lid),
-      stack: S3.box(M.stack.x0, M.stack.x1, M.stack.y0, M.stack.y1, M.stack.z0, M.stack.z1) };
-    return { paddle: scene.add(paddleGeo.paddle, { color: COL.cream }), lid: scene.add(paddleGeo.lid, { color: COL.lid }),
-      stack: scene.add(paddleGeo.stack, { color: hex("#1fb86b") }) };
-  }
-  function hinge(deg) {
-    return S3.chain(S3.translate(0, M.hinge.y, M.hinge.z), S3.rot("x", -deg), S3.translate(0, -M.hinge.y, -M.hinge.z));
-  }
 
   // ---------- story registry ----------
   var stories = [];
   function story(id, o) {
     var sec = document.getElementById(id);
     if (!sec) return;
-    stories.push({ id: id, sec: sec, o: o, last: -1, scene: null, parts: null, failed: false,
+    stories.push({ id: id, sec: sec, o: o, last: -1, scene: null, parts: null,
       pills: $$(".pills li", sec), caption: $(".caption", sec), bar: $(".bar i", sec), hint: $(".hint", sec) });
   }
   function progress(s) {
@@ -46,29 +30,9 @@
     var r = s.sec.getBoundingClientRect(), total = s.sec.offsetHeight - innerHeight;
     return total > 0 ? clamp(-r.top / total, 0, 1) : 1;
   }
-  function ensure(s, near) {
-    var canvas = $("canvas", s.sec);
-    if (!canvas || s.failed) return;
-    if (near && !s.scene) {
-      try {
-        s.scene = new S3.Scene(canvas, { interactive: !!s.o.interactive });
-        s.parts = s.o.build(s.scene);
-        s.last = -1;
-      } catch (e) {
-        s.failed = true; s.scene = null; s.sec.classList.add("nogl");
-      }
-    } else if (!near && s.scene) {
-      s.scene.dispose();
-      var fresh = canvas.cloneNode(false);
-      canvas.parentNode.replaceChild(fresh, canvas);
-      s.scene = null; s.parts = null;
-    }
-  }
   function tick() {
     ticking = false;
     stories.forEach(function (s) {
-      var r = s.sec.getBoundingClientRect();
-      ensure(s, r.height > 0 && r.bottom > -1.5 * innerHeight && r.top < 2.5 * innerHeight);
       var p = progress(s);
       if (Math.abs(p - s.last) < 1e-4) return;
       s.last = p;
@@ -79,7 +43,6 @@
       if (s.bar) s.bar.style.width = (p * 100).toFixed(1) + "%";
       if (s.hint) s.hint.style.opacity = p > 0.9 ? 0 : 1;
       if (s.o.update) s.o.update(p, s.scene, s.parts, s);
-      if (s.scene) s.scene.request();
     });
     var max = document.documentElement.scrollHeight - innerHeight;
     $("#progress").style.width = (max > 0 ? scrollY / max * 100 : 0) + "%";
@@ -144,42 +107,68 @@
     }
   });
 
-  // ---------- swing: the 3D paddle plays each stroke and the ball flies ----------
+  // ---------- swing: a 2D sketch plays each stroke and the ball flies ----------
+  // Paddle angles: 0 = pointing up, clockwise positive. Top views have the net on the right.
   var STROKES = [
-    { name: "a forehand", axis: "z", a0: -35, a1: 70, end: [380, -1900, -213], bump: 420 },
-    { name: "a backhand", axis: "z", a0: 35, a1: -70, end: [-380, -1900, -213], bump: 420 },
-    { name: "a smash", axis: "x", a0: -45, a1: 85, end: [140, -1250, -213], bump: 40 },
-    { name: "a dink", axis: "x", a0: 80, a1: -15, end: [0, -1100, -213], bump: 260 }];
-  var BALL_START = [0, -70, 150];
+    { name: "a forehand", view: "top", hand: [178, 204], a0: 225, a1: 60, ac: 115, c: [390, 228], e: [600, 238], col: "#65a30d" },
+    { name: "a backhand", view: "top", hand: [178, 136], a0: -45, a1: 120, ac: 65, c: [390, 112], e: [600, 102], col: "#0284c7" },
+    { name: "a smash", view: "side", hand: [188, 92], a0: -40, a1: 150, ac: 55, c: [420, 95], e: [590, 300], col: "#ea580c" },
+    { name: "a dink", view: "side", hand: [192, 236], a0: 205, a1: 70, ac: 130, c: [430, 70], e: [530, 300], col: "#7c3aed" }];
+  var SW_R = 57;
+  function swHead(st, a) { var r = a * Math.PI / 180; return [st.hand[0] + SW_R * Math.sin(r), st.hand[1] - SW_R * Math.cos(r)]; }
+  function quad(s, c, e, t) { var u = 1 - t; return [u * u * s[0] + 2 * u * t * c[0] + t * t * e[0], u * u * s[1] + 2 * u * t * c[1] + t * t * e[1]]; }
+  var sw = null;
+  function buildSwing(box) {
+    box.innerHTML = "";
+    var svg = el("svg", { viewBox: "0 0 640 330", "class": "sw-svg" }, box), o = { svg: svg };
+    o.top = el("g", {}, svg);
+    el("rect", { x: 240, y: 30, width: 390, height: 280, rx: 6, "class": "sw-court" }, o.top);
+    el("rect", { x: 400, y: 30, width: 140, height: 280, "class": "sw-kitchen" }, o.top);
+    el("line", { x1: 240, y1: 170, x2: 400, y2: 170, "class": "sw-line" }, o.top);
+    el("line", { x1: 470, y1: 22, x2: 470, y2: 318, "class": "sw-net" }, o.top);
+    el("ellipse", { cx: 150, cy: 170, rx: 15, ry: 32, "class": "sw-body" }, o.top);
+    el("circle", { cx: 150, cy: 170, r: 13, "class": "sw-headc" }, o.top);
+    o.side = el("g", {}, svg);
+    el("line", { x1: 30, y1: 300, x2: 630, y2: 300, "class": "sw-ground" }, o.side);
+    el("rect", { x: 240, y: 300, width: 390, height: 10, "class": "sw-court" }, o.side);
+    el("rect", { x: 466, y: 201, width: 8, height: 99, rx: 2, "class": "sw-netside" }, o.side);
+    el("circle", { cx: 150, cy: 118, r: 17, "class": "sw-headc" }, o.side);
+    el("path", { d: "M150 135 V215 M150 215 L132 300 M150 215 L168 300", "class": "sw-limb" }, o.side);
+    o.arm = el("path", { "class": "sw-limb" }, svg);
+    o.arc = el("path", { "class": "sw-arc" }, svg);
+    o.pad = el("g", {}, svg);
+    var pg = el("g", { transform: "scale(0.6)" }, o.pad);
+    el("rect", { x: -5, y: -52, width: 10, height: 52, rx: 4, "class": "p-handle" }, pg);
+    el("ellipse", { cx: 0, cy: -95, rx: 28, ry: 40, "class": "p-head" }, pg);
+    o.trail = el("path", { "class": "sw-trail" }, svg);
+    o.ball = el("circle", { r: 9, "class": "g-ball" }, svg);
+    o.view = el("text", { x: 30, y: 26, "class": "sw-view" }, svg);
+    return o;
+  }
   story("swing", {
-    build: function (sc) {
-      sc.set({ target: [0, -520, 60], yaw: 128, pitch: 13, dist: 1150, near: 10, far: 20000, fit: 1.1 });
-      var parts = paddleParts(sc);
-      parts.stack.visible = false;
-      parts.floor = sc.add(S3.grid(-1000, 1000, -2400, 400, 200, -250, 4), { color: COL.cyan, alpha: 0.28, emi: 0.7 });
-      parts.net = sc.add(S3.box(-800, 800, -1000, -994, -250, -130), { color: [0.85, 0.9, 1], alpha: 0.18, emi: 0.4 });
-      parts.ball = sc.add(S3.sphere(37), { color: COL.ball, emi: 0.25 });
-      parts.trail = sc.add(S3.tube([[0, 0, 0], [0, 0, 1]], 5), { color: COL.ball, alpha: 0.55, emi: 0.6 });
-      return parts;
-    },
-    update: function (p, sc, parts) {
+    update: function (p) {
+      if (!sw) sw = buildSwing($("#swingSvg"));
       var f = seg(p, 0, 0.8) * 4, i = Math.min(3, Math.floor(f)), u = p >= 0.8 ? 1 : f - i, st = STROKES[i];
       $("#swingVerb").innerHTML = "Swing <span>" + st.name + "</span>.";
-      if (!sc) return;
-      var angle = lerp(st.a0, st.a1, ease(seg(u, 0, 0.7)));
-      var m = S3.chain(S3.rot(st.axis, angle), S3.rot("x", 90), S3.translate(0, 0, -7.2));
-      parts.paddle.matrix = m; parts.lid.matrix = m;
-      var w = seg(u, 0.5, 1);
-      function at(t) { var q = lerp3(BALL_START, st.end, t); q[2] += 4 * st.bump * t * (1 - t); return q; }
-      var b = at(w);
-      parts.ball.matrix = S3.translate(b[0], b[1], b[2]);
+      var top = st.view === "top", k = ease(seg(u, 0, 0.7)), ang = lerp(st.a0, st.a1, k);
+      sw.top.style.display = top ? "" : "none"; sw.side.style.display = top ? "none" : "";
+      sw.view.textContent = top ? "seen from above · net on the right" : "seen from the side · net on the right";
+      var sh = top ? [150, st.hand[1] > 170 ? 192 : 148] : [150, 150];
+      sw.arm.setAttribute("d", "M" + sh[0] + " " + sh[1] + " L" + st.hand[0] + " " + st.hand[1]);
+      sw.pad.setAttribute("transform", "translate(" + st.hand[0] + " " + st.hand[1] + ") rotate(" + ang.toFixed(1) + ")");
+      sw.pad.style.color = st.col;
+      // swing arc behind the paddle head
       var pts = [];
-      for (var k = 0; k <= 30; k++) pts.push(at(w * k / 30));
-      parts.trail.visible = w > 0.02;
-      if (w > 0.02) parts.trail.set(S3.tube(pts, 5, 8));
-      // Tall phone canvases centre nearer the paddle so it stays in frame.
-      var tall = sc.canvas.clientHeight > sc.canvas.clientWidth;
-      sc.set({ yaw: 128 + p * 22, target: tall ? [0, -240, 60] : [0, -520, 60] });
+      for (var q = 0; q <= 24; q++) { var h = swHead(st, lerp(st.a0, ang, q / 24)); pts.push(h[0].toFixed(1) + " " + h[1].toFixed(1)); }
+      sw.arc.setAttribute("d", "M" + pts.join(" L")); sw.arc.style.stroke = st.col;
+      // the ball waits at the contact point, then flies once the paddle passes it
+      var kc = (st.ac - st.a0) / (st.a1 - st.a0), uc = 0;
+      while (uc < 0.7 && ease(seg(uc, 0, 0.7)) < kc) uc += 0.005;
+      var s0 = swHead(st, st.ac), t = seg(u, uc, Math.min(1, uc + 0.45)), b = quad(s0, st.c, st.e, ease(t));
+      sw.ball.setAttribute("cx", b[0].toFixed(1)); sw.ball.setAttribute("cy", b[1].toFixed(1));
+      var tr = [];
+      for (var m = 0; m <= 30; m++) { var bp = quad(s0, st.c, st.e, ease(t) * m / 30); tr.push(bp[0].toFixed(1) + " " + bp[1].toFixed(1)); }
+      sw.trail.setAttribute("d", t > 0.01 ? "M" + tr.join(" L") : "");
     }
   });
 
@@ -217,13 +206,13 @@
     ["Match", "Dynamic Time Warping", "pico", "Each swing is compared with recorded swings using Dynamic Time Warping, which lines them up in time so a slightly faster or slower swing still matches."],
     ["Motion Lab", "record · validate", "pc", "Record and check labelled swings; they become the recordings in the next firmware build."]];
   var FLOW_LAYOUTS = {
-    wide: { vb: [1000, 500], r: 9, lanes: [[10, 10, 980, 290, "Pico W · inside the paddle"], [10, 320, 980, 170, "PC · next to the screen"]],
+    wide: { vb: [1000, 500], r: 9, lanes: [[10, 10, 980, 290, "Pico · inside the paddle"], [10, 320, 980, 170, "PC · next to the screen"]],
       nodes: [[20, 56, 150, 84], [216, 56, 150, 84], [412, 56, 150, 84], [608, 56, 150, 84], [804, 56, 150, 84],
         [804, 372, 150, 84], [608, 372, 150, 84], [314, 196, 150, 74], [216, 372, 150, 84]],
       edges: [[[170, 98], [216, 98]], [[366, 98], [412, 98]], [[562, 98], [608, 98]], [[758, 98], [804, 98]],
         [[879, 140], [879, 372]], [[487, 140], [487, 168], [430, 168], [430, 196]], [[683, 372], [683, 140]], [[340, 372], [340, 270]]],
       labels: [[4, 889, 262, "USB · 20 / s"], [6, 693, 262, "relay"], [7, 350, 330, "recordings"]] },
-    tall: { vb: [400, 800], r: 7, lanes: [[6, 6, 388, 500, "Pico W · inside the paddle"], [6, 520, 388, 274, "PC · next to the screen"]],
+    tall: { vb: [400, 800], r: 7, lanes: [[6, 6, 388, 500, "Pico · inside the paddle"], [6, 520, 388, 274, "PC · next to the screen"]],
       nodes: [[20, 44, 180, 70], [20, 134, 180, 70], [20, 224, 180, 70], [20, 314, 180, 70], [20, 404, 180, 70],
         [20, 566, 180, 70], [214, 566, 172, 70], [214, 224, 172, 70], [214, 680, 172, 70]],
       edges: [[[110, 114], [110, 134]], [[110, 204], [110, 224]], [[110, 294], [110, 314]], [[110, 384], [110, 404]],
@@ -276,7 +265,7 @@
       var t = cur <= 4 ? (f - 0.5) / 0.5 : seg(f, 0.1, 0.8), moving = edge >= 0 && t > 0 && t < 1;
       flow.packet.style.opacity = moving ? 1 : 0;
       if (moving) { var at = along(L.edges[edge], ease(t)); flow.packet.setAttribute("cx", at[0].toFixed(1)); flow.packet.setAttribute("cy", at[1].toFixed(1)); }
-      $("#pipeCard").innerHTML = "<span class='where " + n[2] + "'>" + (n[2] === "pico" ? "Pico W" : "PC") + "</span><b>" + n[0] + "</b>" + n[3];
+      $("#pipeCard").innerHTML = "<span class='where " + n[2] + "'>" + (n[2] === "pico" ? "Pico" : "PC") + "</span><b>" + n[0] + "</b>" + n[3];
     }
   });
 
@@ -700,60 +689,74 @@
     }
   });
 
-  // ---------- strokes: recorded traces as a 3D waterfall ----------
-  var ORDER = ["forehand", "backhand", "smash", "dink"], SCOL = { forehand: COL.ball, backhand: COL.cyan, smash: COL.orange, dink: COL.purple };
+  // ---------- strokes: recorded turn-speed traces as a 2D chart ----------
+  var ORDER = ["forehand", "backhand", "smash", "dink"], SCOL = { forehand: "#65a30d", backhand: "#0284c7", smash: "#ea580c", dink: "#7c3aed" };
+  function stX(ms) { return 70 + (ms + 400) / 620 * 540; }
+  function stY(g) { return 290 - g / 1500 * 255; }
+  var stc = null;
+  function buildStrokes(box) {
+    box.innerHTML = "";
+    var svg = el("svg", { viewBox: "0 0 640 330", "class": "st-svg" }, box), o = { lines: {}, labels: {} };
+    [0, 500, 1000, 1500].forEach(function (g) {
+      el("line", { x1: 70, y1: stY(g), x2: 615, y2: stY(g), "class": g ? "st-grid" : "axis" }, svg);
+      el("text", { x: 62, y: stY(g) + 4, "class": "st-t end" }, svg, g);
+    });
+    el("line", { x1: stX(0), y1: 30, x2: stX(0), y2: 290, "class": "st-peak" }, svg);
+    el("text", { x: stX(0), y: 24, "class": "st-t mid" }, svg, "peak");
+    el("text", { x: 70, y: 16, "class": "st-t start" }, svg, "turn speed, °/s");
+    el("text", { x: 615, y: 318, "class": "st-t end" }, svg, "time from the peak →");
+    [-400, -200, 0, 200].forEach(function (ms) { el("text", { x: stX(ms), y: 306, "class": "st-t mid" }, svg, (ms > 0 ? "+" : "") + ms + " ms"); });
+    ORDER.forEach(function (k) {
+      o.lines[k] = el("path", { "class": "st-line", stroke: SCOL[k] }, svg);
+      o.labels[k] = el("text", { "class": "st-lab", fill: SCOL[k] }, svg, k);
+    });
+    return o;
+  }
   story("strokes", {
-    build: function (sc) {
-      sc.set({ yaw: -35, pitch: 22, dist: 8.5, target: [-0.8, 1.6, 0.9], near: 0.05, far: 200 });
-      var parts = { ribbons: {}, labels: {} };
-      sc.add(S3.grid(-4.5, 2.5, -0.5, 4, 0.5, 0, 0.01), { color: COL.cyan, alpha: 0.22, emi: 0.7 });
-      parts.wallLabels = [];
-      parts.walls = [500, 1000, 1500].map(function (g) {
-        parts.wallLabels.push(sc.label(g + " °/s", [-4.6, 4, g / 500], "tag dim right"));
-        return sc.add(S3.box(-4.5, 2.5, 3.98, 4.0, g / 500 - 0.006, g / 500 + 0.006), { color: COL.dim, emi: 0.6 });
-      });
-      parts.peak = sc.add(S3.box(-0.006, 0.006, -0.5, 4, 0, 3), { color: COL.grey, alpha: 0.4, emi: 0.5 });
-      ORDER.forEach(function (k, i) {
-        parts.ribbons[k] = sc.add(S3.ribbon([0, 1], [0, 0], 0, 0.1), { color: SCOL[k] });
-        var tr = D.traces[k];
-        parts.labels[k] = sc.label(k, [tr.t[tr.t.length - 1] / 100 + 0.35, i * 1.1, 0.1], "tag");
-      });
-      return parts;
-    },
-    update: function (p, sc, parts) {
+    update: function (p) {
+      if (!stc) stc = buildStrokes($("#strokeChart"));
       var f = seg(p, 0, 0.88) * 4, cur = Math.min(3, Math.floor(f)), tr = D.traces[ORDER[cur]];
-      $("#strokeReadout").innerHTML = ORDER[cur] + "<small>peak " + Math.round(Math.max.apply(null, tr.g)) + " °/s</small><small>" + tr.n + " recordings</small>";
-      if (!sc) return;
+      $("#strokeReadout").innerHTML = "<b style='color:" + SCOL[ORDER[cur]] + "'>" + ORDER[cur] + "</b> · peak " + Math.round(Math.max.apply(null, tr.g)) + " °/s · " + tr.n + " recordings";
       ORDER.forEach(function (k, i) {
-        var r = parts.ribbons[k], t = D.traces[k], grow = i < cur ? 1 : i === cur ? ease(seg(f - i, 0, 0.8)) : 0;
-        var m = Math.max(2, Math.round(t.t.length * grow));
-        r.visible = grow > 0;
-        if (r.visible) r.set(S3.ribbon(t.t.slice(0, m).map(function (x) { return x / 100; }), t.g.slice(0, m).map(function (g) { return g / 500; }), i * 1.1 - 0.15, i * 1.1 + 0.15));
-        r.color = i === cur ? SCOL[k] : lerp3(SCOL[k], [1, 1, 1], 0.55); r.emi = i === cur ? 0.2 : 0;
-        parts.labels[k].visible = grow > 0;
+        var t = D.traces[k], grow = i < cur ? 1 : i === cur ? ease(seg(f - i, 0, 0.8)) : 0;
+        var m = Math.max(2, Math.round(t.t.length * grow)), pts = [];
+        for (var j = 0; j < m; j++) pts.push(stX(t.t[j]).toFixed(1) + " " + stY(t.g[j]).toFixed(1));
+        var line = stc.lines[k], lab = stc.labels[k];
+        line.setAttribute("d", grow > 0 ? "M" + pts.join(" L") : "");
+        line.style.opacity = i === cur ? 1 : 0.28; line.style.strokeWidth = i === cur ? 4 : 2.5;
+        var pk = t.g.indexOf(Math.max.apply(null, t.g));
+        lab.setAttribute("x", (stX(t.t[pk]) + 8).toFixed(1)); lab.setAttribute("y", (stY(t.g[pk]) - 6).toFixed(1));
+        lab.style.opacity = grow > 0.6 ? (i === cur ? 1 : 0.4) : 0;
       });
-      sc.set({ yaw: -35 + p * 60 });
     }
   });
 
-  // ---------- timing: the ball rides along the hit window ----------
-  // Zones from desktop/config.py: Perfect ±70, Good ±180, OK -500/+400, Rescue -800/+560 ms.
+  // ---------- timing: the ball rides along the hit window (2D) ----------
   // On screen (firmware/sdk/game.c): PERFECT, GOOD, EARLY / LATE, SAVED!, else MISSED.
-  var ZONES = [[-950, -800, 0.06, COL.grey], [-800, -500, 0.3, COL.purple], [-500, -180, 0.5, COL.orange], [-180, -70, 0.75, COL.cyan],
-    [-70, 70, 1.05, COL.ball], [70, 180, 0.75, COL.cyan], [180, 400, 0.5, COL.orange], [400, 560, 0.3, COL.purple], [560, 700, 0.06, COL.grey]];
+  var ZONES = [[-950, -800, 0.06, "#cbd5e1"], [-800, -500, 0.3, "#7c3aed"], [-500, -180, 0.5, "#ea580c"], [-180, -70, 0.75, "#0284c7"],
+    [-70, 70, 1.05, "#65a30d"], [70, 180, 0.75, "#0284c7"], [180, 400, 0.5, "#ea580c"], [400, 560, 0.3, "#7c3aed"], [560, 700, 0.06, "#cbd5e1"]];
   function zoneAt(ms) { for (var i = 0; i < ZONES.length; i++) if (ms <= ZONES[i][1]) return ZONES[i]; return ZONES[ZONES.length - 1]; }
+  function tmX(ms) { return 20 + (ms + 950) / 1650 * 600; }
+  var tm = null;
+  function buildTiming(box) {
+    box.innerHTML = "";
+    var svg = el("svg", { viewBox: "0 0 640 244", "class": "tm-svg" }, box), o = {};
+    ZONES.forEach(function (z) {
+      var h = z[2] * 140;
+      el("rect", { x: tmX(z[0]), y: 190 - h, width: tmX(z[1]) - tmX(z[0]), height: h, fill: z[3], "class": "tm-zone" }, svg);
+    });
+    el("line", { x1: 15, y1: 190, x2: 625, y2: 190, "class": "axis" }, svg);
+    [-800, -500, -180, 0, 180, 400, 560].forEach(function (ms) {
+      el("text", { x: tmX(ms), y: 210, "class": "tm-t" }, svg, (ms > 0 ? "+" : "") + ms);
+    });
+    el("text", { x: 625, y: 240, "class": "tm-t end" }, svg, "ms from the ideal moment");
+    o.mark = el("line", { y1: 20, y2: 190, "class": "tm-mark" }, svg);
+    o.ball = el("circle", { r: 11, "class": "g-ball" }, svg);
+    return o;
+  }
   story("timing", {
-    build: function (sc) {
-      sc.set({ yaw: -18, pitch: 24, dist: 13.5, target: [0, 0, 0.4], near: 0.05, far: 300 });
-      var parts = {};
-      ZONES.forEach(function (z) { sc.add(S3.box(z[0] / 100, z[1] / 100, -0.6, 0.6, 0, z[2]), { color: z[3], emi: 0.12 }); });
-      sc.add(S3.grid(-10, 7.5, -2, 2, 0.5, -0.01, 0.01), { color: COL.cyan, alpha: 0.2, emi: 0.7 });
-      [-800, -500, -180, 0, 180, 400, 560].forEach(function (ms) { sc.label((ms > 0 ? "+" : "") + ms + " ms", [ms / 100, -0.95, 0], "tag dim"); });
-      sc.label("±70 ms", [0, 0, 1.55], "tag");
-      parts.ball = sc.add(S3.sphere(0.28), { color: hex("#334155"), emi: 0.2 });
-      return parts;
-    },
-    update: function (p, sc, parts) {
+    update: function (p) {
+      if (!tm) tm = buildTiming($("#timingSvg"));
       var ms = Math.round(lerp(-950, 700, seg(p, 0.05, 0.95))), a = Math.abs(ms), label, color;
       if (ms < -800 || ms > 560) { label = "MISSED"; color = "#64748b"; }
       else if (a <= 70) { label = "PERFECT"; color = "#65a30d"; }
@@ -762,35 +765,9 @@
       else { label = "SAVED!"; color = "#7c3aed"; }
       var g = $("#timingGrade"); g.textContent = label; g.style.color = color;
       $("#timingReadout").innerHTML = "e = " + (ms > 0 ? "+" : "") + ms + " ms";
-      if (!sc) return;
-      parts.ball.matrix = S3.translate(ms / 100, 0, zoneAt(ms)[2] + 0.28);
-      sc.set({ target: [ms / 200, 0, 0.4] });
-    }
-  });
-
-  // ---------- free viewer ----------
-  story("model", {
-    interactive: true,
-    build: function (sc) {
-      var span = M.paddle.max[1], c = [0, span / 2, M.size.height / 2], parts = paddleParts(sc);
-      function home() { sc.set({ yaw: -35, pitch: 32, dist: 1.45 * span, target: c.slice() }); }
-      sc.set({ near: 2, far: 5000, fit: 1.3 });
-      sc.zoomLimits = [0.35 * span, 4 * span];
-      home();
-      sc.onReset = home;
-      var lid = $("#lidRange"), out = $("#lidOut"), stack = $("#stackToggle");
-      function setLid(v) { lid.value = v; out.textContent = v + "°"; parts.lid.matrix = hinge(+v); sc.request(); }
-      parts.stack.visible = stack.checked;
-      setLid(lid.value);
-      lid.oninput = function () { setLid(lid.value); };
-      stack.onchange = function () { parts.stack.visible = stack.checked; sc.request(); };
-      $("#vReset").onclick = function () { home(); setLid(0); };
-      $("#vTop").onclick = function () { sc.set({ yaw: 0, pitch: 85, dist: 1.4 * span }); };
-      $("#vSide").onclick = function () { sc.set({ yaw: 90, pitch: 4, dist: 1.4 * span }); };
-      $("#vOpen").onclick = function () {
-        setLid(90); sc.set({ yaw: 55, pitch: 35, dist: 0.75 * span, target: [0, (M.stack.y0 + M.stack.y1) / 2, M.size.height / 2] });
-      };
-      return parts;
+      var x = tmX(ms).toFixed(1), y = 190 - zoneAt(ms)[2] * 140 - 12;
+      tm.ball.setAttribute("cx", x); tm.ball.setAttribute("cy", y.toFixed(1));
+      tm.mark.setAttribute("x1", x); tm.mark.setAttribute("x2", x);
     }
   });
 
