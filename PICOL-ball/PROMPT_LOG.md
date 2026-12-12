@@ -1737,3 +1737,8 @@ There are 462 spectators (was 177). The view rebuilds once per window size: abou
 **Summary:** Moved IMG_5332/5375/5376/5377.MOV and IMG_5374.HEIC into the git-ignored `photos/`. tools/report_media.py now also takes stills from videos (FRAMES), maps the new photo to photo_hero, and skips sources that are missing instead of failing (the older raw files are no longer on this machine). The four opener photo tiles are now stills from the four videos, cropped to show the screen and paddles; the hero is now the new lab photo (screen plus orange paddle) on both pages instead of the hero video. Removed the now-unused hero videos/posters and old photos from report/web and the portfolio assets.
 **Files:** report/web/index.html, report/web/report.css, report/web/report.js, report/web/photo_hero.jpg and frame_*.jpg (new), report/web/hero_*.mp4/jpg and photo_board/duel/screen/lab.jpg (deleted), tools/report_media.py, tools/build_submission.py, report/README.md, PROMPT_LOG.md; portfolio pages and assets.
 **Tests:** `node --check report.js` passed. Every referenced media file exists on both pages; no script errors at 1280 and 390 px. Screenshots of the hero and the opener at 1280 px and in a 390 px phone frame. Submission zip now 1.4 MB.
+
+## 2026-12-12 | Saved website preview
+- Prompt: "update the website file in repo, then open for me to preview, push after approve"
+- Updated PICOLBALL_website.htm and PICOLBALL_website_files/ in a local Git copy. Integrated team copy and results, offline assets and the original interactive CAD viewer with a fallback.
+- Checked local links and desktop lid controls. Mobile WebGL context loss displayed the CAD fallback. Light suite ran 168 tests (26 skipped), no failures. Owner approved the preview for commit and push.
