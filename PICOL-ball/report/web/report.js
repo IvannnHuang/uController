@@ -243,11 +243,24 @@
       el("text", { x: b[0] + b[2] / 2, y: b[1] + b[3] / 2 + (name === "tall" ? 16 : 20), "class": "fn-s" }, g, n[1]);
       parts.nodes.push(g);
     });
+    fitFlow(parts);
     parts.packet = el("circle", { r: L.r, "class": "packet" }, svg);
     box.dataset.layout = name;
     return parts;
   }
+  // Shrink any node label wider than its box (keeps 10 px padding each side).
+  function fitFlow(parts) {
+    parts.nodes.forEach(function (g, i) {
+      var w = parts.L.nodes[i][2] - 20;
+      g.querySelectorAll("text").forEach(function (t) {
+        t.style.fontSize = "";
+        var len = t.getComputedTextLength();
+        if (len > w) t.style.fontSize = (parseFloat(getComputedStyle(t).fontSize) * w / len).toFixed(2) + "px";
+      });
+    });
+  }
   var flow = null;
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (flow) fitFlow(flow); });
   story("pipeline", {
     update: function (p, sc, parts, s) {
       var box = $("#flow"), name = box.clientWidth < 620 ? "tall" : "wide";

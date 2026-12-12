@@ -31,7 +31,7 @@ p.wrap.note { margin: 14px auto 0; position: relative; z-index: 1; }
 /* header */
 #progress { position: fixed; top: 0; left: 0; height: 3px; width: 0; z-index: 60; background: var(--accent); }
 #top { position: fixed; top: 0; left: 0; right: 0; z-index: 50; display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: 10px clamp(14px, 4vw, 40px); background: rgba(255,255,255,.88); border-bottom: 1px solid var(--line); }
+  padding: 10px clamp(14px, 4vw, 40px); background: linear-gradient(90deg, rgba(204,251,241,.94), rgba(191,219,254,.94)); border-bottom: 1px solid rgba(29,78,216,.15); }
 @supports (backdrop-filter: blur(4px)) { #top { backdrop-filter: blur(12px); } }
 .logo { display: flex; align-items: center; gap: 10px; color: var(--tx); text-decoration: none; font-weight: 700; white-space: nowrap; }
 .logo i { width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #f4ff9a, var(--ball) 60%, #9bb51c); box-shadow: 0 0 0 1px rgba(101,163,13,.4); }

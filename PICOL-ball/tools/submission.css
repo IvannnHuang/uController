@@ -3,8 +3,11 @@
 .req { margin: 0 0 26px; padding: 18px 22px; border: 3px solid var(--g1); border-radius: 16px; background: #eff6ff; }
 .req span { display: block; font: 700 13px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--g1); }
 .req strong { display: block; font: 800 clamp(30px, 5.4vw, 56px)/1.05 var(--sans); color: var(--tx); margin: 4px 0; letter-spacing: -.02em; }
-.req em { display: block; font-style: normal; color: var(--tx2); font-size: 15.5px; }
-.rub { display: inline-block; font: 700 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: #fff; background: var(--g1); padding: 4px 11px; border-radius: 999px; margin: 18px 0 8px; }
+/* section labels use the rubric item names, in the plain label style, without chapter numbers */
+main .wrap > .kick::before, main .stage-head > .kick::before { content: none; }
+.kick.rubk { font-size: 13.5px; margin: 28px 0 10px; }
+.kick.rubk::after { content: ""; height: 2px; flex: 0 1 90px; border-radius: 2px; background: linear-gradient(90deg, var(--g2), transparent); }
+.req + .kick.rubk { margin-top: 0; }
 .req-band { position: relative; z-index: 1; padding: 40px 0 0; }
 .bite2 { font-size: clamp(22px, 3vw, 30px); font-weight: 600; color: var(--tx); margin: 0 0 4px; }
 table.map td:first-child { white-space: nowrap; font-weight: 600; }
@@ -24,3 +27,6 @@ details.listing code { background: none; padding: 0; font-size: inherit; white-s
 figure.schem { max-width: 620px; }
 @media (max-width: 820px) { .mathlist { grid-template-columns: 1fr; } table.map td:first-child { white-space: normal; } }
 @media print { details.listing pre { max-height: none; } }
+.kick.rubk { line-height: 1.5; }
+@media (max-width: 820px) { .kick.rubk::after { display: none; } }
+.section.res-cont { padding-top: 24px; }
