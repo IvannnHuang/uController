@@ -176,14 +176,14 @@
   }
   var FLOW_NODES = [
     ["Sense", "MPU-6050 · 200 Hz", "pico", "Accelerometer and gyro, read 200 times a second over I²C."],
-    ["Fuse", "orientation", "pico", "The gyro tracks rotation every 5 ms; gravity corrects tilt while the paddle is calm."],
+    ["Fuse", "orientation", "pico", "The gyro tracks rotation every 5 ms. Gravity corrects tilt while the paddle is calm."],
     ["Detect", "forward swing", "pico", "Opens at 150 °/s, needs a 250 °/s peak, closes at half the peak. Small waggles are ignored."],
     ["Hit", "timing · force", "pico", "Timing against the ball picks the grade, force sets the pace, and direction picks forehand, backhand, smash or dink."],
     ["Play", "physics · rules · CPU", "pico", "Ball flight, bounces, net, outs, CPU players and score, 100 times a second."],
     ["Render", "court · crowd · sound", "pc", "20 snapshots a second arrive over USB. The PC draws the court, crowd and players and plays the hit sounds."],
     ["Two paddles", "swing relay", "pc", "Paddle 2's swings are relayed to paddle 1, which runs the shared match: versus or 2v2."],
     ["Match", "Dynamic Time Warping", "pico", "Each swing is compared with recorded swings using Dynamic Time Warping, which lines them up in time so a slightly faster or slower swing still matches."],
-    ["Motion Lab", "record · validate", "pc", "Record and check labelled swings; they become the recordings in the next firmware build."]];
+    ["Motion Lab", "record · validate", "pc", "Record and check labelled swings. They become the recordings in the next firmware build."]];
   // One small pictogram per node (24 x 24 grid), drawn in the node's colour.
   var BALL = { fill: "#d9f24a", stroke: "#4d7c0f", "stroke-width": 1.4 };
   var FLOW_ICONS = [
@@ -644,7 +644,7 @@
       slots: [[100, 100, "P1", P1, 1], [100, 200, "P2", P2, 1], [420, 100, "CPU", CPU, 1], [420, 200, "CPU", CPU, 1]], balls: 2 },
     { name: "At the net", kick: "Rallies", text: "Short balls draw both sides to the kitchen line for fast volleys. Badly timed or off-centre hits can go wide, long or into the net.",
       slots: [[205, 105, "P1", P1, 1], [205, 195, "P2", P2, 1], [315, 105, "CPU", CPU, 1], [315, 195, "CPU", CPU, 1]], balls: 1 },
-    { name: "The venue", kick: "Graphics", text: "Stands behind and beside the court fill with a crowd that reacts to points. Drawn by the PC; the game itself is unchanged.",
+    { name: "The venue", kick: "Graphics", text: "Stands behind and beside the court fill with a crowd that reacts to points. Drawn by the PC. The game itself is unchanged.",
       slots: [[100, 100, "P1", P1, 1], [100, 200, "P2", P2, 1], [420, 100, "CPU", CPU, 1], [420, 200, "CPU", CPU, 1]], balls: 1 }];
   var court = null;
   function buildCourt(box) {

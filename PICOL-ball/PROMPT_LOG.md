@@ -1898,3 +1898,81 @@ There are 462 spectators (was 177). The view rebuilds once per window size: abou
 **Summary:** The Copyrights bullet now reads "We wrote our own pickleball rules and scoring code. We created our own 3D model." Owner's wording, capitalised.
 **Files:** report/web/index.html, PROMPT_LOG.md; portfolio pages and assets (rebuilt).
 **Tests:** grep shows the bullet once.
+
+## Report site: shorter "How the Picos talk to the PC" bullets, 2026-12-13
+**Prompt:** Make the "How the Picos talk to the PC" bullet points much less verbose.
+**Summary:** The six bullets keep their topics (USB cable, JSON lines, numbered commands, heartbeat, never blocks, two paddles) at one short line each. Dropped details: UART pins unused, Motion Lab raw samples at about 100/s, session id + sequence number, 0.2 s resend interval, USB buffer behaviour. The diagram and the example messages stay.
+**Files:** report/web/index.html, PROMPT_LOG.md; portfolio pages and assets (rebuilt).
+**Tests:** grep shows six bullets in the section.
+
+## Report site: listings intro line removed, 2026-12-13
+**Prompt:** Remove "The commented source of the Pico firmware and the two PC files that talk to it. Click a file to open it. The full project (desktop game, tests, CAD) is in our repository."
+**Summary:** The line above the code listings in the appendix is gone.
+**Files:** report/web/index.html, PROMPT_LOG.md; portfolio pages and assets (rebuilt).
+**Tests:** grep finds no copy left.
+
+## Report site: schematic intro line removed, 2026-12-13
+**Prompt:** Remove "The only hardware outside the Pico board is the MPU-6050 breakout, joined by four wires. Each paddle is wired the same way."
+**Summary:** The line under "Appendix C: schematic" is gone; the schematic follows the heading directly.
+**Files:** report/web/index.html, PROMPT_LOG.md; portfolio pages and assets (rebuilt).
+**Tests:** grep finds no copy left.
+
+## Report site: plainer IP answer on reused code, 2026-12-13
+**Prompt:** Use fewer acronyms and no parenthesis text in "We used open-source libraries under their licences: the Pico C SDK (BSD-3) ... Lab 3 shaped how we set up and read the sensor."
+**Summary:** The answer now reads "We used open-source libraries under their licences: the Pico SDK on the paddle, and pygame-ce, pySerial, CadQuery and trimesh on the computer. The Mahony filter and dynamic time warping come from published papers; we wrote our own code for both. Lab 3 shaped how we set up and read the sensor." Licence names, "C", "PC" and the [7, 8] citation were dropped; the licences and citations stay in "Design and code used from someone else".
+**Files:** report/web/index.html, PROMPT_LOG.md; portfolio pages and assets (rebuilt).
+**Tests:** grep shows the new answer once.
+
+## Report site: paddle drawing note and hexagon count removed, 2026-12-13
+**Prompt:** Remove "PLA, printed flat in one piece, 208 × 100 × 14.4 mm. The lid swings on Ø4 mm pegs; the Pico and sensor stack sits in the grip. From cad/paddle.py." and the text "179 open hexagons".
+**Summary:** The note under the paddle drawing is gone. The drawing's top label now reads "14.4 mm thick" instead of "179 open hexagons · 14.4 mm thick".
+**Files:** report/web/index.html, PROMPT_LOG.md; portfolio pages and assets (rebuilt).
+**Tests:** grep finds neither text; screenshot of the paddle drawing at 1440 px.
+
+## Report site: AI use bullets reordered and in plain words, 2026-12-13
+**Prompt:** The structure of the "Discussion of AI use" section seems a little off (pasted the section).
+**Summary:** The bullets now follow the paragraph in order of process: How we worked with it, How we checked it (was "Checked by"), What stayed ours. Same facts in plainer words: "non-trivial feature" to "bigger features", docs/plans/ path dropped, "smoke runs" to "simulated games", "on-board measurements" to "measurements on the boards", "dependencies" to "libraries", "sensor ranges" to "sensor settings", "timing zones" to "timing windows". The owner's heading and paragraph are unchanged.
+**Files:** report/web/index.html, PROMPT_LOG.md; portfolio pages and assets (rebuilt).
+**Tests:** Screenshot of the AI section at 1440 px.
+
+## Report site: example messages captioned and centred, 2026-12-13
+**Prompt:** Indicate that the PC → Pico / Pico → PC block is an example of communication between the Picos and the PC, and centre it.
+**Summary:** The message block is now a centred figure with the caption "Example of the messages between a Pico and the PC: the PC sends a recenter command, and the Pico's state snapshot confirms it with "ack":57."
+**Files:** report/web/index.html, report/web/report.css, PROMPT_LOG.md; portfolio pages and assets (rebuilt).
+**Tests:** Screenshot of the serial section at 1440 px.
+
+## Report site: shorter example-messages caption, 2026-12-13
+**Prompt:** Remove ": the PC sends a recenter command, and the Pico's state snapshot confirms it with "ack":57." from the caption.
+**Summary:** The caption now reads "Example of the messages between a Pico and the PC".
+**Files:** report/web/index.html, PROMPT_LOG.md; portfolio pages and assets (rebuilt).
+**Tests:** grep shows the new caption once.
+
+## Report site: no semicolons in the page text, 2026-12-13
+**Prompt:** Try not to use semicolons on this webpage.
+**Summary:** All 33 semicolons in visible prose were rewritten: 30 in index.html (body text, scroll captions, diagram labels read by screen readers, table cells, the IP answers and the team table) and 3 in report.js (block diagram step cards and the venue mode card). Mostly split into two sentences, or joined with "and", "but", "so" or a comma. Code listings and code samples keep their semicolons.
+**Files:** report/web/index.html, report/web/report.js, PROMPT_LOG.md; portfolio pages and assets (rebuilt).
+**Tests:** A scan of text nodes and caption/label attributes (outside pre, code and script) finds 0 semicolons; no script strings with prose semicolons; `node --check report.js` passed.
+
+## Report site: explanations under the math equations removed, 2026-12-13
+**Prompt:** Remove the subtitle text found under the equations in the Background math section.
+**Summary:** In all nine math cards, the grey paragraph under the equation lines inside "Show the equation" is gone. Each card keeps its title, picture, one-line plain summary and the equation lines. Two of the removed paragraphs held rules that are not in the equations: card 3's timing zones (±70 ms PERFECT, ±180 ms GOOD, EARLY/LATE, SAVED!) and card 5's stroke angle ranges.
+**Files:** report/web/index.html, PROMPT_LOG.md; portfolio pages and assets (rebuilt).
+**Tests:** Nine details blocks, none with a paragraph after the equations; screenshot of the math cards with the equations open.
+
+## Report site: one "Appendix" link in the top bar, 2026-12-13
+**Prompt:** Make sure the top bar just says "Appendix".
+**Summary:** "Appendix A" and "Appendices B–E" are now one link, "Appendix", to the Appendices band. The program listings heading is tagged as part of the appendix so the link stays highlighted through the listings.
+**Files:** report/web/index.html, PROMPT_LOG.md; portfolio pages and assets (rebuilt).
+**Tests:** No other links point to the old nav target; screenshot of the top bar.
+
+## Report site: DTW sentence removed from the Dink caption, 2026-12-13
+**Prompt:** Remove "To compare shapes, Dynamic Time Warping lines swings up while diminishing temporal shifting." from the Dink caption.
+**Summary:** The Dink scroll caption in "Every stroke has a shape" now reads "Dink: soft and short."
+**Files:** report/web/index.html, PROMPT_LOG.md; portfolio pages and assets (rebuilt).
+**Tests:** grep shows the new caption once.
+
+## Report site: parts table trimmed, 2026-12-13
+**Prompt:** Remove ", ±16 g, ±2000 °/s" and "no battery".
+**Summary:** In the hardware parts table, IMU now reads "MPU-6050 breakout" and Power reads "USB bus power".
+**Files:** report/web/index.html, PROMPT_LOG.md; portfolio pages and assets (rebuilt).
+**Tests:** grep finds neither text left.
