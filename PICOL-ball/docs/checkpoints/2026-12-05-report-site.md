@@ -40,6 +40,7 @@ All of this was checked at a true 390 px width (iframe harness) and at 500 px. H
 - Files are in `assets/picolball/`, with a back arrow to the portfolio home in the header.
 - After any change to `report/web/`, republish with `python3 -I tools/publish_portfolio.py`. It copies the files, prefixes the links, version-stamps CSS/JS and commits nothing.
 - It is not linked from the portfolio home page yet.
+- Superseded 2026-12-13: `picolball.html` and `tools/publish_portfolio.py` were removed. `tools/build_submission.py` writes the one portfolio page, `picolball_submission.html`.
 
 ## Testing method and limits
 
