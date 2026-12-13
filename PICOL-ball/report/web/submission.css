@@ -23,7 +23,7 @@ details.listing summary { cursor: pointer; padding: 10px 14px; font-weight: 600;
 details.listing summary small { color: var(--mute); font: 500 12px var(--mono); margin-left: 8px; }
 details.listing pre { margin: 0; max-height: 560px; overflow: auto; padding: 12px 14px; background: #f8fafc; border-top: 1px solid var(--line); font: 12px/1.45 var(--mono); }
 details.listing code { background: none; padding: 0; font-size: inherit; white-space: pre; }
-figure.schem { max-width: 620px; }
+figure.schem { max-width: 620px; margin-left: auto; margin-right: auto; } figure.schem figcaption { text-align: center; }
 @media (max-width: 820px) { .mathlist { grid-template-columns: 1fr; } table.map td:first-child { white-space: normal; } }
 @media print { details.listing pre { max-height: none; } }
 .kick.rubk { line-height: 1.5; }
@@ -40,3 +40,17 @@ figure.schem { max-width: 620px; }
 .mathlist details { margin-top: 10px; }
 .mathlist summary { cursor: pointer; font: 600 13px var(--mono); color: var(--g1); }
 .mathlist details[open] summary { margin-bottom: 4px; }
+/* big transition bands between rubric groups */
+.chap { position: relative; z-index: 1; overflow: hidden; margin: clamp(30px, 5vw, 60px) 0 0; padding: clamp(56px, 9vw, 112px) 0;
+  background: linear-gradient(120deg, #1d4ed8 0%, #0ea5e9 70%, #2dd4bf 100%); color: #fff; scroll-margin-top: 56px; }
+.chap::before { content: ""; position: absolute; right: -70px; top: 50%; width: clamp(180px, 26vw, 320px); aspect-ratio: 1; border-radius: 50%; transform: translateY(-50%);
+  background: radial-gradient(circle at 35% 35%, #f4ff9a, #a3e635 58%, #65a30d); box-shadow: inset -14px -18px 0 rgba(0,0,0,.08); opacity: .95; }
+.chap::after { content: ""; position: absolute; right: -70px; top: 50%; width: clamp(180px, 26vw, 320px); aspect-ratio: 1; border-radius: 50%; transform: translateY(-50%);
+  background: radial-gradient(circle, rgba(77,124,15,.55) 0 5px, transparent 6px) 0 0 / 34px 34px; opacity: .5; }
+.chap .wrap { position: relative; z-index: 1; }
+.chap-k { display: block; font: 700 13px var(--mono); letter-spacing: .18em; text-transform: uppercase; color: rgba(255,255,255,.85); }
+.chap strong { display: block; margin: 10px 0 0; max-width: 78%; font: 800 clamp(40px, 7.5vw, 92px)/1 var(--sans); letter-spacing: -.03em; color: #fff; }
+.chap-arrow { display: inline-block; margin-top: 18px; font: 700 34px/1 var(--sans); color: #fff; animation: chapbob 1.6s ease-in-out infinite; }
+@keyframes chapbob { 50% { transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .chap-arrow { animation: none; } }
+@media (max-width: 820px) { .chap strong { max-width: 100%; } .chap::before, .chap::after { right: -110px; opacity: .45; } }

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Copy the report site (report/web/) to the owner's portfolio as picolball.html.
 
-The portfolio page is the full draft report, TODO boxes included. Its files go in
+The portfolio page is the same finished report as index.html. Its files go in
 assets/picolball/ and every bare filename in the HTML gets that prefix; CSS and JS
 get a version stamp so browsers don't mix old and new. A small back link to the
 portfolio home is added to the header. Nothing is committed: review, then commit

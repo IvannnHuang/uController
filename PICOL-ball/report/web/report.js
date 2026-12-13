@@ -47,7 +47,7 @@
     var max = document.documentElement.scrollHeight - innerHeight;
     $("#progress").style.width = (max > 0 ? scrollY / max * 100 : 0) + "%";
     var current = null;
-    $$("main > [data-nav]").forEach(function (sec) { if (sec.getBoundingClientRect().top < innerHeight * 0.4) current = sec.dataset.nav; });
+    $$("main [data-nav]").forEach(function (sec) { if (sec.getBoundingClientRect().top < innerHeight * 0.4) current = sec.dataset.nav; });
     $$("#nav a").forEach(function (a) { a.classList.toggle("on", a.getAttribute("href") === "#" + current); });
   }
   var ticking = false;
@@ -114,7 +114,7 @@
   var sw = null;
   function buildSwing(box) {
     box.innerHTML = "";
-    var svg = el("svg", { viewBox: "0 0 640 330", "class": "sw-svg" }, box), o = { svg: svg };
+    var svg = el("svg", { viewBox: "0 -30 640 360", "class": "sw-svg" }, box), o = { svg: svg };
     o.top = el("g", {}, svg);
     el("rect", { x: 240, y: 30, width: 390, height: 280, rx: 6, "class": "sw-court" }, o.top);
     el("rect", { x: 400, y: 30, width: 140, height: 280, "class": "sw-kitchen" }, o.top);
@@ -136,7 +136,7 @@
     el("ellipse", { cx: 0, cy: -95, rx: 28, ry: 40, "class": "p-head" }, pg);
     o.trail = el("path", { "class": "sw-trail" }, svg);
     o.ball = el("circle", { r: 9, "class": "g-ball" }, svg);
-    o.view = el("text", { x: 30, y: 26, "class": "sw-view" }, svg);
+    o.view = el("text", { x: 30, y: -8, "class": "sw-view" }, svg);
     return o;
   }
   story("swing", {
@@ -199,12 +199,24 @@
     ["Two paddles", "swing relay", "pc", "Paddle 2's swings are relayed to paddle 1, which runs the shared match: versus or 2v2."],
     ["Match", "Dynamic Time Warping", "pico", "Each swing is compared with recorded swings using Dynamic Time Warping, which lines them up in time so a slightly faster or slower swing still matches."],
     ["Motion Lab", "record · validate", "pc", "Record and check labelled swings; they become the recordings in the next firmware build."]];
+  // One small pictogram per node (24 x 24 grid), drawn in the node's colour.
+  var BALL = { fill: "#d9f24a", stroke: "#4d7c0f", "stroke-width": 1.4 };
+  var FLOW_ICONS = [
+    [["rect", { x: 6, y: 6, width: 12, height: 12, rx: 2 }], ["path", { d: "M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3" }], ["circle", { cx: 12, cy: 12, r: 1.6 }]],
+    [["path", { d: "M12 13V3M12 13l8 5M12 13l-8 5" }], ["path", { d: "M17 4.5a9 9 0 0 1 4 6" }], ["path", { d: "M21.5 7.5l-.5 3-2.8-1.2" }]],
+    [["path", { d: "M2 11h20", "stroke-dasharray": "2 2.5", "stroke-width": 1.3 }], ["path", { d: "M2 20h5l3-2 3-15 3 15 2 2h4" }]],
+    [["ellipse", { cx: 9, cy: 9, rx: 5, ry: 6.5, transform: "rotate(-35 9 9)" }], ["path", { d: "M12.5 14l5 6" }], ["circle", Object.assign({ cx: 19.5, cy: 5, r: 2.6 }, BALL)]],
+    [["path", { d: "M2 21h20M12 21v-6" }], ["path", { d: "M4 20Q11 1 19 20", "stroke-dasharray": "2 2.5", "stroke-width": 1.3 }], ["circle", Object.assign({ cx: 9, cy: 9.5, r: 2.6 }, BALL)]],
+    [["rect", { x: 3, y: 4, width: 18, height: 12, rx: 2 }], ["path", { d: "M9 20h6M12 16v4" }], ["path", { d: "M8 13.5l2-6.5h4l2 6.5z", "stroke-width": 1.3 }]],
+    [["ellipse", { cx: 7.5, cy: 8, rx: 4, ry: 5 }], ["path", { d: "M7.5 13v8" }], ["ellipse", { cx: 16.5, cy: 8, rx: 4, ry: 5 }], ["path", { d: "M16.5 13v8" }]],
+    [["path", { d: "M2 8q4-6 8 0t8 0 4 0" }], ["path", { d: "M2 18q5-6 10 0t10 0" }], ["path", { d: "M6 5.5v9M14 8v8.5", "stroke-dasharray": "1.5 2", "stroke-width": 1.2 }]],
+    [["circle", { cx: 12, cy: 12, r: 9 }], ["circle", { cx: 12, cy: 12, r: 3.6, fill: "#ef4444", stroke: "none" }]]];
   var FLOW_LAYOUTS = {
     wide: { vb: [1000, 500], r: 9, lanes: [[10, 10, 980, 290, "Pico · inside the paddle"], [10, 320, 980, 170, "PC · next to the screen"]],
       nodes: [[20, 56, 150, 84], [216, 56, 150, 84], [412, 56, 150, 84], [608, 56, 150, 84], [804, 56, 150, 84],
-        [804, 372, 150, 84], [608, 372, 150, 84], [314, 196, 150, 74], [216, 372, 150, 84]],
+        [804, 372, 150, 84], [608, 372, 150, 84], [314, 188, 150, 84], [216, 372, 150, 84]],
       edges: [[[170, 98], [216, 98]], [[366, 98], [412, 98]], [[562, 98], [608, 98]], [[758, 98], [804, 98]],
-        [[879, 140], [879, 372]], [[487, 140], [487, 168], [430, 168], [430, 196]], [[683, 372], [683, 140]], [[340, 372], [340, 270]]],
+        [[879, 140], [879, 372]], [[487, 140], [487, 164], [430, 164], [430, 188]], [[683, 372], [683, 140]], [[340, 372], [340, 272]]],
       labels: [[4, 889, 262, "USB · 20 / s"], [6, 693, 262, "relay"], [7, 350, 330, "recordings"]] },
     tall: { vb: [400, 800], r: 7, lanes: [[6, 6, 388, 500, "Pico · inside the paddle"], [6, 520, 388, 274, "PC · next to the screen"]],
       nodes: [[20, 44, 180, 70], [20, 134, 180, 70], [20, 224, 180, 70], [20, 314, 180, 70], [20, 404, 180, 70],
@@ -230,11 +242,18 @@
       parts.edges.push(el("path", { d: "M" + pts.map(function (q) { return q.join(" "); }).join(" L"), "class": "edge" + (i === 5 || i === 7 ? " dash" : ""), "marker-end": "url(#fa)" }, svg));
     });
     (L.labels || []).forEach(function (lb) { el("text", { x: lb[1], y: lb[2], "class": "edge-t" }, svg, lb[3]); });
+    parts.room = [];
     L.nodes.forEach(function (b, i) {
-      var n = FLOW_NODES[i], g = el("g", { "class": "fn " + n[2] }, svg);
+      var n = FLOW_NODES[i], g = el("g", { "class": "fn " + n[2] }, svg), tall = name === "tall";
       el("rect", { x: b[0], y: b[1], width: b[2], height: b[3], rx: 12 }, g);
-      el("text", { x: b[0] + b[2] / 2, y: b[1] + b[3] / 2 - 4, "class": "fn-t" }, g, n[0]);
-      el("text", { x: b[0] + b[2] / 2, y: b[1] + b[3] / 2 + (name === "tall" ? 16 : 20), "class": "fn-s" }, g, n[1]);
+      // wide: pictogram on top, text below; tall: pictogram on the left, text beside it
+      var size = tall ? 32 : 28, ix = tall ? b[0] + 8 : b[0] + b[2] / 2 - size / 2, iy = tall ? b[1] + b[3] / 2 - size / 2 : b[1] + 6;
+      var ico = el("g", { transform: "translate(" + ix + " " + iy + ") scale(" + size / 24 + ")", "class": "fn-ico" }, g);
+      FLOW_ICONS[i].forEach(function (sh) { el(sh[0], sh[1], ico); });
+      var cx = tall ? b[0] + 22 + b[2] / 2 : b[0] + b[2] / 2, ty = tall ? b[1] + b[3] / 2 - 4 : b[1] + 54;
+      el("text", { x: cx, y: ty, "class": "fn-t" }, g, n[0]);
+      el("text", { x: cx, y: ty + (tall ? 20 : 18), "class": "fn-s" }, g, n[1]);
+      parts.room.push(b[2] - (tall ? 58 : 20));
       parts.nodes.push(g);
     });
     fitFlow(parts);
@@ -245,7 +264,7 @@
   // Shrink any node label wider than its box (keeps 10 px padding each side).
   function fitFlow(parts) {
     parts.nodes.forEach(function (g, i) {
-      var w = parts.L.nodes[i][2] - 20;
+      var w = parts.room[i];
       g.querySelectorAll("text").forEach(function (t) {
         t.style.fontSize = "";
         var len = t.getComputedTextLength();
@@ -626,17 +645,17 @@
   // ---------- modes: a 2D court; scroll steps through the ways to play ----------
   var P1 = "#a3e635", P2 = "#38bdf8", CPU = "#fb923c";
   var MODES = [
-    { name: "You vs CPU", kick: "Solo", text: "One paddle against one CPU player. Serves wait until you swing, and the ball speeds up as a rally goes on.", stat: "Simulated: 63 points in 20 minutes",
+    { name: "You vs CPU", kick: "Solo", text: "One paddle against one CPU player. Serves wait until you swing.",
       slots: [[100, 150, "P1", P1, 1], [100, 150, "", P2, 0], [420, 150, "CPU", CPU, 1], [420, 150, "", CPU, 0]], balls: 1 },
-    { name: "Paddle vs paddle", kick: "Versus", text: "Two people, two paddles, split screen. Paddle 1 runs the match and the PC relays paddle 2's swings.", stat: "Both boards: 200 readings a second",
+    { name: "Paddle vs paddle", kick: "Versus", text: "Two people, two paddles, split screen. Paddle 1 runs the match and the PC relays paddle 2's swings.",
       slots: [[100, 150, "P1", P1, 1], [100, 150, "", P2, 0], [420, 150, "P2", P2, 1], [420, 150, "", CPU, 0]], balls: 1 },
-    { name: "Two paddles vs two CPUs", kick: "2v2", text: "Both players on one team against two CPU players, on one shared screen.", stat: "Simulated: 60 points in 20 minutes",
+    { name: "Two paddles vs two CPUs", kick: "2v2", text: "Both players on one team against two CPU players, on one shared screen.",
       slots: [[100, 100, "P1", P1, 1], [100, 200, "P2", P2, 1], [420, 100, "CPU", CPU, 1], [420, 200, "CPU", CPU, 1]], balls: 1 },
-    { name: "Two balls at once", kick: "Any mode", text: "Turn on a second ball in solo, versus or 2v2. Both balls decide the point.", stat: "Simulated: 44–46 points in 20 minutes",
+    { name: "Two balls at once", kick: "Any mode", text: "Turn on a second ball in solo, versus or 2v2. Both balls decide the point.",
       slots: [[100, 100, "P1", P1, 1], [100, 200, "P2", P2, 1], [420, 100, "CPU", CPU, 1], [420, 200, "CPU", CPU, 1]], balls: 2 },
-    { name: "At the net", kick: "Rallies", text: "Short balls draw both sides to the kitchen line for fast volleys. Badly timed or off-centre hits can go wide, long or into the net.", stat: "Best simulated rallies: 25–38 shots",
+    { name: "At the net", kick: "Rallies", text: "Short balls draw both sides to the kitchen line for fast volleys. Badly timed or off-centre hits can go wide, long or into the net.",
       slots: [[205, 105, "P1", P1, 1], [205, 195, "P2", P2, 1], [315, 105, "CPU", CPU, 1], [315, 195, "CPU", CPU, 1]], balls: 1 },
-    { name: "The venue", kick: "Graphics", text: "Stands behind and beside the court fill with a crowd that reacts to points. Drawn by the PC; the game itself is unchanged.", stat: "Plus a sound for every stroke",
+    { name: "The venue", kick: "Graphics", text: "Stands behind and beside the court fill with a crowd that reacts to points. Drawn by the PC; the game itself is unchanged.",
       slots: [[100, 100, "P1", P1, 1], [100, 200, "P2", P2, 1], [420, 100, "CPU", CPU, 1], [420, 200, "CPU", CPU, 1]], balls: 1 }];
   var court = null;
   function buildCourt(box) {
@@ -692,7 +711,7 @@
         c.style.transform = cur === 5 ? "translateY(" + (-3 * Math.max(0, Math.sin(i * 0.4 - f * 24))).toFixed(2) + "px)" : "";
       });
       $("#modeKick").textContent = m.kick; $("#modeName").textContent = m.name;
-      $("#modeText").textContent = m.text; $("#modeStat").textContent = m.stat;
+      $("#modeText").textContent = m.text;
     }
   });
 
