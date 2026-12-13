@@ -1790,3 +1790,87 @@ There are 462 spectators (was 177). The view rebuilds once per window size: abou
 **Summary:** The six pills in the swing-to-shot story have empty captions. The READY/step readout and its line beside the dial are unchanged.
 **Files:** report/web/index.html, PROMPT_LOG.md; portfolio pages and assets (rebuilt).
 **Tests:** Screenshot of the section at 1440 px: no caption above the pills.
+
+## Report site: new one-liner, 2026-12-13
+**Prompt:** New one-liner for the website: "Pickleball… but on the Pico. PICOL-ball!"
+**Summary:** The hero line and the Sound bite in Project Introduction now read "Pickleball… but on the Pico. PICOL-ball!" (owner's wording, verbatim).
+**Files:** report/web/index.html, PROMPT_LOG.md; portfolio pages and assets (rebuilt).
+**Tests:** grep shows the new line in both places and no copy of the old one.
+
+## Report site: intro wording (open court sentence, timing/force/direction texts), 2026-12-13
+**Prompt:** Add "We wanted to play pickleball without having to find an open court." to the summary of what we built and why; the three boxes get new grey texts under the lead "Three things matter when we swing."
+**Summary:** The sentence closes the first summary paragraph. The lead above the boxes now reads "Three things matter when we swing." Timing: "When we swing decides how cleanly we hit the ball." Force: "How hard we swing affects how fast and how far the ball goes." Direction: "Which way we swing helps aim the shot." Owner's wording; typos fixed ("swing.:" to "swing.", "forec", "direciton" were the box labels, which stay Timing/Force/Direction).
+**Files:** report/web/index.html, PROMPT_LOG.md; portfolio pages and assets (rebuilt).
+**Tests:** Screenshot of the introduction at 1440 px.
+
+## Report site: open court sentence leads the summary, 2026-12-13
+**Prompt:** Make it "We wanted to play pickleball without having to find an open court. so we created a live motion..."
+**Summary:** The first summary paragraph now opens "We wanted to play pickleball without having to find an open court, so we created a live motion tracking digital pickleball game." The sentence was removed from the end of the paragraph. Owner's wording; ". so" written as ", so".
+**Files:** report/web/index.html, PROMPT_LOG.md; portfolio pages and assets (rebuilt).
+**Tests:** grep shows the sentence once, at the start of the paragraph.
+
+## Report site: components and game modes in the summary, 2026-12-13
+**Prompt:** "our components, a pico and motion sensor..." and add "We created multiple game modes where we can play against the computer, against each other, or on the same team."
+**Summary:** The paddle sentence now reads "...to sleekly fit our components, a Pico and motion sensor, to allow for an easy to handle paddle." The game modes sentence closes that paragraph. Owner's wording; "mutliple" fixed, "pico" capitalised.
+**Files:** report/web/index.html, PROMPT_LOG.md; portfolio pages and assets (rebuilt).
+**Tests:** grep shows both changes once.
+
+## Report site: Pico-vs-PC note removed from the introduction, 2026-12-13
+**Prompt:** Remove the "Why is the game on the Pico but the court on the PC? ..." text from the summary section.
+**Summary:** The note under the Timing/Force/Direction boxes is gone. The identical note at the end of Hardware/software tradeoffs is kept.
+**Files:** report/web/index.html, PROMPT_LOG.md; portfolio pages and assets (rebuilt).
+**Tests:** grep shows the note once, in the tradeoffs section.
+
+## Report site: hero "Meet" caption, 2026-12-13
+**Prompt:** "Meet Pico(l)-ball: pickleball game played with 3d custom paddle controllers"
+**Summary:** The hero's first scroll caption now reads "Meet Pico(l)-ball: pickleball game played with 3d custom paddle controllers" (owner's wording, verbatim).
+**Files:** report/web/index.html, PROMPT_LOG.md; portfolio pages and assets (rebuilt).
+**Tests:** grep shows the new caption once.
+
+## Report site: "Hits gated on recognition" text in things we tried, 2026-12-13
+**Prompt:** Somewhere in the things we tried that did not work: "Sometimes we'd swing a forehand right on time and the game would call it a smash. It felt wrong to lose the point over that. Now a wrong label can't cost us a hit. We use the stroke name only for feedback."
+**Summary:** This replaces the text of the existing "Hits gated on recognition" card, which told the same story ("A forehand that looked like a smash was rejected and lost the point. Hits now come from timing and force."). Owner's wording, verbatim.
+**Files:** report/web/index.html, PROMPT_LOG.md; portfolio pages and assets (rebuilt).
+**Tests:** grep shows the new text once.
+
+## Report site: "Design and code used from someone else" as a short list, 2026-12-13
+**Prompt:** Code and designs we used: "We started with what we learned in Lab 3 and used Mahony's filter to track tilt. We used dynamic time warping to compare swings at different speeds. We used the Pico SDK on the paddle, pySerial and pygame-ce on the computer, and CadQuery and trimesh for the paddle model." Or just a quick bullet list without much explanation.
+**Summary:** The five long bullets (C library, Python libraries, Lab 3, Mahony filter, DTW explanations) are replaced by six short ones in the owner's words: Lab 3, Mahony's filter [7], dynamic time warping [8], Pico SDK, pySerial and pygame-ce, CadQuery and trimesh. Licences stay in brackets because the copyright note links here.
+**Files:** report/web/index.html, PROMPT_LOG.md; portfolio pages and assets (rebuilt).
+**Tests:** The #borrowed anchor still exists; references [7] and [8] still listed.
+
+## Report site: "How we built each paddle" in hardware details, 2026-12-13
+**Prompt:** Add near the hardware details: "How we built each paddle. We wired the MPU-6050 to GP0 (SDA), GP1 (SCL), 3V3 OUT and GND. USB powers the paddle and carries the data. We didn't use Wi-Fi. To start, we keep the paddle still, point the thin edge at the screen and press R to set the forward direction."
+**Summary:** New h3 and paragraph at the top of "Hardware details: could someone else build this?", above the parts table and wiring diagram. Owner's wording, verbatim. Checked: the pins match the wiring diagram, and R is the recenter key in desktop/app.py.
+**Files:** report/web/index.html, PROMPT_LOG.md; portfolio pages and assets (rebuilt).
+**Tests:** Screenshot of the hardware block at 1440 px.
+
+## Report site: "Rebuild it" line removed, 2026-12-13
+**Prompt:** Remove "Rebuild it: wire as shown; print cad/paddle.stl + cad/paddle_lid.stl; build with tools/build_sdk.py (Pico SDK 2.2.0); flash with tools/deploy_sdk.py; run run_game.bat."
+**Summary:** The line under the hardware table and wiring diagram is gone.
+**Files:** report/web/index.html, PROMPT_LOG.md; portfolio pages and assets (rebuilt).
+**Tests:** grep finds no "Rebuild it" left.
+
+## Report site: wiring diagram footnote removed, 2026-12-13
+**Prompt:** Remove "I²C0 at 400 kHz · USB powers both boards" from the schematic diagram.
+**Summary:** The footnote is gone from both copies of the wiring diagram (Hardware details and Appendix C); each drawing was trimmed so no empty strip is left.
+**Files:** report/web/index.html, PROMPT_LOG.md; portfolio pages and assets (rebuilt).
+**Tests:** grep finds no copy of the footnote; screenshot of the diagram at 1440 px.
+
+## Report site: timing-the-hit item in what was tricky to write, 2026-12-13
+**Prompt:** What was tricky to program: "We only know when a swing was fastest after the paddle starts slowing down. If we used that later time, we'd penalize players who took longer to slow down. We save the time of peak speed and use it to judge the hit."
+**Summary:** Added as the first bullet, "Timing the hit:", in "What parts were tricky to write". Owner's wording, verbatim. Checked against firmware/sdk/motion.cpp: a swing carries peak_time separately from the later decision time.
+**Files:** report/web/index.html, PROMPT_LOG.md; portfolio pages and assets (rebuilt).
+**Tests:** grep shows the bullet once.
+
+## Report site: "How we used AI" paragraph, 2026-12-13
+**Prompt:** How we used AI: "We used Claude Code and OpenAI tools to help move the game to the Pico, write the computer interface, debug code, run tests and make the CAD scripts. ChatGPT also helped us write and edit the website, draw diagrams and plot our data. We checked the plots against our logs and found that the graphs and the final paddles used different sets of recordings."
+**Summary:** New h3 and paragraph open "Discussion of AI use", in the owner's words, verbatim. The "Tools" and "Did" bullets, which said the same thing, were removed; Checked by, How we worked with it, What stayed ours and Went wrong stay.
+**Files:** report/web/index.html, PROMPT_LOG.md; portfolio pages and assets (rebuilt).
+**Tests:** The AI section shows the paragraph and four bullets.
+
+## Report site: "Went wrong" AI bullet removed, 2026-12-13
+**Prompt:** Remove "Went wrong: pins and registers quoted from memory (now checked against the datasheet); an assistant substituted its own lid design. In both cases we caught it by checking against the datasheet or the CAD files and corrected it."
+**Summary:** The bullet is gone from Discussion of AI use; Checked by, How we worked with it and What stayed ours remain.
+**Files:** report/web/index.html, PROMPT_LOG.md; portfolio pages and assets (rebuilt).
+**Tests:** grep finds no "Went wrong" left.
