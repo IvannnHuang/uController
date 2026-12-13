@@ -48,6 +48,7 @@ figure.schem { max-width: 620px; margin-left: auto; margin-right: auto; } figure
 .chap::after { content: ""; position: absolute; right: -70px; top: 50%; width: clamp(180px, 26vw, 320px); aspect-ratio: 1; border-radius: 50%; transform: translateY(-50%);
   background: radial-gradient(circle, rgba(77,124,15,.55) 0 5px, transparent 6px) 0 0 / 34px 34px; opacity: .5; }
 .chap .wrap { position: relative; z-index: 1; }
+#hero + .chap { margin-top: 0; } /* band sits right under the hero photo */
 .chap-k { display: block; font: 700 13px var(--mono); letter-spacing: .18em; text-transform: uppercase; color: rgba(255,255,255,.85); }
 .chap strong { display: block; margin: 10px 0 0; max-width: 78%; font: 800 clamp(40px, 7.5vw, 92px)/1 var(--sans); letter-spacing: -.03em; color: #fff; }
 .chap-arrow { display: inline-block; margin-top: 18px; font: 700 34px/1 var(--sans); color: #fff; animation: chapbob 1.6s ease-in-out infinite; }

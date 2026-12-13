@@ -1772,3 +1772,21 @@ There are 462 spectators (was 177). The view rebuilds once per window size: abou
 **Summary:** index.html used to be a base page that build_submission.py rewrote into the report, so opening it never showed the bands, section menu, math, results or appendices. index.html is now the finished report, byte for byte the page that was being submitted. build_submission.py only copies index.html and the files it links to into the submission folder, zip and portfolio test page. submission.css moved next to index.html; tools/submission_math.html is removed (its content is in the page). The portfolio's picolball.html is now the same report (no opener videos, posters instead).
 **Files:** report/web/index.html, report/web/submission.css (moved from tools/), tools/build_submission.py, tools/publish_portfolio.py (docstring), tools/submission_math.html (removed), PROMPT_LOG.md; portfolio picolball.html and picolball_submission.html (rebuilt, not committed).
 **Tests:** index.html is identical to the submission folder's index.html. picolball_submission.html has 0 differing lines from the committed portfolio page. picolball.html matches picolball_submission.html apart from asset paths and the back link. `node --check report.js` passed; docs_check 0 problems.
+
+## Report site: lab photo as hero, opener removed, game mode captions removed, 2026-12-13
+**Prompt:** Make frame_paddle.jpg the hero banner; cut the whole Paddle/Swing/Duel/Lab scroll-through section and go straight to Project Introduction; remove the captions (e.g. "Solo: you against one CPU player.") above the game mode pills.
+**Summary:** The hero now shows frame_paddle.jpg (photo focus moved left so a phone still shows the court). The opener story is gone, with its JS and CSS; the page goes from the hero to the Project Introduction band. The six game mode pills have empty captions; the mode card beside the court is unchanged.
+**Files:** report/web/index.html, report/web/report.css, report/web/report.js, PROMPT_LOG.md; portfolio pages and assets (rebuilt).
+**Tests:** `node --check report.js` passed. Screenshots of the hero at 1440 px and in a 390 px phone frame, and of the game modes at both sizes.
+
+## Report site: no gap under the hero, calmer rally panel, block diagram labels stay in their boxes, 2026-12-13
+**Prompt:** Remove the white space between the hero photo and the Project Introduction band; make the one live rally section easier on the eyes; make sure no text spills out of the blocks on the block diagram.
+**Summary:** The first band after the hero has no top margin. Rally panel: the code file line under the snippet was unstyled (body-size text); it is now a small grey mono line. The panel has more room between its parts, idle steps are fainter, and the key sits closer to the lists. Block diagram: labels were shrunk to fit using getComputedStyle, which Chrome reports zoomed for SVG text when the page is zoomed, so shrunk labels came out about 1.33x too wide (the owner's screenshot). The fit now starts from fixed base sizes and measures the drawn text.
+**Files:** report/web/report.css, report/web/report.js, report/web/submission.css, PROMPT_LOG.md; portfolio pages and assets (rebuilt).
+**Tests:** `node --check report.js` passed. Hero-to-band gap measured 0 px in headless Chrome. Screenshots: rally at 1440 px, block diagram at 1440 px with 133% CSS zoom and in a 390 px phone frame; all labels inside their boxes. The page-zoom case itself was not reproduced headless.
+
+## Report site: swing-to-shot captions removed, 2026-12-13
+**Prompt:** In "From swing to shot", remove the scroll captions above the Ready/Takeaway/Forward pills (e.g. "Hold the paddle ready, thin edge toward the screen."); they repeat the panel text.
+**Summary:** The six pills in the swing-to-shot story have empty captions. The READY/step readout and its line beside the dial are unchanged.
+**Files:** report/web/index.html, PROMPT_LOG.md; portfolio pages and assets (rebuilt).
+**Tests:** Screenshot of the section at 1440 px: no caption above the pills.

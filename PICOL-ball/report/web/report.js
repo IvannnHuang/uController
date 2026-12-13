@@ -86,21 +86,6 @@
     }
   });
 
-  // ---------- opener: lines replace each other while tiles slide in ----------
-  story("opener", {
-    update: function (p) {
-      var lines = $$("#opener .line"), cur = Math.min(lines.length - 1, Math.floor(p * lines.length));
-      lines.forEach(function (l, i) { l.classList.toggle("on", i === cur); });
-      var at = [0.02, 0.22, 0.47, 0.55, 0.72, 0.8];
-      $$("#opener .tile").forEach(function (t, i) {
-        var show = p >= at[i];
-        t.classList.toggle("in", show);
-        var v = $("video", t);
-        if (v && show && !v.dataset.on) startVideo(v);
-      });
-    }
-  });
-
   // ---------- swing: a 2D sketch plays each stroke and the ball flies ----------
   // Paddle angles: 0 = pointing up, clockwise positive. Top views have the net on the right.
   var STROKES = [
@@ -262,13 +247,17 @@
     return parts;
   }
   // Shrink any node label wider than its box (keeps 10 px padding each side).
+  // Sizes come from fixed bases, not getComputedStyle: with page zoom Chrome reports
+  // a zoomed size for SVG text, which made shrunk labels 1.33x too wide at 133%.
   function fitFlow(parts) {
+    var tall = parts.name === "tall", base = { "fn-t": tall ? 17 : 19, "fn-s": tall ? 11 : 12.5 };
     parts.nodes.forEach(function (g, i) {
       var w = parts.room[i];
       g.querySelectorAll("text").forEach(function (t) {
-        t.style.fontSize = "";
+        var b = base[t.getAttribute("class")];
+        t.style.fontSize = b + "px";
         var len = t.getComputedTextLength();
-        if (len > w) t.style.fontSize = (parseFloat(getComputedStyle(t).fontSize) * w / len).toFixed(2) + "px";
+        if (len > w) t.style.fontSize = (b * w / len).toFixed(2) + "px";
       });
     });
   }
