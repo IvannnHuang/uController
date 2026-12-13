@@ -1874,3 +1874,27 @@ There are 462 spectators (was 177). The view rebuilds once per window size: abou
 **Summary:** The bullet is gone from Discussion of AI use; Checked by, How we worked with it and What stayed ours remain.
 **Files:** report/web/index.html, PROMPT_LOG.md; portfolio pages and assets (rebuilt).
 **Tests:** grep finds no "Went wrong" left.
+
+## Report site: Results of the design rewritten in the owner's words, 2026-12-13
+**Prompt:** Pasted text for Results of the design: Test setup and data; Speed and missed readings; How well did we recognize swings?; Safety; Who tried it?
+**Summary:** Each rubric label (Test data; Speed of execution; Accuracy; How we enforced safety; Usability by us and other people) now has the owner's heading as an h3 and the owner's paragraph, verbatim, in place of the old bullets. The results table and the recorded swing shapes story stay. Removed with the old bullets: worst-update/benchmark note, software tests (168 tests, 600-frame run, C vs Python match), how we measured (monitor script, no oscilloscope), PC draws 50 ms behind, one-loop concurrency, swing-to-screen delay not measured, DTW 28/5/0 detail, 5 ms timing resolution, low-voltage safety, USB reconnect, and the usability bullets (auto-move, EARLY/LATE/SAVED, two-key setup, modes menu).
+**Files:** report/web/index.html, PROMPT_LOG.md; portfolio pages and assets (rebuilt).
+**Tests:** Anchors #testdata, #speed, #accuracy, #safety, #usability still exist; screenshot of the results section at 1440 px.
+
+## Report site: table row relabelled; patents text in the owner's words, 2026-12-13
+**Prompt:** Relabel the table row to match "the table only counts gaps over 20 ms"; Patents, copyrights and trademarks: "We wrote our own pickleball rules and scoring code. We didn't use Nintendo's game code or artwork in the game. We didn't do a patent search."
+**Summary:** The results table row now reads "Late game updates (gaps over 20 ms)"; numbers unchanged. The Patents, copyrights and trademarks section is now the owner's paragraph, verbatim, in place of the Patents/Copyrights/Trademarks bullets (motion-game patents note, own-code and licences note with the Wii screenshot credit, trademark notes for Raspberry Pi, MPU-6050, Wii Sports and USA Pickleball). The Wii screenshot keeps its own © Nintendo caption.
+**Files:** report/web/index.html, PROMPT_LOG.md; portfolio pages and assets (rebuilt).
+**Tests:** grep shows the new row label once and the new paragraph in #patents.
+
+## Report site: patents section back to bold Patents/Copyrights/Trademarks bullets, 2026-12-13
+**Prompt:** Bring back the bold Patents, Copyrights and Trademarks labels, but use our words.
+**Summary:** The owner's three sentences are split under the bold labels: Patents: "We didn't do a patent search." Copyrights: "We wrote our own pickleball rules and scoring code." Trademarks: "We didn't use Nintendo's game code or artwork in the game."
+**Files:** report/web/index.html, PROMPT_LOG.md; portfolio pages and assets (rebuilt).
+**Tests:** The #patents section shows the three bullets.
+
+## Report site: own 3D model under Copyrights, 2026-12-13
+**Prompt:** "we created our own 3D model, for this section" (Patents, copyrights and trademarks).
+**Summary:** The Copyrights bullet now reads "We wrote our own pickleball rules and scoring code. We created our own 3D model." Owner's wording, capitalised.
+**Files:** report/web/index.html, PROMPT_LOG.md; portfolio pages and assets (rebuilt).
+**Tests:** grep shows the bullet once.

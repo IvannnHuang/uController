@@ -372,9 +372,9 @@
 <section class="section" id="patents">
   <div class="wrap">
     <ul class="tight">
-      <li><b>Patents:</b> motion-controlled sports games and motion-sensing controllers are established commercial products, and patents exist in this area. We did not do a formal patent search. Pico(l)-ball uses no hardware, code, art or sound from those products.</li>
-      <li><b>Copyrights:</b> all code, the paddle model, the graphics and this site are our own, except the open-source libraries listed under <a href="#borrowed">code and designs from others</a>, used under their licences, and the Wii Sports screenshot in the rationale (© Nintendo, shown for reference).</li>
-      <li><b>Trademarks:</b> Raspberry Pi and Pico are trademarks of Raspberry Pi Ltd, and MPU-6050 is a TDK InvenSense part name; we use them only to name the parts we bought. Wii Sports is a trademark of Nintendo; we name it only as our inspiration. "Pickleball" is the name of the sport; court sizes and rules come from the public USA Pickleball rulebook.</li>
+      <li><b>Patents:</b> We didn’t do a patent search.</li>
+      <li><b>Copyrights:</b> We wrote our own pickleball rules and scoring code. We created our own 3D model.</li>
+      <li><b>Trademarks:</b> We didn’t use Nintendo’s game code or artwork in the game.</li>
     </ul>
   </div>
 </section>
@@ -560,32 +560,23 @@
     <h2>How it <span>performed</span>.</h2>
     <div id="testdata">    <p class="kick rubk">Test data</p>
 </div>
+    <h3>Test setup and data</h3>
+    <p>We tested both paddles for 60 seconds. The sensors were real, but the test program supplied the swings. The first paddle averaged 199.66 readings per second and missed one reading. The second averaged 200.38 and missed none. Neither had an I²C error.</p>
     <div class="tablewrap"><table>
       <tr><th>Test (on the Pico boards)</th><th>Paddle 1</th><th>Paddle 2</th></tr>
       <tr><td>Sensor readings per second over 60 s, game running (goal 200)</td><td class="num">199.66</td><td class="num">200.38</td></tr>
       <tr><td>Missed readings in those 60 s (about 12,000 each)</td><td class="num">1</td><td class="num">0</td></tr>
       <tr><td>Failed I²C sensor reads</td><td class="num">0</td><td class="num">0</td></tr>
-      <tr><td>Late game updates (100 per second)</td><td class="num">0</td><td class="num">0</td></tr>
+      <tr><td>Late game updates (gaps over 20 ms)</td><td class="num">0</td><td class="num">0</td></tr>
     </table></div>
-    <ul class="tight">
-      <li><b>Worst game update</b> (final firmware, on the board): 5.7 ms with one ball and 6.0 ms with two, inside the 10 ms budget. In that heavier benchmark 2 to 3 sensor readings were missed per 10 s, so contact prediction is the next thing to make cheaper.</li>
-      <li><b>Software tests:</b> 168 automated tests pass, plus a 600-frame simulated game in all four modes. The C firmware engine and the Python desktop engine give the same ball path in every mode.</li>
-      <li><b>How we measured:</b> both boards, each with a real MPU-6050, ran for 60 s while our USB monitor (<code>tools/monitor_sdk.py --benchmark</code>) read the boards' own counters; the swings were computer-generated. We did not capture oscilloscope traces.</li>
-    </ul>
     <div id="speed">    <p class="kick rubk">Speed of execution: hesitation, flicker, interactiveness, concurrency</p>
 </div>
-    <ul class="tight">
-      <li>The sensor is read every 5 ms, the game updates every 10 ms, and the PC gets a snapshot every 50 ms. The PC draws 50 ms behind and blends between snapshots, so motion looks smooth instead of jumping every 50 ms.</li>
-      <li>Concurrency on one loop: three clocks share it, Dynamic Time Warping is spread out (one recording per pass), and USB output never blocks, so a slow PC cannot stall sampling.</li>
-      <li>Swing-to-screen delay has not been measured with video yet; the timing window is shifted 50 ms to allow for screen lag.</li>
-    </ul>
+    <h3>Speed and missed readings</h3>
+    <p>The Pico reads the sensor every 5 ms, updates the game every 10 ms and sends the computer 20 updates per second. In doubles, the longest game update took 5.7 ms with one ball and 6.0 ms with two. Both could delay a sensor reading. The table only counts gaps over 20 ms, so a zero doesn’t mean every update was on time.</p>
     <div id="accuracy">    <p class="kick rubk">Accuracy</p>
 </div>
-    <ul class="tight">
-      <li>Swing direction picked the right stroke for <b>60 of 64</b> recorded swings. These recordings also set the thresholds, so this is not an independent test.</li>
-      <li>Matching swings with Dynamic Time Warping on the first 33 recordings (leave one out): 28 correct, 5 unknown, none mistaken for a different stroke.</li>
-      <li>Timing resolution is 5 ms (one sample), well inside the ±70 ms PERFECT window.</li>
-    </ul>
+    <h3>How well did we recognize swings?</h3>
+    <p>Our direction check got 60 of 64 swings right. We used those same swings to set the cutoffs. For the stroke labels, we left out one recording at a time and compared it with the rest. We went from 28 correct out of 33 to 33 out of 33, but the game also counted three extra swings as we brought the paddle back, up from one. The graphs show those 33 recordings. The final paddles used 51.</p>
   </div>
 </section>
 <!-- STROKES -->
@@ -614,18 +605,12 @@
   <div class="wrap">
     <div id="safety">    <p class="kick rubk">How we enforced safety</p>
 </div>
-    <ul class="tight">
-      <li>Low voltage only: USB bus power (5 V) and 3.3 V logic, no battery to overheat.</li>
-      <li>The electronics sit under the paddle's closed, hot-glued lid, and the grip is rounded.</li>
-      <li>The USB cable tethers the paddle, so players stand apart and swing in a clear area; if the USB link drops, the screen asks you to reconnect and the PC retries every second.</li>
-    </ul>
+    <h3>Safety</h3>
+    <p>We secured the boards inside the grips and covered them with lids. We left slack in both USB cables and made sure we had room to swing without hitting each other.</p>
     <div id="usability">    <p class="kick rubk">Usability by us and other people</p>
 </div>
-    <ul class="tight">
-      <li>The paddle moves to the ball by itself, so a player only times the swing.</li>
-      <li>Early or late swings still return the ball (EARLY/LATE, SAVED!), serves wait until you swing, and the ball starts slow and speeds up during a rally.</li>
-      <li>Setup is two keys: hold still to calibrate, press R to recenter. One or two players, with a menu for solo, versus and 2v2.</li>
-    </ul>
+    <h3>Who tried it?</h3>
+    <p>We tuned the game using our own swings, so we wanted to see if anyone else could play it. At the demo, we handed the paddles to other people and watched them return the ball several times in a row.</p>
   </div>
 </section>
 
