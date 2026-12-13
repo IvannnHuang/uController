@@ -1,8 +1,8 @@
 # Final report requirements
 
 > **Summary:** ECE5730 final report sections, the two required permission sentences and the web submission procedure, copied from the course instructions (2026-12-04).
-> **Status:** Draft site in [report/web/](../../report/web/index.html); see [report/README.md](../../report/README.md). **Parent:** [PLAN](../PLAN.md).
-> **Next:** Fill the TODO markers in the draft, add team netids, then package with `tools/package_report.py`.
+> **Status:** Final site in [report/web/index.html](../../report/web/index.html); see [report/README.md](../../report/README.md). **Parent:** [PLAN](../PLAN.md).
+> **Next:** Finish the wording edits, then package with `tools/build_submission.py`.
 
 ## Group decisions
 
@@ -67,4 +67,4 @@ You may omit specific sections that are not relevant to the project.
 6. Open it on a partner's computer and on as many operating systems as possible to check rendering.
 7. Upload it to the Cornell Box link Hunter provides.
 
-`tools/package_report.py <netids>` checks items 2–4 and builds the ZIP; items 6–7 stay manual.
+`tools/build_submission.py` checks the file names, builds the folder and the ZIP in `report/submission/`. Items 6–7 stay manual.
