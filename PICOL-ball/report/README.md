@@ -38,7 +38,7 @@ Every zip holds one flat folder named `zk67_adl94_qh229` (no subfolders) with `i
 
 ## Rules the page must keep
 
-- No videos and nothing loaded from the internet (the build checks for videos).
+- No video files (the build checks this). The only thing loaded from the internet is the YouTube gameplay video in the Video section. YouTube often refuses to play it when the page is opened straight from disk, so check it on the portfolio page or a local web server. The "Watch it on YouTube" link under it always works.
 - All files sit in one folder next to `index.html`, with no subfolders, and every name uses only letters, digits and underscores, plus one extension (course rules; the build checks this).
 - It must work opened straight from disk: classic scripts only, no `fetch()` and no modules.
 - It must work on phones.

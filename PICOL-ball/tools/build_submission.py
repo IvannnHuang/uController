@@ -161,7 +161,7 @@ class Plain(HTMLParser):
     DROP_TAGS = {"script", "style", "link", "header"}
     DROP_CLASS = {"hint", "bar", "pills", "caption", "chap-arrow", "hero-shade", "emoji", "lanekey", "chap-k"}
     KEEP_ATTR = {"id", "href", "src", "alt", "colspan", "rowspan", "open", "width", "height", "loading",
-                 "lang", "charset", "name", "content"}
+                 "lang", "charset", "name", "content", "title", "frameborder", "allow", "referrerpolicy", "allowfullscreen"}
     VOID = {"img", "br", "hr", "meta", "link", "input", "source", "wbr"}
     RENAME = {"h2": "h3", "h3": "h4", "strong": "b"}
 

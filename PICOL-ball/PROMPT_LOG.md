@@ -2007,3 +2007,15 @@ There are 462 spectators (was 177). The view rebuilds once per window size: abou
 **Files:** report/web/* (moved back), report/web/index.html, report/web/report.js, report/web/report.css, tools/build_submission.py, tools/report_assets.py, tools/report_media.py, report/README.md, report/STRUCTURE.md, report/EDITING_NOTES.md, AGENTS.md, docs/log/2026-12.md, PROMPT_LOG.md; portfolio pages and assets (rebuilt).
 **Tests:** node --check report.js ok. Build: full 7 files 0.4 MB zip, nojs 51 files 3.7 MB, basic 48 files 3.6 MB; no subfolders anywhere; every zip entry is zk67_adl94_qh229/<file>. Link check on all three pages: no missing or wrong-case files, no absolute links, no bad names, no unused files. The JavaScript page and picolball.html still draw the block diagram and stroke chart. Screenshots: rally on desktop and 390 px phone, and a no-JS rally picture, all without the code card.
 
+## Report site: Video band with the YouTube gameplay video, 2026-12-14
+**Prompt:** Create a new section with its own blue banner called Video, right after the Introduction, that embeds the YouTube gameplay video (embed code for fywcz-s1m6Y given).
+**Summary:** New band "Video" (#reqV) and section (#video) between the Introduction and High level design, with the YouTube iframe (the share-tracking "si" parameter dropped from the link) at full content width (16:9, up to 900 px) and a "Watch it on YouTube" link under it, which also covers the case where YouTube refuses to play a page opened from disk. The top bar has a Video link. The no-JavaScript and plain HTML versions keep the iframe (the plain version's parser now keeps iframe attributes). Docs: report/README.md rule on internet content, STRUCTURE.md rows 4-5 and the nav, EDITING_NOTES.md.
+**Files:** report/web/index.html, report/web/report.css, report/web/basic.css, tools/build_submission.py, report/README.md, report/STRUCTURE.md, report/EDITING_NOTES.md, PROMPT_LOG.md; portfolio pages (rebuilt).
+**Tests:** Build ok; the iframe is in all three versions. Screenshot over a local web server: the band, the embedded player with the video's poster, and the link.
+
+
+## Report site: AI disclosure reworded, 2026-12-14
+**Prompt:** Reword the AI disclosure line (it still mentioned WebGL code and video conversion).
+**Summary:** The footer note now says Claude helped with "the layout, the scroll-driven animations and diagrams, preparing the photos, the backup versions of this page, and the text." The rest of the note is unchanged.
+**Files:** report/web/index.html, PROMPT_LOG.md; portfolio pages (rebuilt).
+**Tests:** grep finds no "WebGL" left in the page; build ok.

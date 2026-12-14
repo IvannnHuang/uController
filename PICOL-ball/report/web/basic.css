@@ -2,6 +2,7 @@
    The build puts these lines inside the page itself, so that copy is one HTML file plus pictures. */
 body { max-width: 880px; margin: 0 auto; padding: 0 16px 40px; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; line-height: 1.5; color: #111; }
 img { max-width: 100%; height: auto; }
+iframe { display: block; max-width: 100%; }
 svg { max-width: min(100%, 640px); height: auto; }
 table { border-collapse: collapse; }
 th, td { border: 1px solid #ccc; padding: 4px 8px; text-align: left; vertical-align: top; }

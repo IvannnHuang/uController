@@ -70,6 +70,7 @@
 - Made the report easy to find: rewrote `report/README.md`, added pointers in the project README and AGENTS.md, and wrote this file and [STRUCTURE.md](STRUCTURE.md) (7c5fb1b).
 - Backups for a finicky course site: the build now also makes a no-JavaScript version (each scroll story as still pictures, one per step) and a plain HTML version, each with its own zip. The page files were briefly moved into css/js/img folders, then put back in one flat folder because the course rules ask for one directory. Portfolio: `picolball.html` is the full version again, `picolball_submission.html` the no-JavaScript one.
 - Removed the code card from the live rally panel (both the scroll version and the still pictures).
+- New Video band and section after the Introduction with the YouTube gameplay video, and a Video link in the top bar.
 
 ## Open choices
 
@@ -741,3 +742,9 @@ Copied from the session transcript, typos included. Screenshot-only messages are
 > [screenshot of the rally's "One loop, three clocks" code card] resume wehre you left off
 >
 > and also please dont show teh code fro this part lowkey in teh screnshot so i guess oyu have to edit bothte nojs and the js version
+
+**94.** 2026-12-14 00:29 UTC
+
+> hmmm actualyl i want to createa a new section with its own blue banner called video that just embedded a outueb video of the actualy gampelay for our proejct that is foudn right after thr instrtocudction section here sit eh youtueb link:
+>
+> [YouTube embed code for https://www.youtube.com/embed/fywcz-s1m6Y]
