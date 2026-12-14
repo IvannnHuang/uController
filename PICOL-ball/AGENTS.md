@@ -58,7 +58,7 @@ Single source of rules for every agent (`CLAUDE.md` -> `@AGENTS.md`). Read `docs
 | `desktop/` | PC game: protocol, fusion, swing, sources, `game/` (physics, shots, match), render, app |
 | `tests/` | unittest suite (no hardware needed) |
 | `cad/` | Paddle handle CAD (build123d source, STEP, STL) |
-| `report/web/index.html` | **The final report website** (one page, opens directly). Edit it there; `tools/build_submission.py` packages it. Read `report/README.md` first. |
+| `report/web/index.html` | **The final report website** (one page, opens directly; all its files sit next to it). Edit it there; `tools/build_submission.py` packages it, with no-JavaScript and plain HTML backups. Read `report/README.md` first. |
 | `logs/` | Recorded IMU captures (git-ignored) |
 
 ## Decisions (detail in docs/PLAN.md)

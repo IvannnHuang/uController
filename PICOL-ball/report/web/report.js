@@ -333,36 +333,16 @@
     return lo;
   }
   var RSTEPS = [
-    { k: ["imu", "fuse", "physics", "send", "recv", "draw"], c: [0, 1, 2], title: "One loop, three clocks",
-      code: "if (now >= game_at + 1000000 / DEVICE_GAME_HZ) {\n    uint64_t start = time_us_64();\n    float dt = (now - game_at) / 1e6f;\n    if (dt > .02f)\n        ++game_overruns;\n    game_at = now;",
-      file: "firmware/sdk/main.c · main loop (sensor read at 200 Hz, game at 100 Hz)" },
-    { k: ["cpu", "physics"], c: [1], title: "CPU aims its shot",
-      code: "target = {x, uniform(-7.4f, -4), 0};\napex = uniform(1.6f, 2.6f);\n...\nVec solve_launch(Vec pos, Vec target, float apex, float gravity) {\n    apex = fmaxf(apex, pos.z + .05f);\n    float vz = sqrtf(2 * gravity * (apex - pos.z));",
-      file: "firmware/sdk/game.c · ai_shot, solve_launch" },
-    { k: ["predict"], c: [1], title: "Predict the contact point",
-      code: "while (time < CONTACT_PREDICTION_S) {\n    Vec previous = ball.pos;\n    Collision event = ball_step(ball, PHYSICS_DT);\n    time += PHYSICS_DT;\n    ...\n    if (bounced && (time >= latest_ideal || (ball.vel.z <= 0 &&\n                    ball.pos.z <= CONTACT_Z) || ...))\n        return {true, time, ball.pos};",
-      file: "firmware/sdk/game.c · plan_contact" },
-    { k: ["move", "physics"], c: [1], title: "Slide the paddle there",
-      code: "goal = (follow ? ball.pos : contact.pos) -\n       Vec{0, BALL_R + PADDLE_DRAW_HALF_DEPTH, 0};\n...\nfloat step = flash > CONTACT_RECOVERY_S ? 0 : speed * dt;\npaddle = {toward(paddle.x, goal.x, step), toward(paddle.y, goal.y, step),\n          toward(paddle.z, goal.z, step)};",
-      file: "firmware/sdk/game.c · move_paddle" },
-    { k: ["physics", "rules", "move"], c: [1], title: "Gravity and the net",
-      code: "if (!ball.rolling)\n    vel.z -= ball.gravity * dt;\nVec next = pos + vel * dt;\nif ((pos.y < 0) != (next.y < 0) && fabsf(pos.x) < NET_POST_X) {\n    ...\n    if (z - BALL_R < net_height(x)) {\n        event.net = true;",
-      file: "firmware/sdk/game.c · ball_step" },
-    { k: ["physics", "rules"], c: [1], title: "Bounce",
-      code: "if (next.z < BALL_R && vel.z < 0) {\n    next.z = BALL_R;\n    event.bounce = true;\n    event.position = next;\n    vel.z = -vel.z * RESTITUTION;\n    vel.x *= BOUNCE_FRICTION;\n    vel.y *= BOUNCE_FRICTION;",
-      file: "firmware/sdk/game.c · ball_step" },
-    { k: ["imu", "fuse", "detect"], c: [0], title: "Find the forward swing",
-      code: "if (!track.active) {\n    if (now < swing_refractory || magnitude < SWING_START_DPS)\n        return {};\n    ...\nif (magnitude > track.peak) {\n    track.peak = magnitude;\n    track.peak_time = now;\n...\nif (magnitude >= track.peak * SWING_END_FRACTION &&\n    now - track.start < SWING_MAX_S)\n    return {};",
-      file: "firmware/sdk/motion.c · detect" },
-    { k: ["rules", "physics"], c: [1], title: "Grade the timing, launch the return",
-      code: "for (int i = 0; i < buffered; ++i) {\n    float offset = buffer[i].time - target;\n    if (offset >= -early_limit() && offset <= late_limit() &&\n        buffer[i].peak >= strongest * SWING_PREFER_RATIO)\n        pick = i;\n}\n...\npending = buffer[pick];\nerror = offset;",
-      file: "firmware/sdk/game.c · choose" },
-    { k: ["send", "recv", "interp", "draw", "sound"], c: [2], title: "Draw it on the PC (Python)",
-      code: "display_now = now + host - last_received - C.DEVICE_INTERPOLATION_S\nfraction = (display_now - previous_now) / max(.001, now - previous_now)\nrenderer.draw(interpolate(previous_match, match, fraction),\n              paddle, display_now, debug)",
-      file: "desktop/device.py · _run_display (sounds: desktop/audio.py)" },
-    { k: ["cpu", "predict", "move", "physics"], c: [1], title: "The CPU does the same",
-      code: "ai_goal = contact.pos;\nif (ai_miss)\n    ai_goal.x += copysignf(AI_REACH * 1.6f,\n                               ai_goal.x == 0 ? 1.0f : ai_goal.x);\n...\nai.x = toward(ai.x, ai_goal.x, AI_SPEED * dt);\nai.y = toward(ai.y, ai_goal.y, AI_SPEED * dt);",
-      file: "firmware/sdk/game.c · move_cpu" }];
+    { k: ["imu", "fuse", "physics", "send", "recv", "draw"], c: [0, 1, 2] },
+    { k: ["cpu", "physics"], c: [1] },
+    { k: ["predict"], c: [1] },
+    { k: ["move", "physics"], c: [1] },
+    { k: ["physics", "rules", "move"], c: [1] },
+    { k: ["physics", "rules"], c: [1] },
+    { k: ["imu", "fuse", "detect"], c: [0] },
+    { k: ["rules", "physics"], c: [1] },
+    { k: ["send", "recv", "interp", "draw", "sound"], c: [2] },
+    { k: ["cpu", "predict", "move", "physics"], c: [1] }];
   // Simulated-time range [from, to] covered by each step.
   function rTimes() {
     var b = RALLY.s1.bounce.t, c = RALLY.s1.end, e = RALLY.s2.end;
@@ -506,7 +486,6 @@
       // side panel
       $$("#rally .lanes2 li").forEach(function (li) { li.classList.toggle("on", st.k.indexOf(li.dataset.k) >= 0); });
       $$("#rally .clocks span").forEach(function (sp) { sp.classList.toggle("on", st.c.indexOf(+sp.dataset.c) >= 0); });
-      $("#rcodeT").textContent = st.title; $("#rcodeC").textContent = st.code; $("#rcodeF").textContent = st.file;
     }
   });
 

@@ -1,7 +1,7 @@
 # Report page structure
 
 > **Summary:** The order and parts of `report/web/index.html`, the final report website, as of 2026-12-13. Use it to find where a piece of text lives before editing.
-> **Status:** Matches commit 636ed4c plus the docs-only commit after it. **Parent:** [report README](README.md).
+> **Status:** Matches commit 7c5fb1b plus the backup versions after it. **Parent:** [report README](README.md).
 > **Next:** Update this outline when a section is added, moved or removed.
 
 ## How the page is built
@@ -24,7 +24,7 @@
 | 5 | Rationale | `#hld` | Label: Rationale and sources of the project idea. Owner paragraph and the Wii Sports tennis screenshot. |
 | 6 | **Band: Logical structure** | `#logic` | |
 | 7 | Game modes (story) | `#modes` | Top view of the court. Pills: Solo, Versus, 2v2, Two balls, Net play, Venue. No captions. |
-| 8 | One live rally (story) | `#rally` | Side and top view of a simulated rally, Pico and PC task lists, the three clocks and a code card. Pills: Clocks, CPU shot, Predict, Auto-move, Flight, Bounce, Swing, Hit, To screen, CPU reply. |
+| 8 | One live rally (story) | `#rally` | Side and top view of a simulated rally, Pico and PC task lists and the three clocks (no code card, removed at the owner's request). Pills: Clocks, CPU shot, Predict, Auto-move, Flight, Bounce, Swing, Hit, To screen, CPU reply. |
 | 9 | The four strokes (story) | `#swing` | A 2D paddle plays each stroke. Pills: Forehand, Backhand, Smash, Dink. |
 | 10 | Block diagram (story) | `#pipeline` | "Wrist to court, every 5 ms." Pico and PC lanes with pictogram blocks. Pills: Sense, Fuse, Detect, Hit, Play, Render, Two paddles, Match, Train. |
 | 11 | **Band: Background math** | `#bgmath` | |
@@ -52,6 +52,7 @@
 
 - Each story's drawing is built in `report.js`, in a `story("<id>", …)` block. The pill steps (`data-at`) and captions are in `index.html`.
 - Block diagram texts: `FLOW_NODES` and the step cards in `report.js`. Labels shrink to fit their box (`fitFlow`).
-- Rally code cards: the rally steps list in `report.js`.
+- Rally steps (which tasks and clocks light up): `RSTEPS` in `report.js`.
 - Swing shapes data: `stroke_data.js`, made by `tools/report_assets.py`.
 - The same wiring drawing appears twice (hardware section and Appendix C). Change both.
+- The no-JavaScript and plain HTML versions show each story as still pictures, taken 80% of the way through each step. Picture sizes and exceptions are `SHOT_SIZE` and `SHOT_AT` in `tools/build_submission.py`. The step captions come from the pills' `data-caption`.

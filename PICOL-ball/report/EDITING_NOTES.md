@@ -1,7 +1,7 @@
 # Report website: editing notes (Dec 11-13, 2026)
 
 > **Summary:** What the owner (Zarif) asked for while building the final report website with Claude Code, what the owner liked and disliked, what worked and what failed, and what was changed. Read this before editing `report/web/index.html` so new edits follow the same taste.
-> **Status:** Covers the Claude Code session of 2026-12-11 to 2026-12-13, up to commit 636ed4c. **Parent:** [report README](README.md). Page outline: [STRUCTURE.md](STRUCTURE.md). Every change set is also logged in [PROMPT_LOG.md](../PROMPT_LOG.md).
+> **Status:** Covers the Claude Code session of 2026-12-11 to 2026-12-13, up to the backup versions after commit 7c5fb1b. **Parent:** [report README](README.md). Page outline: [STRUCTURE.md](STRUCTURE.md). Every change set is also logged in [PROMPT_LOG.md](../PROMPT_LOG.md).
 > **Next:** Keep polishing `index.html` section by section in the owner's words.
 
 ## How the owner works
@@ -40,7 +40,7 @@
 
 ## What worked
 
-- Editing `index.html` directly and treating it as the finished page. `tools/build_submission.py` only copies it and the files it links to into `report/submission/zk67_adl94_qh229/`, zips it and writes `picolball_submission.html` in the portfolio.
+- Editing `index.html` directly and treating it as the finished page. `tools/build_submission.py` copies it and the files it links to into `report/submission/zk67_adl94_qh229/`, makes the no-JavaScript and plain HTML backups from it, zips all three and writes the portfolio pages.
 - One PROMPT_LOG entry per change set, `python3 -I tools/docs_check.py`, a headless Chrome screenshot of the changed part (desktop and a 390 px phone frame), then the build.
 - Checking facts against the code before writing them (pins, the R recenter key, peak-time judging in `firmware/sdk/motion.cpp`).
 - Searching the whole page before an edit: some text appears twice (the Pico-vs-PC note, the wiring drawing in the hardware section and Appendix C).
@@ -67,11 +67,13 @@
 - Results and Patents in the owner's words (a929a21).
 - Shorter serial bullets, example messages captioned, no semicolons, math explanations removed, one Appendix link, trims (72e093f).
 - Stroke test table. Removed unused MP4s, Ivan's html and its folder, `tools/publish_portfolio.py`, and the portfolio's `picolball.html` (636ed4c).
-- Made the report easy to find: rewrote `report/README.md`, added pointers in the project README and AGENTS.md, and wrote this file and [STRUCTURE.md](STRUCTURE.md).
+- Made the report easy to find: rewrote `report/README.md`, added pointers in the project README and AGENTS.md, and wrote this file and [STRUCTURE.md](STRUCTURE.md) (7c5fb1b).
+- Backups for a finicky course site: the build now also makes a no-JavaScript version (each scroll story as still pictures, one per step) and a plain HTML version, each with its own zip. The page files were briefly moved into css/js/img folders, then put back in one flat folder because the course rules ask for one directory. Portfolio: `picolball.html` is the full version again, `picolball_submission.html` the no-JavaScript one.
+- Removed the code card from the live rally panel (both the scroll version and the still pictures).
 
 ## Open choices
 
-- `picolball_submission.html` still has a "noindex" tag, so search engines skip it. It is now the only Pico(l)-ball page on the portfolio.
+- `picolball.html` and `picolball_submission.html` both have a "noindex" tag, so search engines skip them.
 - Seven older photos in `report/web/` are unused (see the report README).
 - `tools/package_report.py` is an older packager that `build_submission.py` replaced.
 - Math cards 3 and 5 no longer state the exact timing zones and stroke angles in text.
@@ -718,3 +720,24 @@ Copied from the session transcript, typos included. Screenshot-only messages are
 
 > yes commit and push and please write down in some markdown exacty what i've been prompting what's been working what i really like , what didn't work what i didnt' liek what i've been prompted hwat oyuv'e been doing. and also the overall structure of the webapge into amakrdown. you may have already started a markdown regarding this i forget
 
+**90.** 2026-12-13 23:51 UTC
+
+> okay one more safety mesasure. i realize the dpeloyment might be finiky for ym school esties. for thsi reason, i woudl liek to have. new copy of the webstie submission, but this time with no javascript whatsoever, make it easier to deploy as a back up.
+>
+> on totp of the hat, make sure that the picolball.html on the zakrim28 repo si teh javascript version and the picolball_submission.html is the non javascript version fot eh website after youve gona aahed ands cretae d nojs version fot e website.
+>
+> if possibel coudl you make a very bare bones html only version fo teh webstie?
+
+**91.** 2026-12-13 23:57 UTC
+
+> resume what you were doing. and please alog rainize the assets into thei according folder fliek an img folder adn a css folder and a js folder for the submission basically
+
+**92.** 2026-12-14 00:11 UTC
+
+> [screenshot of the course's "Report submission procedure"] also oops! i guess we are supposed to keep all of our webstie files in one directroy not searpte folders my bad
+
+**93.** 2026-12-14 00:20 UTC
+
+> [screenshot of the rally's "One loop, three clocks" code card] resume wehre you left off
+>
+> and also please dont show teh code fro this part lowkey in teh screnshot so i guess oyu have to edit bothte nojs and the js version

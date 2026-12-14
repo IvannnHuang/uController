@@ -77,4 +77,3 @@ def strokes():
 if __name__ == "__main__":
     WEB.mkdir(parents=True, exist_ok=True)
     strokes()
-    model()
