@@ -1,15 +1,10 @@
 /* Extra styles for the course-submission copy (tools/build_submission.py). */
 .hero-media img { width: 100%; height: 100%; object-fit: cover; transform: scale(var(--zoom, 1)); transform-origin: 50% 45%; }
-.req { margin: 0 0 26px; padding: 18px 22px; border: 3px solid var(--g1); border-radius: 16px; background: #eff6ff; }
-.req span { display: block; font: 700 13px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--g1); }
-.req strong { display: block; font: 800 clamp(30px, 5.4vw, 56px)/1.05 var(--sans); color: var(--tx); margin: 4px 0; letter-spacing: -.02em; }
 /* section labels use the rubric item names, in the plain label style, without chapter numbers */
 main .wrap > .kick::before, main .stage-head > .kick::before { content: none; }
 .kick.rubk { font-size: 13.5px; margin: 28px 0 10px; }
 .kick.rubk::after { content: ""; height: 2px; flex: 0 1 90px; border-radius: 2px; background: linear-gradient(90deg, var(--g2), transparent); }
-.req + .kick.rubk { margin-top: 0; }
 .bite2 { font-size: clamp(22px, 3vw, 30px); font-weight: 600; color: var(--tx); margin: 0 0 4px; }
-table.map td:first-child { white-space: nowrap; font-weight: 600; }
 table.map a { text-decoration: none; }
 .mathlist { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 16px; }
 .mathlist > div { background: #fff; border: 1px solid var(--line); border-left: 3px solid var(--g1); border-radius: var(--r); padding: 14px 18px; box-shadow: var(--shadow); min-width: 0; }

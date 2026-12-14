@@ -53,30 +53,6 @@
   var ticking = false;
   function onScroll() { if (!ticking) { ticking = true; requestAnimationFrame(tick); } }
 
-  // ---------- videos: play only while on screen; never with reduced motion ----------
-  var RM = !SY;
-  function startVideo(v) {
-    if (!v.getAttribute("src") && v.dataset.src) v.src = v.dataset.src;
-    v.dataset.on = "1";
-    if (!RM && v.play) { var q = v.play(); if (q && q.catch) q.catch(function () {}); }
-  }
-  var watch = window.IntersectionObserver ? new IntersectionObserver(function (es) {
-    es.forEach(function (e) {
-      var v = e.target;
-      if (!v.dataset.on) return;
-      if (e.isIntersecting) { if (!RM) { var q = v.play(); if (q && q.catch) q.catch(function () {}); } } else v.pause();
-    });
-  }) : null;
-  $$("video").forEach(function (v) { if (watch) watch.observe(v); });
-  // Videos outside scroll stories start the first time they come near the screen.
-  var lazyVideos = $$("#printed video");
-  if (window.IntersectionObserver) {
-    var starter = new IntersectionObserver(function (es) {
-      es.forEach(function (e) { if (e.isIntersecting) { startVideo(e.target); starter.unobserve(e.target); } });
-    }, { rootMargin: "200px" });
-    lazyVideos.forEach(function (v) { starter.observe(v); });
-  } else lazyVideos.forEach(startVideo);
-
   // ---------- hero: full-screen lab photo; scroll pushes in and lifts the title ----------
   story("hero", {
     update: function (p) {

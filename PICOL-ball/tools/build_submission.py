@@ -4,16 +4,18 @@
 report/web/index.html is the finished report. This script makes three copies of it, each in one
 flat folder named after our netids (course rule: all files in one directory), index.html on top:
 
-  1. full   report/submission/zk67_adl94_qh229/        the page as it is, with JavaScript
-            report/submission/zk67_adl94_qh229.zip
-  2. nojs   report/submission/nojs/zk67_adl94_qh229/   same look, no JavaScript: each scroll
-            report/submission/zk67_adl94_qh229_nojs.zip story becomes still pictures, one per step
-  3. basic  report/submission/basic/zk67_adl94_qh229/  plain HTML: one page plus pictures, no
-            report/submission/zk67_adl94_qh229_basic.zip CSS file, no JavaScript (backup)
+  main/          THE SUBMISSION. The page as it is, with JavaScript.
+                 report/submission/main/zk67_adl94_qh229/ and main/zk67_adl94_qh229.zip
+  backup/        Backup only: same look, no JavaScript (each scroll story becomes still
+                 pictures, one per step). backup/zk67_adl94_qh229_backup.zip
+  backup_plain/  Last-resort backup: plain HTML page plus pictures, no CSS file, no JavaScript.
+                 backup_plain/zk67_adl94_qh229_backup_plain.zip
+
+Every zip holds a folder named zk67_adl94_qh229. report/submission/README.md says which to submit.
 
 The still pictures are screenshots of the real page, taken with headless Google Chrome.
-It also writes the portfolio pages: picolball.html (full, assets in assets/picolball/) and
-picolball_submission.html (nojs, assets in assets/picolball_submission/).
+It also writes the portfolio pages: picolball.html (main, assets in assets/picolball/) and
+picolball_submission.html (backup, assets in assets/picolball_submission/).
 
 Run from PICOL-ball/: python3 -I tools/build_submission.py [portfolio_dir]
 """
@@ -66,7 +68,9 @@ def package(folder, zip_name, html, extra=None):
     for n in linked(html):
         shutil.copy2((extra or {}).get(n, WEB / n), folder / n)
     (folder / "index.html").write_text(html, encoding="utf-8")
-    zp = SUB / zip_name
+    zp = folder.parent / zip_name
+    for old in folder.parent.glob("*.zip"):
+        old.unlink()
     with zipfile.ZipFile(zp, "w", zipfile.ZIP_DEFLATED) as z:
         for p in sorted(folder.rglob("*")):
             if p.is_file():
@@ -76,8 +80,8 @@ def package(folder, zip_name, html, extra=None):
           f" {zp.name} {zp.stat().st_size / 1e6:.1f} MB")
 
 
-# ---------- 1. full version ----------
-package(SUB / NAME, NAME + ".zip", src)
+# ---------- main version (the submission) ----------
+package(SUB / "main" / NAME, NAME + ".zip", src)
 
 # ---------- still pictures of every story step ----------
 STORY = re.compile(r'<section class="story" id="(\w+)"([^>]*)>(.*?)\n</section>', re.S)
@@ -119,7 +123,7 @@ with ThreadPoolExecutor(6) as pool:
     stills = dict(pool.map(shoot, shots))
 print(f"{len(stills)} still pictures taken")
 
-# ---------- 2. no-JavaScript version ----------
+# ---------- backup: no-JavaScript version ----------
 def caption(label, cap):
     if not cap.strip():
         return f"<b>{label}</b>"
@@ -152,10 +156,10 @@ nojs = STORY.sub(still_section, nojs)
 nojs = nojs.replace('<link rel="stylesheet" href="submission.css">',
                     '<link rel="stylesheet" href="submission.css">\n<link rel="stylesheet" href="nojs.css">', 1)
 assert "<script" not in nojs and "__forceP" not in nojs
-package(SUB / "nojs" / NAME, NAME + "_nojs.zip", nojs, stills)
+package(SUB / "backup" / NAME, NAME + "_backup.zip", nojs, stills)
 
 
-# ---------- 3. plain HTML version ----------
+# ---------- backup_plain: plain HTML version ----------
 class Plain(HTMLParser):
     """Keeps the words, tables, pictures and drawings. Drops classes, layout boxes and scripts."""
     DROP_TAGS = {"script", "style", "link", "header"}
@@ -284,7 +288,7 @@ def plain_page(html):
 
 basic = plain_page(nojs)
 assert "<script" not in basic and "<link" not in basic and 'class="story"' not in basic
-package(SUB / "basic" / NAME, NAME + "_basic.zip", basic, stills)
+package(SUB / "backup_plain" / NAME, NAME + "_backup_plain.zip", basic, stills)
 
 
 # ---------- portfolio pages ----------

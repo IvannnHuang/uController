@@ -2019,3 +2019,22 @@ There are 462 spectators (was 177). The view rebuilds once per window size: abou
 **Summary:** The footer note now says Claude helped with "the layout, the scroll-driven animations and diagrams, preparing the photos, the backup versions of this page, and the text." The rest of the note is unchanged.
 **Files:** report/web/index.html, PROMPT_LOG.md; portfolio pages (rebuilt).
 **Tests:** grep finds no "WebGL" left in the page; build ok.
+
+## Repo cleanup: unused report files, dead code and .DS_Store, 2026-12-14
+**Prompt:** Clean up this repo and push. (A request to rename the submission to LabDay_GroupNumber was withdrawn: the name stays zk67_adl94_qh229.)
+**Summary:** Deleted the 7 report photos the page no longer used (clip_*_poster.jpg x3, frame_court, frame_duel, frame_swing, photo_hero) and tools/package_report.py (replaced by build_submission.py). Removed dead code left from the 3D and video versions of the page: the video player block in report.js; the 3D viewer, label, readout and fallback styles, the old .note/.lede/.facts styles in report.css, and the unused .req and table.map styles in submission.css (34 lines found unused by checking every CSS class against index.html and report.js). tools/report_media.py now only remakes the hero photo frame_paddle.jpg (its MP4 clip, poster and other still jobs were for removed sections). Labs/.DS_Store is no longer tracked and a root .gitignore ignores .DS_Store. Docs: report/README.md (file table, tools), report/EDITING_NOTES.md (day log, open choices, prompts 95-98).
+**Files:** report/web/*.jpg (7 removed), tools/package_report.py (removed), report/web/report.js, report/web/report.css, report/web/submission.css, tools/report_media.py, ../.gitignore (new), ../Labs/.DS_Store (untracked), report/README.md, report/EDITING_NOTES.md, PROMPT_LOG.md; portfolio pages (rebuilt).
+**Tests:** node --check report.js ok; py_compile on the tools ok; build ok; page screenshots compared before and after (hero, rally, block diagram, math cards, results); docs_check 0 problems.
+
+## Repo: submission folder committed; report notes in markdown/, 2026-12-14
+**Prompt:** Show the submission folder in the repo so my partners can see it, and put the markdown files in their own markdown folder (except the README, which stays where it is).
+**Summary:** report/submission/ is no longer git-ignored, so the three upload folders and their zips (full, nojs, basic) are committed. report/STRUCTURE.md and report/EDITING_NOTES.md moved to markdown/ at the top of the project (the owner's general place for this repo's markdown notes) with their links fixed; report/README.md, the project README, AGENTS.md, CLAUDE.md and PROMPT_LOG.md stay where they are (agents and GitHub look for them at the top), and docs/ is already a markdown folder. Links updated in report/README.md and docs/log/2026-12.md.
+**Files:** .gitignore, report/submission/ (now tracked), markdown/STRUCTURE.md and EDITING_NOTES.md (moved), report/README.md, docs/log/2026-12.md, PROMPT_LOG.md.
+**Tests:** Build ok; docs_check 0 problems (links checked).
+
+## Repo: submission split into main/ and backup folders, 2026-12-14
+**Prompt:** Name the no-JavaScript zip the backup, and make it clear the JavaScript one is the main one we submit for the real website; maybe separate by folders and put it in a markdown any agent will read. The markdown folder belongs at the top of the repo, as the general place for the repo's markdown.
+**Summary:** tools/build_submission.py now writes report/submission/main/ (zk67_adl94_qh229/ and zk67_adl94_qh229.zip, the submission), backup/ (no JavaScript, zk67_adl94_qh229_backup.zip) and backup_plain/ (plain HTML, zk67_adl94_qh229_backup_plain.zip); every zip still holds a zk67_adl94_qh229 folder. New report/submission/README.md (kept by the build) says in bold to submit main/zk67_adl94_qh229.zip and that the others are emergency copies. The same is stated in AGENTS.md (layout rows for report/submission/ and markdown/), the project README, report/README.md and docs/ref/final-report-requirements.md. markdown/ (STRUCTURE.md, EDITING_NOTES.md) now sits at the top of PICOL-ball.
+**Files:** tools/build_submission.py, report/submission/ (new layout, README.md new), markdown/ (moved from report/markdown/), AGENTS.md, README.md, report/README.md, docs/ref/final-report-requirements.md, docs/log/2026-12.md, PROMPT_LOG.md; portfolio pages (rebuilt).
+**Tests:** Build ok (main 7 files 0.4 MB zip, backup 51 files 3.7 MB, backup_plain 48 files 3.6 MB); docs_check 0 problems.
+

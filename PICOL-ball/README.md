@@ -2,7 +2,7 @@
 
 A pickleball game played with a real paddle. The paddle holds a Raspberry Pi Pico W (RP2040) and an MPU-6050 IMU. Swing to select forehand, backhand, smash or dink; the game positions and animates the paddle. Swing timing and speed decide how good and how fast the shot is. ECE5730 final project.
 
-**Final report website:** [`report/web/index.html`](report/web/index.html). Open it in a browser, no build needed. How to edit and package it: [report/README.md](report/README.md).
+**Final report website:** [`report/web/index.html`](report/web/index.html). Open it in a browser, no build needed. How to edit and package it: [report/README.md](report/README.md). **To submit: `report/submission/main/zk67_adl94_qh229.zip`** (the others in `report/submission/` are backups).
 
 ![Game screen](docs/ref/game-screen.png)
 
