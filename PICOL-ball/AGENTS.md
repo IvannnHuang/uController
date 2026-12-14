@@ -58,8 +58,8 @@ Single source of rules for every agent (`CLAUDE.md` -> `@AGENTS.md`). Read `docs
 | `desktop/` | PC game: protocol, fusion, swing, sources, `game/` (physics, shots, match), render, app |
 | `tests/` | unittest suite (no hardware needed) |
 | `cad/` | Paddle handle CAD (build123d source, STEP, STL) |
-| `report/web/index.html` | **The final report website** (one page, opens directly; all its files sit next to it). Edit it there; `tools/build_submission.py` packages it. **Submit `report/submission/main/zk67_adl94_qh229.zip`** (with JavaScript); `backup/` and `backup_plain/` are emergency copies only. Read `report/README.md` first. |
-| `report/submission/` | Built upload folders: `main/` is the submission, `backup/` and `backup_plain/` are emergency copies. See its README. |
+| `report/web/index.html` | **The final report website** (one page, opens directly; all its files sit next to it). Edit it there; `tools/build_submission.py` packages it. **Submit `report/submission/main/zk67_adl94_qh229.zip`** (with JavaScript); `backup/` (no JavaScript) is an emergency copy only. Read `report/README.md` first. |
+| `report/submission/` | Built upload folders: `main/` is the submission, `backup/` (no JavaScript) is an emergency copy. See its README. |
 | `markdown/` | General notes for this repo: the report page outline (`STRUCTURE.md`) and the owner's editing notes and prompts (`EDITING_NOTES.md`). |
 | `logs/` | Recorded IMU captures (git-ignored) |
 

@@ -74,6 +74,7 @@
 - Repo cleanup: deleted the 7 unused photos, the old `tools/package_report.py`, the leftover video player code in `report.js`, the 3D-viewer and other unused styles, and the video jobs in `tools/report_media.py`. `.DS_Store` files are no longer tracked.
 - `report/submission/` (the three upload folders and zips) is now committed so the team can see it. `STRUCTURE.md` and this file moved into `markdown/` at the top of the project. The READMEs stay where they are.
 - Submission folder split into `main/` (submit this, with JavaScript), `backup/` (no JavaScript, zip named `_backup`) and `backup_plain/`, with a README in `report/submission/` saying which to submit, and the same in AGENTS.md and both READMEs.
+- Dropped the plain HTML backup at the owner's request. Only `main/` and `backup/` remain.
 
 ## Open choices
 
@@ -783,4 +784,8 @@ Copied from the session transcript, typos included. Screenshot-only messages are
 **102.** 2026-12-14
 
 > that mardowon fodle shodul eb eotn the otusomodes layer o the repo , this is meant for t he gernal coatiosn afro amarkdown that i smakde for this repo
+
+**103.** 2026-12-14 00:56 UTC
+
+> oaky wait remove that plain verison fo the backup. and also idk wny teh submission folder istself is greayed out side ti still ing tignor?
 

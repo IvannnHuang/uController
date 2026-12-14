@@ -1,15 +1,13 @@
 #!/usr/bin/env python3
-"""Package the report website for submission, in three versions. The page itself is not changed.
+"""Package the report website for submission, in two versions. The page itself is not changed.
 
-report/web/index.html is the finished report. This script makes three copies of it, each in one
+report/web/index.html is the finished report. This script makes two copies of it, each in one
 flat folder named after our netids (course rule: all files in one directory), index.html on top:
 
   main/          THE SUBMISSION. The page as it is, with JavaScript.
                  report/submission/main/zk67_adl94_qh229/ and main/zk67_adl94_qh229.zip
   backup/        Backup only: same look, no JavaScript (each scroll story becomes still
                  pictures, one per step). backup/zk67_adl94_qh229_backup.zip
-  backup_plain/  Last-resort backup: plain HTML page plus pictures, no CSS file, no JavaScript.
-                 backup_plain/zk67_adl94_qh229_backup_plain.zip
 
 Every zip holds a folder named zk67_adl94_qh229. report/submission/README.md says which to submit.
 
@@ -27,7 +25,6 @@ import tempfile
 import time
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
-from html.parser import HTMLParser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -157,138 +154,6 @@ nojs = nojs.replace('<link rel="stylesheet" href="submission.css">',
                     '<link rel="stylesheet" href="submission.css">\n<link rel="stylesheet" href="nojs.css">', 1)
 assert "<script" not in nojs and "__forceP" not in nojs
 package(SUB / "backup" / NAME, NAME + "_backup.zip", nojs, stills)
-
-
-# ---------- backup_plain: plain HTML version ----------
-class Plain(HTMLParser):
-    """Keeps the words, tables, pictures and drawings. Drops classes, layout boxes and scripts."""
-    DROP_TAGS = {"script", "style", "link", "header"}
-    DROP_CLASS = {"hint", "bar", "pills", "caption", "chap-arrow", "hero-shade", "emoji", "lanekey", "chap-k"}
-    KEEP_ATTR = {"id", "href", "src", "alt", "colspan", "rowspan", "open", "width", "height", "loading",
-                 "lang", "charset", "name", "content", "title", "frameborder", "allow", "referrerpolicy", "allowfullscreen"}
-    VOID = {"img", "br", "hr", "meta", "link", "input", "source", "wbr"}
-    RENAME = {"h2": "h3", "h3": "h4", "strong": "b"}
-
-    def __init__(self):
-        super().__init__(convert_charrefs=False)
-        self.out, self.stack, self.skip, self.svg, self.space, self.pre = [], [], 0, 0, False, 0
-
-    def emit(self, s):
-        self.out.append(s)
-
-    def handle_decl(self, d):
-        self.emit(f"<!{d}>\n")
-
-    def handle_starttag(self, tag, attrs):
-        if self.skip:
-            self.skip += tag not in self.VOID
-            return
-        if self.svg or tag == "svg":
-            self.svg += 1
-            self.emit(self.get_starttag_text())
-            return
-        a = dict(attrs)
-        cls = set((a.get("class") or "").split())
-        if tag in self.DROP_TAGS or cls & self.DROP_CLASS or a.get("id") == "progress":
-            self.skip = tag not in self.VOID
-            return
-        if "band" in a:
-            out = "h2"
-        elif "rubk" in cls:
-            out = "h3"
-        elif "kick" in cls or "steps" in cls:
-            out = "p" if "kick" in cls else "div"
-        elif tag == "span" or tag == "i":
-            out = None
-        else:
-            out = self.RENAME.get(tag, tag)
-        if tag in self.VOID:
-            self.emit(self.tag(out, attrs))
-            return
-        self.stack.append(out)
-        self.pre += out == "pre"
-        if out is None:
-            if self.out and self.out[-1][-1:] not in (" ", "\n", "(", ">"):
-                self.emit(" ")
-            elif self.out and self.out[-1].endswith(("</b>", "</em>", "</a>")):
-                self.emit(" ")
-            return
-        self.emit(self.tag(out, attrs))
-
-    def tag(self, out, attrs):
-        keep = "".join(f' {k}="{v}"' if v is not None else f" {k}" for k, v in attrs if k in self.KEEP_ATTR)
-        return f"<{out}{keep}>"
-
-    def handle_startendtag(self, tag, attrs):
-        if self.skip:
-            return
-        if self.svg:
-            self.emit(self.get_starttag_text())
-        else:
-            self.handle_starttag(tag, attrs)
-
-    def handle_endtag(self, tag):
-        if self.skip:
-            self.skip -= tag not in self.VOID
-            return
-        if self.svg:
-            self.svg -= 1
-            self.emit(f"</{tag}>")
-            return
-        if tag in self.VOID or not self.stack:
-            return
-        out = self.stack.pop()
-        self.pre -= out == "pre"
-        if out is None and self.pre:
-            self.emit("  ")  # a label inside a code block, like "PC → Pico"
-        elif out is None:
-            self.space = True
-        else:
-            self.emit(f"</{out}>")
-
-    def handle_data(self, d):
-        if self.skip:
-            return
-        if self.space and d[:1].isalnum():
-            d = " " + d
-        self.space = False
-        self.emit(d)
-
-    def handle_entityref(self, name):
-        self.skip or self.emit(f"&{name};")
-
-    def handle_charref(self, name):
-        self.skip or self.emit(f"&#{name};")
-
-
-def plain_page(html):
-    # bands become headings, the top bar becomes a contents line, the hero becomes a title block
-    html = re.sub(r'<div class="chap" id="(\w+)"[^>]*><div class="wrap">(?:<span class="chap-k">.*?</span>)?<strong>(.*?)</strong>.*?</div></div>',
-                  r'<h2 band id="\1">\2</h2>', html)
-    links = re.search(r'<nav id="nav">(.*?)</nav>', html, re.S).group(1)
-    links = " · ".join(a.strip() for a in re.findall(r"<a [^>]*>.*?</a>", links))
-    hero = re.search(r'<section class="story" id="hero".*?\n</section>', html, re.S).group(0)
-    title = re.sub(r"<[^>]+>", "", re.search(r"<h1>(.*?)</h1>", hero).group(1)).replace("🏓", "").strip()
-    kick = re.search(r'<span class="kick">(.*?)</span>', hero).group(1)
-    line = re.search(r'id="heroLine">(.*?)</p>', hero).group(1)
-    meta = re.search(r'class="hero-meta">(.*?)</p>', hero).group(1)
-    img = re.search(r'<img class="hv" src="(.*?)"', hero).group(1)
-    caps = "<br>".join(re.sub(r"\s+$", "", c) for c in re.search(r'<p class="caption">(.*?)</p>', hero).group(1).split("<br>"))
-    html = html.replace(hero, f'<section id="hero">\n<h1>{title}</h1>\n<p>{kick}</p>\n<p><b>{line}</b></p>\n<p>{meta}</p>\n'
-                              f'<p>Contents: {links}</p>\n<figure><img src="{img}" alt="{title} being played in the lab"><figcaption>{caps}</figcaption></figure>\n</section>', 1)
-    p = Plain()
-    p.feed(html)
-    p.close()
-    page = "".join(p.out)
-    style = "<style>\n" + re.sub(r"/\*.*?\*/\s*", "", (WEB / "basic.css").read_text(encoding="utf-8"), flags=re.S) + "</style>\n"
-    page = page.replace("</head>", style + "</head>", 1)
-    page = re.sub(r"\n\s*\n(\s*\n)+", "\n\n", page)
-    return page
-
-
-basic = plain_page(nojs)
-assert "<script" not in basic and "<link" not in basic and 'class="story"' not in basic
-package(SUB / "backup_plain" / NAME, NAME + "_backup_plain.zip", basic, stills)
 
 
 # ---------- portfolio pages ----------

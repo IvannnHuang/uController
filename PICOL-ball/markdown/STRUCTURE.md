@@ -57,4 +57,4 @@
 - Rally steps (which tasks and clocks light up): `RSTEPS` in `report.js`.
 - Swing shapes data: `stroke_data.js`, made by `tools/report_assets.py`.
 - The same wiring drawing appears twice (hardware section and Appendix C). Change both.
-- The no-JavaScript and plain HTML versions show each story as still pictures, taken 80% of the way through each step. Picture sizes and exceptions are `SHOT_SIZE` and `SHOT_AT` in `tools/build_submission.py`. The step captions come from the pills' `data-caption`.
+- The no-JavaScript backup shows each story as still pictures, taken 80% of the way through each step. Picture sizes and exceptions are `SHOT_SIZE` and `SHOT_AT` in `tools/build_submission.py`. The step captions come from the pills' `data-caption`.

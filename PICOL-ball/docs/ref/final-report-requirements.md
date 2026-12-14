@@ -67,4 +67,4 @@ You may omit specific sections that are not relevant to the project.
 6. Open it on a partner's computer and on as many operating systems as possible to check rendering.
 7. Upload it to the Cornell Box link Hunter provides.
 
-`tools/build_submission.py` checks the file names, builds the folder and the ZIP in `report/submission/main/` (the one to submit), plus no-JavaScript and plain HTML backups in `backup/` and `backup_plain/`. Items 6–7 stay manual.
+`tools/build_submission.py` checks the file names, builds the folder and the ZIP in `report/submission/main/` (the one to submit), plus a no-JavaScript backup in `backup/`. Items 6–7 stay manual.

@@ -2038,3 +2038,9 @@ There are 462 spectators (was 177). The view rebuilds once per window size: abou
 **Files:** tools/build_submission.py, report/submission/ (new layout, README.md new), markdown/ (moved from report/markdown/), AGENTS.md, README.md, report/README.md, docs/ref/final-report-requirements.md, docs/log/2026-12.md, PROMPT_LOG.md; portfolio pages (rebuilt).
 **Tests:** Build ok (main 7 files 0.4 MB zip, backup 51 files 3.7 MB, backup_plain 48 files 3.6 MB); docs_check 0 problems.
 
+
+## Report submission: plain HTML backup removed, 2026-12-14
+**Prompt:** Remove the plain version of the backup. Also, why is the submission folder greyed out in the editor, is it still ignored?
+**Summary:** tools/build_submission.py no longer builds the plain HTML copy (the HTML simplifier and its basic.css are deleted), so report/submission/ holds only main/ (the submission) and backup/ (no JavaScript). report/submission/backup_plain/ is removed from the repo. Docs updated: report/submission/README.md, report/README.md, AGENTS.md, docs/ref/final-report-requirements.md, markdown/STRUCTURE.md, markdown/EDITING_NOTES.md. Git check: the submission folder is not ignored (git check-ignore finds no rule and all its files are tracked and pushed); the grey in the editor was a stale view of the old .gitignore rule.
+**Files:** tools/build_submission.py, report/web/basic.css (removed), report/submission/backup_plain/ (removed), report/submission/README.md, report/README.md, AGENTS.md, docs/ref/final-report-requirements.md, markdown/STRUCTURE.md, markdown/EDITING_NOTES.md, PROMPT_LOG.md.
+**Tests:** py_compile ok; build ok (main 0.4 MB zip, backup 3.7 MB zip); docs_check 0 problems.
