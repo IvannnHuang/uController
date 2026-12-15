@@ -2044,3 +2044,11 @@ There are 462 spectators (was 177). The view rebuilds once per window size: abou
 **Summary:** tools/build_submission.py no longer builds the plain HTML copy (the HTML simplifier and its basic.css are deleted), so report/submission/ holds only main/ (the submission) and backup/ (no JavaScript). report/submission/backup_plain/ is removed from the repo. Docs updated: report/submission/README.md, report/README.md, AGENTS.md, docs/ref/final-report-requirements.md, markdown/STRUCTURE.md, markdown/EDITING_NOTES.md. Git check: the submission folder is not ignored (git check-ignore finds no rule and all its files are tracked and pushed); the grey in the editor was a stale view of the old .gitignore rule.
 **Files:** tools/build_submission.py, report/web/basic.css (removed), report/submission/backup_plain/ (removed), report/submission/README.md, report/README.md, AGENTS.md, docs/ref/final-report-requirements.md, markdown/STRUCTURE.md, markdown/EDITING_NOTES.md, PROMPT_LOG.md.
 **Tests:** py_compile ok; build ok (main 0.4 MB zip, backup 3.7 MB zip); docs_check 0 problems.
+
+## Report gameplay video, 2026-12-15 (Codex)
+
+**Prompt:** Update the report to use https://youtu.be/kEfBdUXh43g, zip the website in submission/main, commit and push. The owner confirmed both archives and a one-time commit and push exception.
+
+**Changes:** Updated the iframe and fallback link in report/web/index.html. Rebuilt the main course folder and zk67_adl94_qh229.zip using the project packaging function and archived the full web folder as web.zip. Left the emergency backup unchanged.
+
+**Checks:** Both ZIPs passed CRC and extracted file comparisons (7 course files, 8 source files). docs_check passed. System Python ran 160 tests with 16 errors including missing pygame and 26 skips. No hardware or live playback test.
